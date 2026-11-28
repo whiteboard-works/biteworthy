@@ -5,6 +5,7 @@ import type { Route } from 'next';
 import type { ReactElement } from 'react';
 import type { RestaurantSummary } from '../lib/restaurants';
 import { getOpenStatus } from '../lib/hours';
+import { formatMiles } from '../lib/restaurant-browse';
 
 /**
  * Presentational grid of restaurant cards linking to each restaurant's
@@ -13,8 +14,11 @@ import { getOpenStatus } from '../lib/hours';
  */
 export function RestaurantCards({
   restaurants,
+  miles,
 }: {
   restaurants: RestaurantSummary[];
+  /** Distance from the visitor by restaurant id, when they shared a location. */
+  miles?: Record<string, number>;
 }): ReactElement {
   return (
     <ul className="grid gap-bw-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -58,6 +62,12 @@ export function RestaurantCards({
               <p className="mt-bw-1 text-bw-sm text-zinc-500">
                 {r.city.name}
                 {r.city.region ? `, ${r.city.region}` : ''}
+                {miles?.[r.id] !== undefined && (
+                  <span data-testid={`restaurant-distance-${r.slug}`}>
+                    {' · '}
+                    {formatMiles(miles[r.id]!)}
+                  </span>
+                )}
               </p>
               <p className="mt-bw-4 text-bw-sm font-bold text-bite">See what you can eat →</p>
             </Link>
