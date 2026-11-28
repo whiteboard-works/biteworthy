@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { browse, cityOptions, distanceMiles, nearestCity } from '../restaurant-browse';
+import { browse, cityOptions, distanceMiles, formatMiles, nearestCity } from '../restaurant-browse';
 import type { RestaurantSummary } from '../restaurants';
 
 const summary = (
@@ -79,5 +79,13 @@ describe('nearestCity', () => {
 
   it('is null when even the closest city is far away, so a distant visitor still sees everything', () => {
     expect(nearestCity(LIST, { lat: 40.7128, lng: -74.006 })).toBeNull();
+  });
+});
+
+describe('formatMiles', () => {
+  it('drops the decimal from ten miles up, including values that round to ten', () => {
+    expect(formatMiles(1.24)).toBe('1.2 mi');
+    expect(formatMiles(9.97)).toBe('10 mi');
+    expect(formatMiles(23.6)).toBe('24 mi');
   });
 });

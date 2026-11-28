@@ -15,20 +15,23 @@ import { formatMiles } from '../lib/restaurant-browse';
 export function RestaurantCards({
   restaurants,
   miles,
+  visibleCount,
 }: {
   restaurants: RestaurantSummary[];
   /** Distance from the visitor by restaurant id, when they shared a location. */
   miles?: Record<string, number>;
+  /** Cards past this index stay in the HTML but hidden (paged lists). */
+  visibleCount?: number;
 }): ReactElement {
   return (
     <ul className="grid gap-bw-4 sm:grid-cols-2 lg:grid-cols-3">
-      {restaurants.map((r) => {
+      {restaurants.map((r, index) => {
         // Compute open status client-side to avoid ISR cache issues
         const openStatus =
           r.hours && r.hours.length > 0 ? getOpenStatus(r.hours, r.time_zone) : null;
 
         return (
-          <li key={r.id}>
+          <li key={r.id} hidden={visibleCount !== undefined && index >= visibleCount}>
             <Link
               href={r.web_path as Route}
               data-testid={`restaurant-card-${r.slug}`}
@@ -40,6 +43,7 @@ export function RestaurantCards({
                     <img
                       src={r.logo_url}
                       alt=""
+                      loading="lazy"
                       className="h-12 w-12 shrink-0 rounded-bw-md border border-zinc-100 object-cover"
                       data-testid={`restaurant-logo-${r.slug}`}
                     />

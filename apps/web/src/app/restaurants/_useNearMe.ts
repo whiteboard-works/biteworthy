@@ -16,64 +16,80 @@ export interface NearMe {
 
 /**
  * "Near me" for the browse list. Off until the person turns it on; the
- * choice is remembered per browser, the position never is, and it is
- * only ever used to sort the list already on the page.
+ * choice is remembered per browser once it has worked, the position never
+ * is, and it is only ever used to sort the list already on the page.
  */
 export function useNearMe(): NearMe {
   const [status, setStatus] = useState<NearMeStatus>('off');
   const [origin, setOrigin] = useState<LatLng | null>(null);
-  const enabled = useRef(false);
+  // The live request; 0 when off. A callback from any other request is stale.
+  const request = useRef(0);
+  const lastRequest = useRef(0);
 
   const locate = useCallback(() => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       setStatus('unavailable');
       return;
     }
-    enabled.current = true;
+    const id = (lastRequest.current += 1);
+    request.current = id;
     setStatus('locating');
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        if (!enabled.current) return;
+        if (request.current !== id) return;
+        remember(true);
         setOrigin({ lat: position.coords.latitude, lng: position.coords.longitude });
         setStatus('on');
       },
       (error) => {
-        if (!enabled.current) return;
-        // Off again either way, so the next tap retries.
-        enabled.current = false;
-        const denied = error.code === error.PERMISSION_DENIED;
-        if (denied) remember(false);
-        setStatus(denied ? 'denied' : 'unavailable');
+        if (request.current !== id) return;
+        // Off again, and forgotten, so only a tap retries.
+        request.current = 0;
+        remember(false);
+        setStatus(error.code === error.PERMISSION_DENIED ? 'denied' : 'unavailable');
       },
       { enableHighAccuracy: false, maximumAge: MAX_AGE_MS, timeout: 15_000 },
     );
   }, []);
 
-  // In an effect: the server has no `localStorage`, and reading it during
-  // render would hydrate a different tree than the server sent.
+  // A return visit locates on its own only while the browser still holds
+  // the grant; anything else would raise a permission prompt nobody asked
+  // for, so it waits for a tap.
   useEffect(() => {
-    let on = false;
-    try {
-      on = window.localStorage.getItem(KEY) === 'on';
-    } catch {
-      // Private mode, or storage disabled. Off stands.
-    }
-    if (on) locate();
+    let active = true;
+    if (!remembered() || !navigator.permissions) return;
+    navigator.permissions
+      .query({ name: 'geolocation' })
+      .then((permission) => {
+        if (active && permission.state === 'granted' && request.current === 0) locate();
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [locate]);
 
   const toggle = useCallback(() => {
-    if (enabled.current) {
-      enabled.current = false;
+    if (request.current !== 0) {
+      request.current = 0;
       remember(false);
       setOrigin(null);
       setStatus('off');
       return;
     }
-    remember(true);
     locate();
   }, [locate]);
 
   return { status, origin, toggle };
+}
+
+function remembered(): boolean {
+  try {
+    return window.localStorage.getItem(KEY) === 'on';
+  } catch {
+    // Private mode, or storage disabled.
+    return false;
+  }
 }
 
 function remember(on: boolean): void {

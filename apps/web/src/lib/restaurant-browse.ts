@@ -87,5 +87,6 @@ export function nearestCity(restaurants: RestaurantSummary[], origin: LatLng): s
 
 export function formatMiles(miles: number): string {
   if (miles < 0.1) return 'Nearby';
-  return `${miles < 10 ? miles.toFixed(1) : Math.round(miles)} mi`;
+  const tenths = Math.round(miles * 10) / 10;
+  return `${tenths < 10 ? tenths.toFixed(1) : Math.round(miles)} mi`;
 }

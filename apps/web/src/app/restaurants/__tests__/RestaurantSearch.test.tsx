@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { RestaurantSearch } from '../_RestaurantSearch';
 import type { RestaurantSummary } from '../../../lib/restaurants';
 
@@ -74,10 +74,11 @@ const TWO_CITIES = [
 ];
 const IN_DURANGO = { latitude: 37.2753, longitude: -107.8801 };
 
+const visibleCards = (): HTMLElement[] =>
+  screen.queryAllByTestId(/^restaurant-card-/).filter((el) => !el.closest('[hidden]'));
+
 const cardSlugs = (): string[] =>
-  screen
-    .getAllByTestId(/^restaurant-card-/)
-    .map((el) => el.getAttribute('data-testid')!.replace('restaurant-card-', ''));
+  visibleCards().map((el) => el.getAttribute('data-testid')!.replace('restaurant-card-', ''));
 
 function stubGeolocation(
   result: { latitude: number; longitude: number } | 'denied',
@@ -93,7 +94,15 @@ function stubGeolocation(
   return getCurrentPosition;
 }
 
+function stubPermission(state: 'granted' | 'prompt'): void {
+  Object.defineProperty(navigator, 'permissions', {
+    configurable: true,
+    value: { query: vi.fn(() => Promise.resolve({ state })) },
+  });
+}
+
 afterEach(() => {
+  Reflect.deleteProperty(navigator, 'permissions');
   window.history.replaceState(null, '', '/restaurants');
   window.localStorage.clear();
   Reflect.deleteProperty(navigator, 'geolocation');
@@ -102,14 +111,16 @@ afterEach(() => {
 describe('RestaurantSearch paging', () => {
   it('shows the first page, and Load more reveals the next until nothing is left', () => {
     render(<RestaurantSearch restaurants={MANY} />);
-    expect(screen.getAllByTestId(/^restaurant-card-/)).toHaveLength(12);
+    expect(visibleCards()).toHaveLength(12);
     expect(screen.getByTestId('restaurants-count')).toHaveTextContent('Showing 12 of 30');
-
-    fireEvent.click(screen.getByTestId('restaurants-load-more'));
-    expect(screen.getAllByTestId(/^restaurant-card-/)).toHaveLength(24);
-
-    fireEvent.click(screen.getByTestId('restaurants-load-more'));
+    // Paged, not dropped: crawlers and find-in-page still reach every card.
     expect(screen.getAllByTestId(/^restaurant-card-/)).toHaveLength(30);
+
+    fireEvent.click(screen.getByTestId('restaurants-load-more'));
+    expect(visibleCards()).toHaveLength(24);
+
+    fireEvent.click(screen.getByTestId('restaurants-load-more'));
+    expect(visibleCards()).toHaveLength(30);
     expect(screen.queryByTestId('restaurants-load-more')).not.toBeInTheDocument();
     expect(screen.queryByTestId('restaurants-show-all')).not.toBeInTheDocument();
   });
@@ -117,7 +128,7 @@ describe('RestaurantSearch paging', () => {
   it('Show all reveals every match in one tap', () => {
     render(<RestaurantSearch restaurants={MANY} />);
     fireEvent.click(screen.getByTestId('restaurants-show-all'));
-    expect(screen.getAllByTestId(/^restaurant-card-/)).toHaveLength(30);
+    expect(visibleCards()).toHaveLength(30);
     expect(screen.getByTestId('restaurants-count')).toHaveTextContent('Showing 30 of 30');
   });
 
@@ -125,7 +136,7 @@ describe('RestaurantSearch paging', () => {
     render(<RestaurantSearch restaurants={MANY} />);
     fireEvent.click(screen.getByTestId('restaurants-show-all'));
     fireEvent.change(screen.getByTestId('restaurant-search'), { target: { value: 'spot' } });
-    expect(screen.getAllByTestId(/^restaurant-card-/)).toHaveLength(12);
+    expect(visibleCards()).toHaveLength(12);
   });
 });
 
@@ -200,14 +211,48 @@ describe('RestaurantSearch near me', () => {
     expect(cardSlugs()).toEqual(['ajax']);
   });
 
-  it('remembers the choice, so a return visit sorts without another tap', () => {
+  it('a search looks past the auto-selected city, so a place one city over is still found', () => {
     stubGeolocation(IN_DURANGO);
+    render(<RestaurantSearch restaurants={TWO_CITIES} />);
+    fireEvent.click(screen.getByTestId('near-me'));
+    fireEvent.change(screen.getByTestId('restaurant-search'), { target: { value: 'ajax' } });
+    expect(cardSlugs()).toEqual(['ajax']);
+  });
+
+  it('an unknown ?city= does not switch off the nearest-city default', () => {
+    window.history.replaceState(null, '', '/restaurants?city=atlantis');
+    stubGeolocation(IN_DURANGO);
+    render(<RestaurantSearch restaurants={TWO_CITIES} />);
+    fireEvent.click(screen.getByTestId('near-me'));
+    expect(cardSlugs()).toEqual(['zia-taqueria', 'chamayo']);
+  });
+
+  it('remembers the choice, so a return visit sorts without another tap', async () => {
+    stubGeolocation(IN_DURANGO);
+    stubPermission('granted');
     const first = render(<RestaurantSearch restaurants={TWO_CITIES} />);
     fireEvent.click(screen.getByTestId('near-me'));
     first.unmount();
 
     render(<RestaurantSearch restaurants={TWO_CITIES} />);
-    expect(cardSlugs()).toEqual(['zia-taqueria', 'chamayo']);
+    await waitFor(() => expect(cardSlugs()).toEqual(['zia-taqueria', 'chamayo']));
+  });
+
+  it('a return visit never raises a permission prompt on its own', async () => {
+    const getCurrentPosition = stubGeolocation(IN_DURANGO);
+    stubPermission('prompt');
+    window.localStorage.setItem('bw_browse_near_me', 'on');
+    render(<RestaurantSearch restaurants={TWO_CITIES} />);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+  });
+
+  it('a failed attempt is not remembered', () => {
+    stubGeolocation('denied');
+    render(<RestaurantSearch restaurants={TWO_CITIES} />);
+    fireEvent.click(screen.getByTestId('near-me'));
+    expect(window.localStorage.getItem('bw_browse_near_me')).toBeNull();
   });
 
   it('stays A–Z and says why when location is blocked', () => {

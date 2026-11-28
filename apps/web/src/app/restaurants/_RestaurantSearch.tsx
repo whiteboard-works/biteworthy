@@ -66,23 +66,25 @@ export function RestaurantSearch({
     const params = new URLSearchParams(window.location.search);
     const city = params.get('city');
     const q = params.get('q');
-    if (city) setCityChoice(city);
+    // Only a city on the list counts as a choice; a stale slug must not
+    // switch off the nearest-city default.
+    if (city && restaurants.some((r) => r.city.slug === city)) setCityChoice(city);
     if (q) setQuery(q);
-  }, []);
+  }, [restaurants]);
 
+  const q = query.trim();
   const cities = cityOptions(restaurants, nearMe.origin);
-  const preferred =
-    cityChoice === undefined
-      ? nearMe.origin && nearestCity(restaurants, nearMe.origin)
-      : cityChoice;
+  // The nearest city is a default the person never picked, so a search
+  // looks past it rather than denying a restaurant in the next city over.
+  const nearest = nearMe.origin && !q ? nearestCity(restaurants, nearMe.origin) : null;
+  const preferred = cityChoice === undefined ? nearest : cityChoice;
   // An unknown slug (stale link, or a city with nothing published) is "All".
   const city = cities.some((c) => c.slug === preferred) ? (preferred ?? null) : null;
 
-  const q = query.trim();
   const matches = browse(restaurants, { query, city, origin: nearMe.origin });
-  const shown = matches.slice(0, visible);
+  const shownCount = Math.min(visible, matches.length);
   const miles: Record<string, number> = {};
-  for (const row of shown) if (row.miles !== null) miles[row.restaurant.id] = row.miles;
+  for (const row of matches) if (row.miles !== null) miles[row.restaurant.id] = row.miles;
 
   const changeQuery = (next: string): void => {
     setQuery(next);
@@ -199,13 +201,19 @@ export function RestaurantSearch({
       ) : (
         <>
           <div className="mt-bw-8" data-testid="restaurants-list">
-            <RestaurantCards restaurants={shown.map((row) => row.restaurant)} miles={miles} />
+            {/* Every match is in the HTML, so crawlers and find-in-page reach
+                the cards past the first page; the rest are only hidden. */}
+            <RestaurantCards
+              restaurants={matches.map((row) => row.restaurant)}
+              miles={miles}
+              visibleCount={shownCount}
+            />
           </div>
           <div className="mt-bw-6 flex flex-wrap items-center gap-bw-3">
             <p className="text-bw-sm text-zinc-600" data-testid="restaurants-count">
-              Showing {shown.length} of {matches.length}
+              Showing {shownCount} of {matches.length}
             </p>
-            {shown.length < matches.length && (
+            {shownCount < matches.length && (
               <>
                 <button
                   type="button"
@@ -239,5 +247,9 @@ function syncUrl(changes: { q?: string; city?: string }): void {
     if (value) url.searchParams.set(key, value);
     else url.searchParams.delete(key);
   }
-  window.history.replaceState(window.history.state, '', url);
+  try {
+    window.history.replaceState(window.history.state, '', url);
+  } catch {
+    // Safari caps replaceState calls per 30s; a stale URL beats a broken search box.
+  }
 }
