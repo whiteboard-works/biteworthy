@@ -139,6 +139,18 @@ describe('AdminRestaurantPage', () => {
     );
   });
 
+  it('shows status once (the select) and keeps the row actions wrappable', async () => {
+    await renderPage();
+    const row = await screen.findByTestId('admin-item-i1');
+
+    // Confidence is the only badge; the status select already shows status.
+    expect(within(row).getAllByTestId('status-badge')).toHaveLength(1);
+    expect(row.tagName).toBe('DIV');
+    const actions = within(row).getByTestId('admin-item-status-i1').parentElement;
+    expect(actions).toHaveClass('flex-wrap');
+    expect(actions).not.toHaveClass('shrink-0');
+  });
+
   it('removal requires the inline confirm; other transitions apply on change', async () => {
     mockUpdateItem.mockResolvedValue(item({ status: 'removed' }));
     await renderPage();

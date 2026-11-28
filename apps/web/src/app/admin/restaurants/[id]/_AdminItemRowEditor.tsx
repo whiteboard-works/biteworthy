@@ -38,12 +38,6 @@ import {
 type ItemStatus = NonNullable<AdminItemEdits['status']>;
 const ITEM_STATUSES: readonly ItemStatus[] = ['draft', 'published', 'removed'];
 
-const STATUS_TONES: Record<string, BadgeTone> = {
-  draft: 'muted',
-  published: 'ok',
-  removed: 'danger',
-};
-
 const CONFIDENCE_TONES: Record<string, BadgeTone> = {
   confirmed: 'ok',
   suggested: 'warn',
@@ -145,7 +139,7 @@ export function AdminItemRowEditor({
   const menuLabel = section ? `${section.menuName} · ${section.name}` : 'Unsectioned';
 
   return (
-    <li
+    <div
       data-testid={`admin-item-${item.id}`}
       className="rounded-bw-lg border border-zinc-200 bg-white p-bw-3"
     >
@@ -170,12 +164,11 @@ export function AdminItemRowEditor({
             {item.description && <> · {item.description}</>}
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-bw-2 text-bw-sm">
+        <div className="flex min-w-0 flex-wrap items-center gap-bw-2 text-bw-sm">
           <StatusBadge
             label={item.confidence}
             tone={CONFIDENCE_TONES[item.confidence] ?? 'muted'}
           />
-          <StatusBadge label={item.status} tone={STATUS_TONES[item.status] ?? 'muted'} />
           <button
             type="button"
             onClick={() => (draft ? closeEditor() : openEditor())}
@@ -250,6 +243,6 @@ export function AdminItemRowEditor({
           {error}
         </p>
       )}
-    </li>
+    </div>
   );
 }
