@@ -139,16 +139,13 @@ describe('AdminRestaurantPage', () => {
     );
   });
 
-  it('shows status once (the select) and keeps the row actions wrappable', async () => {
+  it('shows status once, in the select', async () => {
     await renderPage();
     const row = await screen.findByTestId('admin-item-i1');
 
     // Confidence is the only badge; the status select already shows status.
     expect(within(row).getAllByTestId('status-badge')).toHaveLength(1);
-    expect(row.tagName).toBe('DIV');
-    const actions = within(row).getByTestId('admin-item-status-i1').parentElement;
-    expect(actions).toHaveClass('flex-wrap');
-    expect(actions).not.toHaveClass('shrink-0');
+    expect(within(row).getByTestId('admin-item-status-i1')).toHaveValue('published');
   });
 
   it('removal requires the inline confirm; other transitions apply on change', async () => {
@@ -159,15 +156,19 @@ describe('AdminRestaurantPage', () => {
     fireEvent.change(within(row).getByTestId('admin-item-status-i1'), {
       target: { value: 'removed' },
     });
-    // Not yet — a stray select change must not unpublish silently.
+    // Not yet — a stray select change must not unpublish silently, and
+    // the select keeps showing the saved status until the confirm lands.
     expect(mockUpdateItem).not.toHaveBeenCalled();
+    expect(within(row).getByTestId('admin-item-status-i1')).toHaveValue('published');
 
     fireEvent.click(within(row).getByTestId('admin-item-remove-confirm-i1'));
 
     await vi.waitFor(() =>
       expect(mockUpdateItem).toHaveBeenCalledWith('i1', { status: 'removed' }),
     );
-    expect(row).toHaveTextContent('removed');
+    await vi.waitFor(() =>
+      expect(within(row).getByTestId('admin-item-status-i1')).toHaveValue('removed'),
+    );
     // Confidence renders as a badge only — no way to edit it here.
     expect(row).toHaveTextContent('suggested');
     expect(within(row).queryByDisplayValue('suggested')).not.toBeInTheDocument();
