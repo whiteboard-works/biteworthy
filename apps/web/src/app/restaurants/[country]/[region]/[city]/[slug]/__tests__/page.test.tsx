@@ -186,6 +186,41 @@ describe('RestaurantPage — who the first render is filtered for', () => {
     expect(props(page).initialSelection).toEqual([MAX]);
   });
 
+  // `?diners=me` asks for the reader's own menu. It parses to "nobody
+  // extra", which must not be mistaken for "no link" and fall through to
+  // a remembered table that leaves the reader's avoids out.
+  it('honours an explicit diners=me over the remembered table', async () => {
+    mockReadSelectionCookie.mockResolvedValue([MAX]);
+
+    const page = await run(here, { diners: 'me' });
+
+    expect(mockFetchRestaurantItems).toHaveBeenCalledWith(
+      'ninis',
+      expect.objectContaining({ diners: undefined }),
+    );
+    expect(props(page).initialSelection).toBeNull();
+  });
+
+  it('applies the strictness the reader had toggled to when they come back', async () => {
+    const page = await run(here, { diners: MAX, strictness: 'strict' });
+
+    expect(mockFetchRestaurantItems).toHaveBeenCalledWith(
+      'ninis',
+      expect.objectContaining({ diners: MAX, strictness: 'strict' }),
+    );
+    expect(props(page).initialStrictness).toBe('strict');
+  });
+
+  it('ignores a strictness that is not one', async () => {
+    const page = await run(here, { strictness: 'lax' });
+
+    expect(mockFetchRestaurantItems).toHaveBeenCalledWith(
+      'ninis',
+      expect.objectContaining({ strictness: undefined }),
+    );
+    expect(props(page).initialStrictness).toBeNull();
+  });
+
   it('sends no diners for the reader alone', async () => {
     const page = await run(here);
 

@@ -10,16 +10,15 @@ const mockFetchItem = vi.fn();
 vi.mock('../../../../../../../../../lib/restaurants', () => ({
   fetchRestaurant: (slug: string, opts: unknown) => mockFetchRestaurant(slug, opts),
   fetchItem: (slug: string, id: string, opts: unknown) => mockFetchItem(slug, id, opts),
-  itemLinkQuery: ({
-    presetSlug,
-    diners,
-  }: {
+  itemLinkQuery: (o: {
     presetSlug?: string | null;
     diners?: string | null;
+    strictness?: string | null;
   }) => {
     const q = new URLSearchParams();
-    if (presetSlug) q.set('profile', presetSlug);
-    if (diners) q.set('diners', diners);
+    if (o.presetSlug) q.set('profile', o.presetSlug);
+    if (o.diners) q.set('diners', o.diners);
+    if (o.strictness) q.set('strictness', o.strictness);
     return q.size ? `?${q}` : '';
   },
 }));

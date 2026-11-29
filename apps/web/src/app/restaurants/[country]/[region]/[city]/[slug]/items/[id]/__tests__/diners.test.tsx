@@ -15,16 +15,15 @@ vi.mock('../../../../../../../../../lib/restaurants', () => ({
     web_path: '/restaurants/usa/colorado/durango/ninis',
   }),
   fetchItem: (slug: string, id: string, opts: unknown) => mockFetchItem(slug, id, opts),
-  itemLinkQuery: ({
-    presetSlug,
-    diners,
-  }: {
+  itemLinkQuery: (o: {
     presetSlug?: string | null;
     diners?: string | null;
+    strictness?: string | null;
   }) => {
     const q = new URLSearchParams();
-    if (presetSlug) q.set('profile', presetSlug);
-    if (diners) q.set('diners', diners);
+    if (o.presetSlug) q.set('profile', o.presetSlug);
+    if (o.diners) q.set('diners', o.diners);
+    if (o.strictness) q.set('strictness', o.strictness);
     return q.size ? `?${q}` : '';
   },
 }));
@@ -111,6 +110,17 @@ describe('a dish opened from a "Who\'s eating?" menu', () => {
     expect(screen.getByRole('link', { name: /Ninis/ })).toHaveAttribute(
       'href',
       '/restaurants/usa/colorado/durango/ninis?diners=me%2Cd-max',
+    );
+  });
+
+  // The reader raised the menu to strict. Going back must not quietly
+  // drop to the table's saved setting and bring unconfirmed dishes back.
+  it('links back with the strictness the menu was toggled to', async () => {
+    render(await open({ diners: 'd-max', strictness: 'strict' }));
+
+    expect(screen.getByRole('link', { name: /Ninis/ })).toHaveAttribute(
+      'href',
+      '/restaurants/usa/colorado/durango/ninis?diners=d-max&strictness=strict',
     );
   });
 

@@ -140,6 +140,7 @@ export default async function ItemDetailPage({
       currentUserId={currentUserId}
       presetSlug={presetSlug}
       diners={activeDiners}
+      strictness={strictness}
       dinersDropped={dinersDropped}
       addPhoto={addPhoto}
     />
@@ -153,6 +154,7 @@ function Page({
   currentUserId,
   presetSlug,
   diners,
+  strictness,
   dinersDropped,
   addPhoto,
 }: {
@@ -163,6 +165,8 @@ function Page({
   presetSlug: string | null;
   /** Who's eating, from the menu this dish was opened from. */
   diners: string | null;
+  /** The strictness that menu was toggled to, when it was. */
+  strictness: Strictness | null;
   /** The link named a diner who no longer exists; this is the reader's own verdict. */
   dinersDropped: boolean;
   addPhoto: boolean;
@@ -173,8 +177,8 @@ function Page({
       <p className="text-bite text-bw-sm font-semibold uppercase tracking-wider">
         <Link
           href={
-            // Back to the menu for the same table, not the reader's own.
-            `${restaurant.web_path}${itemLinkQuery({ presetSlug, diners })}` as Route
+            // Back to the menu as it was: same table, same toggled strictness.
+            `${restaurant.web_path}${itemLinkQuery({ presetSlug, diners, strictness })}` as Route
           }
           className="hover:underline"
         >

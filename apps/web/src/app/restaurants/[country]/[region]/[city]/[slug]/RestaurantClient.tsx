@@ -66,6 +66,7 @@ export function RestaurantClient({
   signedIn = false,
   viewerId = null,
   initialSelection = null,
+  initialStrictness = null,
   dinersDropped = false,
 }: {
   slug: string;
@@ -100,6 +101,8 @@ export function RestaurantClient({
    * `me` for the reader), or null for the reader alone.
    */
   initialSelection?: readonly string[] | null;
+  /** `?strictness=` from the link, already applied to `initialItems`. */
+  initialStrictness?: Strictness | null;
   /** The remembered or linked table named a diner who no longer exists. */
   dinersDropped?: boolean;
 }) {
@@ -118,7 +121,12 @@ export function RestaurantClient({
   const [sections, setSections] = useState<ItemSection<RestaurantItem>[]>(() =>
     groupItemsBySection(initialItems.items),
   );
-  const [strictnessOverride, setStrictnessOverride] = useState<Strictness | null>(null);
+  // Starts from the link when the reader is coming back from a dish page
+  // to a menu they had toggled; the server already filtered with it.
+  const [strictnessOverride, setStrictnessOverride] = useState<Strictness | null>(
+    initialStrictness,
+  );
+  const [strictnessTouched, setStrictnessTouched] = useState(false);
   const [shownAnyway, setShownAnyway] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -158,20 +166,22 @@ export function RestaurantClient({
   // Once the toggle has been used, dish links carry the strictness the
   // menu on screen was filtered with, so the dish page answers the same.
   const linkStrictness = strictnessOverride === null ? null : filter.strictness;
-  const isInitialRender = strictnessOverride === null && !selectionTouched;
+  const isInitialRender = !strictnessTouched && !selectionTouched;
 
   useEffect(() => {
+    // `?diners=` and `?strictness=` were applied by the server. Left in
+    // the address bar they would override the chips and the toggle again
+    // on the next reload.
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('diners') || url.searchParams.has('strictness')) {
+      url.searchParams.delete('diners');
+      url.searchParams.delete('strictness');
+      window.history.replaceState(null, '', `${url.pathname}${url.search}`);
+    }
     if (!signedIn) return;
     // Keep the cookie equal to the table the server just rendered: it may
     // have come from the link, or lost a diner who was deleted.
     saveSelection(startingSelection.current);
-    // A `?diners=` in the address bar would otherwise override the chips
-    // again on the next reload.
-    const url = new URL(window.location.href);
-    if (url.searchParams.has('diners')) {
-      url.searchParams.delete('diners');
-      window.history.replaceState(null, '', `${url.pathname}${url.search}`);
-    }
     fetchDiners()
       .then((res) => mounted.current && setDiners(res.diners))
       .catch(() => {
@@ -395,6 +405,7 @@ export function RestaurantClient({
             to: next,
           });
           setStrictnessOverride(next);
+          setStrictnessTouched(true);
         }}
       />
 

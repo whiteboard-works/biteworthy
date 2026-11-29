@@ -241,6 +241,24 @@ describe('a remembered table that lost one diner', () => {
   });
 });
 
+describe('a menu the reader comes back to with a toggled strictness', () => {
+  // The server already filtered with it. The toggle and the dish links
+  // have to start there, and nothing should refetch.
+  it('starts the toggle and the dish links on that strictness', async () => {
+    renderMenu({
+      initialStrictness: 'strict',
+      initialItems: { ...items({ strictness: 'strict' }), items: [pad_thai] },
+    });
+
+    await screen.findByTestId('who-is-eating');
+    expect(screen.getByRole('button', { name: 'Strict' })).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      screen.getByTestId('item-i-1').querySelector('a[href*="/items/i-1"]')!.getAttribute('href'),
+    ).toContain('strictness=strict');
+    expect(mockFetchItems).not.toHaveBeenCalled();
+  });
+});
+
 describe('dish links from a menu the toggle changed', () => {
   // The dish page computes its verdict from the link. Without the
   // strictness, a dish hidden here as unconfirmed shows there as fine.

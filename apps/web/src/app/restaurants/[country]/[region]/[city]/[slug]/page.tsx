@@ -47,7 +47,10 @@ type Search = {
   p?: string | string[];
   profile?: string | string[];
   diners?: string | string[];
+  strictness?: string | string[];
 };
+
+const STRICTNESSES = ['relaxed', 'balanced', 'strict'] as const;
 
 /** App Router hands repeated query params over as arrays — take the first. */
 function first(v: string | string[] | undefined): string | undefined {
@@ -99,7 +102,18 @@ export default async function RestaurantPage({
     const here = `/restaurants/${country}/${region}/${city}/${slug}${toQueryString(search)}`;
     redirect(`/login?next=${encodeURIComponent(here)}` as Route);
   }
-  let selection = jwt ? (parseSelection(linkedDiners) ?? (await readSelectionCookie())) : null;
+  // A link that names a table wins outright, `?diners=me` included: that
+  // one parses to "the reader alone", and must not fall through to a
+  // remembered table that leaves the reader's own avoids out.
+  let selection = !jwt
+    ? null
+    : linkedDiners
+      ? parseSelection(linkedDiners)
+      : await readSelectionCookie();
+  // The strictness the menu was toggled to, when the reader comes back to
+  // it from a dish page. Without it the menu would be refetched at the
+  // saved, possibly lower, setting.
+  const strictness = STRICTNESSES.find((s) => s === first(search.strictness));
   let dinersDropped = false;
 
   const fetchItems = (token: string | undefined, preset: string | undefined) =>
@@ -107,6 +121,7 @@ export default async function RestaurantPage({
       profileToken: token,
       presetSlug: preset,
       diners: selection ? selectionParam(selection) : undefined,
+      strictness,
       jwt: jwt ?? undefined,
       edgeHeaders: edge,
     });
@@ -160,6 +175,7 @@ export default async function RestaurantPage({
       signedIn={Boolean(jwt)}
       viewerId={viewerId}
       initialSelection={selection}
+      initialStrictness={strictness ?? null}
       dinersDropped={dinersDropped}
     />
   );
