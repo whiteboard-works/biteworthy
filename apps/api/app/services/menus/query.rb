@@ -181,8 +181,13 @@ module Menus
 
     # The caller's "never hide" overrides. Empty Set when anonymous, so
     # `overridden_by_user` stays accurate rather than absent.
+    #
+    # Also empty when anyone else is at the table: "never hide" was the
+    # caller's call about their own restrictions, and the client promotes
+    # an overridden dish back into the visible list — which would show a
+    # diner's allergen as fine to eat.
     def override_item_ids(items)
-      return Set.new unless @user
+      return Set.new unless @user && @filter.caller_only?
       ids = items.map(&:id)
       return Set.new if ids.empty?
 

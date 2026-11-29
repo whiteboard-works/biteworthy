@@ -112,7 +112,7 @@ export function hiddenReasonLabel(reason: HideReason): string {
 }
 
 /** Where the applied menu filter came from — mirrors `Menus::Filter#source`. */
-export type FilterSource = 'none' | 'preset' | 'user_profile' | 'profile_token';
+export type FilterSource = 'none' | 'preset' | 'user_profile' | 'profile_token' | 'diners';
 
 /**
  * Badge label for the applied filter. An exhaustive Record on purpose:
@@ -129,6 +129,7 @@ export function filterSourceLabel(filter: {
     preset: `Preset · ${filter.preset_slug ?? 'unknown'}`,
     user_profile: 'Your saved profile',
     profile_token: 'Shared filter',
+    diners: 'Your diners',
   };
   return labels[filter.source];
 }

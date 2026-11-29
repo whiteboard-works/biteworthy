@@ -39,6 +39,7 @@
                     "exported_at",
                     "account",
                     "profile",
+                    "diners",
                     "reviews",
                     "photo_submissions",
                     "suggestions",
@@ -92,6 +93,12 @@
                     "profile": {
                       "type": "object",
                       "nullable": true
+                    },
+                    "diners": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
                     },
                     "reviews": {
                       "type": "array",
@@ -8779,6 +8786,524 @@
         }
       }
     },
+    "/api/v1/profile/diners": {
+      "get": {
+        "summary": "The people the caller orders for, oldest first",
+        "tags": [
+          "Profile"
+        ],
+        "description": "Diners are saved on the caller's account only. Filter a menu for them with `?diners=` on the restaurant items endpoints.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "the caller's diners and the per-account cap",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "diners",
+                    "max"
+                  ],
+                  "properties": {
+                    "diners": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "name",
+                          "strictness",
+                          "avoid_ingredient_ids",
+                          "avoid_tag_ids",
+                          "avoid_ingredients",
+                          "avoid_tags"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "strictness": {
+                            "type": "string",
+                            "enum": [
+                              "relaxed",
+                              "balanced",
+                              "strict"
+                            ]
+                          },
+                          "avoid_ingredient_ids": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "format": "uuid"
+                            }
+                          },
+                          "avoid_tag_ids": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "format": "uuid"
+                            }
+                          },
+                          "avoid_ingredients": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "id",
+                                "slug",
+                                "name"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "slug": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          },
+                          "avoid_tags": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "id",
+                                "slug",
+                                "name",
+                                "family"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "slug": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "family": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "max": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "not signed in"
+          }
+        }
+      },
+      "post": {
+        "summary": "Save a diner",
+        "tags": [
+          "Profile"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "the saved diner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name",
+                    "strictness",
+                    "avoid_ingredient_ids",
+                    "avoid_tag_ids",
+                    "avoid_ingredients",
+                    "avoid_tags"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "strictness": {
+                      "type": "string",
+                      "enum": [
+                        "relaxed",
+                        "balanced",
+                        "strict"
+                      ]
+                    },
+                    "avoid_ingredient_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    },
+                    "avoid_tag_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    },
+                    "avoid_ingredients": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "slug",
+                          "name"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "avoid_tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "slug",
+                          "name",
+                          "family"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "family": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "blank or duplicate name, unknown avoid id, or the account is at its cap",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "strictness": {
+                    "type": "string",
+                    "enum": [
+                      "relaxed",
+                      "balanced",
+                      "strict"
+                    ]
+                  },
+                  "avoid_ingredient_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "avoid_tag_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profile/diners/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "format": "uuid",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "Authorization",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "summary": "Edit a diner (avoid lists are replaced wholesale)",
+        "tags": [
+          "Profile"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "the updated diner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name",
+                    "strictness",
+                    "avoid_ingredient_ids",
+                    "avoid_tag_ids",
+                    "avoid_ingredients",
+                    "avoid_tags"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "strictness": {
+                      "type": "string",
+                      "enum": [
+                        "relaxed",
+                        "balanced",
+                        "strict"
+                      ]
+                    },
+                    "avoid_ingredient_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    },
+                    "avoid_tag_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    },
+                    "avoid_ingredients": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "slug",
+                          "name"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "avoid_tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "slug",
+                          "name",
+                          "family"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "family": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not one of the caller's diners",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "strictness": {
+                    "type": "string",
+                    "enum": [
+                      "relaxed",
+                      "balanced",
+                      "strict"
+                    ]
+                  },
+                  "avoid_ingredient_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "avoid_tag_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove a diner",
+        "tags": [
+          "Profile"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "removed"
+          },
+          "404": {
+            "description": "not one of the caller's diners"
+          }
+        }
+      }
+    },
     "/api/v1/profile/favorites": {
       "get": {
         "summary": "The caller's saved restaurants + dishes, newest first",
@@ -10074,6 +10599,15 @@
           "schema": {
             "type": "string"
           }
+        },
+        {
+          "name": "diners",
+          "in": "query",
+          "required": false,
+          "description": "Who the menu is for: comma-separated diner ids from `/api/v1/profile/diners`, with `me` for the caller. The avoid lists of everyone named are combined and the strictest setting applies (`strictness` can raise it, not lower it); leaving out `me` leaves out the caller's own avoids and taste ranking. Signed-in only (401 otherwise); 404 when an id is not one of the caller's diners, rather than filtering without them.",
+          "schema": {
+            "type": "string"
+          }
         }
       ],
       "get": {
@@ -10113,7 +10647,8 @@
                             "none",
                             "preset",
                             "user_profile",
-                            "profile_token"
+                            "profile_token",
+                            "diners"
                           ]
                         },
                         "preset_slug": {
@@ -10140,6 +10675,25 @@
                           "items": {
                             "type": "string",
                             "format": "uuid"
+                          }
+                        },
+                        "diners": {
+                          "type": "array",
+                          "description": "Who the menu was filtered for; empty unless `diners` was sent",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            }
                           }
                         }
                       }
@@ -10254,6 +10808,25 @@
                                     "suggested",
                                     "inferred"
                                   ]
+                                },
+                                "diners": {
+                                  "type": "array",
+                                  "description": "Only when `diners` was sent: whose restriction this is. Empty when it came from the preset, share link, or `strictness` param instead.",
+                                  "items": {
+                                    "type": "object",
+                                    "required": [
+                                      "id",
+                                      "name"
+                                    ],
+                                    "properties": {
+                                      "id": {
+                                        "type": "string"
+                                      },
+                                      "name": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  }
                                 }
                               }
                             }
@@ -10300,6 +10873,16 @@
                       }
                     }
                   }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`diners` sent without signing in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -10355,6 +10938,15 @@
           "in": "query",
           "required": false,
           "description": "A share token (see the list endpoint). A signed-in caller's own avoids are added on top, never dropped.",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "diners",
+          "in": "query",
+          "required": false,
+          "description": "Who the menu is for: comma-separated diner ids from `/api/v1/profile/diners`, with `me` for the caller. The avoid lists of everyone named are combined and the strictest setting applies (`strictness` can raise it, not lower it); leaving out `me` leaves out the caller's own avoids and taste ranking. Signed-in only (401 otherwise); 404 when an id is not one of the caller's diners, rather than filtering without them.",
           "schema": {
             "type": "string"
           }

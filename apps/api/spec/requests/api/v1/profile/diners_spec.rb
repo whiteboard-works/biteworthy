@@ -1,0 +1,82 @@
+require "rails_helper"
+
+RSpec.describe "/api/v1/profile/diners", type: :request do
+  let(:user)    { create(:user) }
+  let(:headers) { auth_headers_for(user) }
+  let(:peanut)  { create(:ingredient, name: "Peanut", slug: "nut-peanut", path: "nut.peanut") }
+
+  it "401s anonymously" do
+    get "/api/v1/profile/diners"
+    expect(response).to have_http_status(:unauthorized)
+  end
+
+  it "lists the caller's diners, oldest first, with resolved names" do
+    create(:diner, user: user, name: "Max", avoid_ingredient_ids: [ peanut.id ], created_at: 2.days.ago)
+    create(:diner, user: user, name: "Ana")
+    create(:diner, user: create(:user), name: "Stranger")
+
+    get "/api/v1/profile/diners", headers: headers
+
+    body = response.parsed_body
+    expect(body["max"]).to eq(Diner::MAX_PER_USER)
+    expect(body["diners"].map { |d| d["name"] }).to eq(%w[Max Ana])
+    expect(body["diners"].first["avoid_ingredients"]).to eq([
+      { "id" => peanut.id, "slug" => "nut-peanut", "name" => "Peanut" }
+    ])
+  end
+
+  it "creates a diner" do
+    post "/api/v1/profile/diners", headers: headers, as: :json,
+         params: { name: "Max", strictness: "strict", avoid_ingredient_ids: [ peanut.id ] }
+
+    expect(response).to have_http_status(:created)
+    expect(user.diners.sole).to have_attributes(name: "Max", strictness: "strict",
+                                                avoid_ingredient_ids: [ peanut.id ])
+  end
+
+  it "422s on an unknown avoid id rather than saving a filter that hides nothing" do
+    post "/api/v1/profile/diners", headers: headers, as: :json,
+         params: { name: "Max", avoid_ingredient_ids: [ SecureRandom.uuid ] }
+
+    expect(response).to have_http_status(:unprocessable_entity)
+    expect(user.diners).to be_empty
+  end
+
+  it "422s past the cap" do
+    create_list(:diner, Diner::MAX_PER_USER, user: user)
+
+    post "/api/v1/profile/diners", headers: headers, as: :json, params: { name: "Extra" }
+
+    expect(response).to have_http_status(:unprocessable_entity)
+  end
+
+  it "replaces a diner's avoid list" do
+    diner = create(:diner, user: user, name: "Max", avoid_ingredient_ids: [ peanut.id ])
+
+    patch "/api/v1/profile/diners/#{diner.id}", headers: headers, as: :json,
+          params: { name: "Maxine", avoid_ingredient_ids: [] }
+
+    expect(response).to have_http_status(:ok)
+    expect(diner.reload).to have_attributes(name: "Maxine", avoid_ingredient_ids: [])
+  end
+
+  it "404s on someone else's diner, for update and delete alike" do
+    theirs = create(:diner, user: create(:user))
+
+    patch "/api/v1/profile/diners/#{theirs.id}", headers: headers, as: :json, params: { name: "Mine" }
+    expect(response).to have_http_status(:not_found)
+
+    delete "/api/v1/profile/diners/#{theirs.id}", headers: headers
+    expect(response).to have_http_status(:not_found)
+    expect(theirs.reload.name).not_to eq("Mine")
+  end
+
+  it "deletes a diner" do
+    diner = create(:diner, user: user)
+
+    delete "/api/v1/profile/diners/#{diner.id}", headers: headers
+
+    expect(response).to have_http_status(:no_content)
+    expect(Diner.exists?(diner.id)).to be(false)
+  end
+end

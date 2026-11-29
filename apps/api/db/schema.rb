@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_27_220200) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_180000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "ltree"
@@ -157,6 +157,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_220200) do
     t.string "slug", null: false
     t.datetime "updated_at", null: false
     t.index ["slug"], name: "index_dietary_profiles_on_slug", unique: true
+  end
+
+  create_table "diners", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.string "name", null: false
+    t.uuid "avoid_ingredient_ids", default: [], null: false, array: true
+    t.uuid "avoid_tag_ids", default: [], null: false, array: true
+    t.string "strictness", default: "balanced", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index "user_id, lower((name)::text)", name: "index_diners_on_user_id_and_lower_name", unique: true
+    t.check_constraint "strictness::text = ANY (ARRAY['relaxed'::character varying, 'balanced'::character varying, 'strict'::character varying]::text[])", name: "diners_strictness_valid"
   end
 
   create_table "dish_photo_submissions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -826,6 +838,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_220200) do
   add_foreign_key "dietary_profile_ingredients", "ingredients"
   add_foreign_key "dietary_profile_tags", "dietary_profiles"
   add_foreign_key "dietary_profile_tags", "tags"
+  add_foreign_key "diners", "users"
   add_foreign_key "dish_photo_submissions", "items", on_delete: :cascade
   add_foreign_key "dish_photo_submissions", "reviews", on_delete: :nullify
   add_foreign_key "dish_photo_submissions", "users", column: "reviewed_by_id", on_delete: :nullify

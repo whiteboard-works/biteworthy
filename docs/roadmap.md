@@ -32,6 +32,18 @@ Biteworthy launched as Durango-only; Salt Lake City is next.
 - [x] Location P2 (web) — "Use my location" in the chat header (moved out of the composer so the input has room on a phone); the device location rides one turn into the tool context (never the prompt, profile, or transcript) and `search_restaurants near_me: true` sorts by distance. Plan: [`docs/plans/profile-location.md`](plans/profile-location.md).
 - [ ] Location P2 follow-ups — production count of published addresses with coordinates (backfill if thin), distance in the results pane's `restaurants` kind, mobile `expo-location` behind the same `near_me`.
 
+## Diners: family mode (in progress, 2026-11-29)
+
+Save the people you order for (spouse, kids, a friend) and switch a menu
+between them, or filter it for several at once. Diners live on one account
+only; there is no user search or account linking.
+
+- [x] API — `diners` table, `/api/v1/profile/diners` CRUD, `?diners=` on the items endpoints (union of avoid lists, strictest setting, per-reason attribution), account export + deletion.
+- [ ] Web — manage diners in profile settings; "Who's eating" switcher on the menu page. `/privacy` copy for health data entered about other people, children included (needs the owner's legal sign-off before merge).
+- [ ] Mobile — the same two surfaces.
+- [ ] Add a friend by pasting their share link (imports the link's avoids into a new diner).
+- [ ] Follow-up: `get_menu` (chat/MCP) takes diners.
+
 ## Import-flow hardening (active, 2026-10-12)
 
 An agent-driven import of Riverton restaurants over MCP found the places the scan-to-menu flow showed an unsafe dish as safe, failed without saying why, or doubled a menu. Plan and checklist: [`docs/plans/import-flow-hardening.md`](plans/import-flow-hardening.md).

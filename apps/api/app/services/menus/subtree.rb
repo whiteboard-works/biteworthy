@@ -29,6 +29,11 @@ module Menus
       def ingredient_ids(ids) = expand(Ingredient, ids)
       def tag_ids(ids)        = expand(Tag, ids)
 
+      # The same expansion for several lists at once (one per diner), so
+      # each keeps its own subtree and a reason can say whose it is.
+      def ingredient_ids_each(lists) = expand_each(Ingredient, lists)
+      def tag_ids_each(lists)        = expand_each(Tag, lists)
+
       private
 
       # One query per taxonomy. `path <@ ANY(...)` is an indexed ltree
@@ -42,6 +47,23 @@ module Menus
         return ids if paths.empty?
 
         (ids + model.where("path <@ ANY (ARRAY[:paths]::ltree[])", paths: paths).pluck(:id)).uniq
+      end
+
+      # One query for every list: each chosen node joined to its
+      # descendants by the same `<@` containment `expand` uses. A node
+      # contains itself, and an id naming no node stays as it was given.
+      def expand_each(model, lists)
+        lists = lists.map { |ids| Array(ids).compact.uniq }
+        chosen = lists.flatten.uniq
+        return lists if chosen.empty?
+
+        table = model.quoted_table_name
+        under = model.joins("JOIN #{table} descendants ON descendants.path <@ #{table}.path")
+                     .where(id: chosen)
+                     .pluck(:id, Arel.sql("descendants.id"))
+                     .group_by(&:first)
+
+        lists.map { |ids| ids.flat_map { |id| [ id ] + under.fetch(id, []).map(&:last) }.uniq }
       end
     end
   end
