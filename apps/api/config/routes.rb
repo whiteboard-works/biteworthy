@@ -73,6 +73,9 @@ Rails.application.routes.draw do
         get :reviews, to: "profile_reviews#index"
         # The caller's saved restaurants + dishes for the account page.
         get :favorites, to: "profile_favorites#index"
+        # People the caller orders for (family, a friend), each with
+        # their own avoid lists; picked per menu with ?diners=.
+        resources :diners, only: [:index, :create, :update, :destroy]
       end
       # Legal remediation E3 — JSON archive of the caller's personal
       # data (Privacy Policy "Access / export your data").

@@ -21,6 +21,8 @@ at a time has worked.
 
 ---
 
+2026-11-29 (UTC) — **Diners, API half (family mode, PR 1 of 4).** A `diners` table (10 per account: name, avoid lists, strictness) with CRUD at `/api/v1/profile/diners`, and `?diners=me,<id>,…` on the two items endpoints. `Menus::Filter.build` unions the lists of everyone picked and takes the strictest setting; leaving out `me` leaves out the caller's own avoids (ordering for the kids only). Each reason carries `diners` naming whose restriction it is, expanded against the same subtree that hid the dish. Anonymous `?diners=` is a 401 and an unknown diner a 404, never a menu filtered without them. Diners are in the account export and deleted with the account. Web, mobile, and "add a friend from their share link" follow; chat/MCP `get_menu` does not take diners yet.
+
 2026-11-27 (UTC) — **#1021 conservative gluten: beer always has contains-gluten; rename re-derives; mixed wheat stays.** No gluten-free-beer name exemption. Published ItemEditor re-derives allergens on name, description, or ingredient_slugs. Rice-paper wrap may drop spring-roll wheat only; any other wheat keyword in name or description keeps `grain-wheat`.
 
 2026-11-27 (UTC) — **#1021 Codex P1: Omission is not gluten-free; empty wrap-gap is not a wrapper.** Omission is gluten-reduced barley beer, so its beer node keeps `contains-gluten`. Rice paper drops wheat spring-roll only when wrap words sit in the gap; concatenating name "Spring Rolls" onto description "rice paper chips" leaves an empty gap and keeps gluten.

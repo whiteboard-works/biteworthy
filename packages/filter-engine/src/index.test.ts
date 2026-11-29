@@ -78,6 +78,7 @@ describe('filterSourceLabel', () => {
     // A share-link recipient has the sender's filter applied — this must
     // never read as unfiltered (the profile_token badge bug).
     expect(filterSourceLabel(filter('profile_token'))).toBe('Shared filter');
+    expect(filterSourceLabel(filter('diners'))).toBe('Your diners');
   });
 
   it('falls back when a preset filter arrives without its slug', () => {

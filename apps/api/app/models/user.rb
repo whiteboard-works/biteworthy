@@ -13,6 +13,8 @@ class User < ApplicationRecord
          omniauth_providers: [:google_oauth2, :apple]
 
   has_one  :profile, class_name: "UserProfile", dependent: :destroy
+  # People this account orders for; see Diner.
+  has_many :diners, dependent: :destroy
   has_many :reviews, dependent: :destroy
   has_many :dish_photo_submissions, dependent: :nullify
   has_many :reviewed_photo_submissions, class_name: "DishPhotoSubmission",

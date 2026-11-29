@@ -10,6 +10,8 @@ module Api
     # Filter source:
     #   ?profile=<dietary_profile_slug>  → use that preset's avoid lists
     #   ?strictness=relaxed|balanced|strict → strict-mode toggle
+    #   ?diners=me,<diner_id>,…  → filter for those people together
+    #                              (signed-in only; see Menus::Party)
     #   no params + signed-in user → use current_user.profile
     #   no params + anonymous → no filtering (everything visible)
     #
@@ -26,6 +28,10 @@ module Api
         render json: { error: "Invalid profile_token: #{e.message}" }, status: :unprocessable_entity
       end
 
+      rescue_from Menus::Party::SignInRequired do |e|
+        render json: { error: e.message }, status: :unauthorized
+      end
+
       def index
         restaurant = Restaurant.published.find_by_id_or_slug!(params[:restaurant_id])
         payload    = query_for(restaurant).call
@@ -35,8 +41,8 @@ module Api
         # blocks the response. Only when the menu was filtered as *them*:
         # a ?profile= / ?profile_token= view would overwrite the day's
         # row (last-write-wins upsert) with counts their own filter never
-        # produced.
-        if current_user && params[:profile].blank? && params[:profile_token].blank?
+        # produced. Same for a ?diners= table.
+        if current_user && params[:profile].blank? && params[:profile_token].blank? && params[:diners].blank?
           record_visit_for_history(restaurant, payload[:items])
         end
 
@@ -73,7 +79,8 @@ module Api
           user:          current_user,
           profile_token: params[:profile_token],
           preset_slug:   params[:profile],
-          strictness:    params[:strictness]
+          strictness:    params[:strictness],
+          diners:        params[:diners]
         )
       end
 

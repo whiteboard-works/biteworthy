@@ -15,6 +15,16 @@ RSpec.describe "restaurants/items", type: :request do
       source:     { type: :string, enum: %w[human ai owner match derived ingredient_derived] }
     }
   }.freeze
+  # `id` is a diner id, or "me" for the caller.
+  diner_label_schema = {
+    type: :object,
+    required: %w[id name],
+    properties: {
+      id:   { type: :string },
+      name: { type: :string }
+    }
+  }.freeze
+
   path "/api/v1/restaurants/{restaurant_id}/items" do
     parameter name: :restaurant_id, in: :path, type: :string, format: :uuid,
               description: "Published restaurant id"
@@ -34,6 +44,13 @@ RSpec.describe "restaurants/items", type: :request do
                            "because the response would otherwise be labelled " \
                            "`source: \"profile_token\"` over a menu nothing was " \
                            "filtered out of."
+    parameter name: :diners, in: :query, type: :string, required: false,
+              description: "Who the menu is for: comma-separated diner ids from " \
+                           "`/api/v1/profile/diners`, with `me` for the caller. The avoid " \
+                           "lists of everyone named are combined and the strictest setting " \
+                           "applies; leaving out `me` leaves out the caller's own avoids. " \
+                           "Signed-in only (401 otherwise); 404 when an id is not one of " \
+                           "the caller's diners, rather than filtering without them."
 
     get("List published items at this restaurant with per-item filter status") do
       tags "Restaurants"
@@ -48,11 +65,16 @@ RSpec.describe "restaurants/items", type: :request do
                  filter: {
                    type: :object,
                    properties: {
-                     source:               { type: :string, enum: %w[none preset user_profile profile_token] },
+                     source:               { type: :string, enum: %w[none preset user_profile profile_token diners] },
                      preset_slug:          { type: :string, nullable: true },
                      strictness:           { type: :string, enum: %w[relaxed balanced strict] },
                      avoid_ingredient_ids: { type: :array, items: { type: :string, format: :uuid } },
-                     avoid_tag_ids:        { type: :array, items: { type: :string, format: :uuid } }
+                     avoid_tag_ids:        { type: :array, items: { type: :string, format: :uuid } },
+                     diners: {
+                       type: :array,
+                       description: "Who the menu was filtered for; empty unless `diners` was sent",
+                       items: diner_label_schema
+                     }
                    }
                  },
                  items: {
@@ -83,7 +105,14 @@ RSpec.describe "restaurants/items", type: :request do
                              tag_id:            { type: :string, format: :uuid },
                              tag_name:          { type: :string, nullable: true },
                              tag_family:        { type: :string, nullable: true },
-                             confidence:        { type: :string, enum: %w[confirmed suggested inferred] }
+                             confidence:        { type: :string, enum: %w[confirmed suggested inferred] },
+                             diners: {
+                               type: :array,
+                               description: "Only when `diners` was sent: whose restriction this is. " \
+                                            "Empty when it came from the preset, share link, or " \
+                                            "`strictness` param instead.",
+                               items: diner_label_schema
+                             }
                            }
                          }
                        },
@@ -113,6 +142,15 @@ RSpec.describe "restaurants/items", type: :request do
         let(:restaurant_id) { create(:restaurant, :published).id }
         let(:profile)       { nil }
         let(:strictness)    { nil }
+        run_test!
+      end
+
+      response(401, "`diners` sent without signing in") do
+        schema "$ref" => "#/components/schemas/Error"
+        let(:restaurant_id) { create(:restaurant, :published).id }
+        let(:profile)       { nil }
+        let(:strictness)    { nil }
+        let(:diners)        { "me" }
         run_test!
       end
 
@@ -153,6 +191,13 @@ RSpec.describe "restaurants/items", type: :request do
     parameter name: :profile_token, in: :query, type: :string, required: false,
               description: "A share token (see the list endpoint). A signed-in caller's " \
                            "own avoids are added on top, never dropped."
+    parameter name: :diners, in: :query, type: :string, required: false,
+              description: "Who the menu is for: comma-separated diner ids from " \
+                           "`/api/v1/profile/diners`, with `me` for the caller. The avoid " \
+                           "lists of everyone named are combined and the strictest setting " \
+                           "applies; leaving out `me` leaves out the caller's own avoids. " \
+                           "Signed-in only (401 otherwise); 404 when an id is not one of " \
+                           "the caller's diners, rather than filtering without them."
 
     get("Show one published dish with detected ingredients/tags + provenance") do
       tags "Restaurants"

@@ -384,6 +384,62 @@ RSpec.describe "GET /api/v1/restaurants/:id/items", type: :request do
     end
   end
 
+  describe "with ?diners=… (who's eating)" do
+    let(:user)    { create(:user) }
+    let(:headers) { auth_headers_for(user) }
+    let!(:kid)    { create(:diner, user: user, name: "Max", avoid_ingredient_ids: [salmon.id]) }
+
+    it "filters for the picked diner and says whose restriction hid the dish" do
+      get "/api/v1/restaurants/#{restaurant.id}/items", params: { diners: kid.id }, headers: headers
+
+      expect(response).to have_http_status(:ok)
+      body = response.parsed_body
+      bowl = body["items"].find { |i| i["name"] == "Salmon Bowl" }
+
+      expect(body["filter"]).to include("source" => "diners",
+                                        "diners" => [{ "id" => kid.id, "name" => "Max" }])
+      expect(bowl["status"]).to eq("hidden")
+      expect(bowl["reasons"].first["diners"]).to eq([{ "id" => kid.id, "name" => "Max" }])
+    end
+
+    # An expired session must not turn a menu filtered for a child into an
+    # unfiltered one under the same switcher.
+    it "401s anonymously instead of serving the menu unfiltered" do
+      get "/api/v1/restaurants/#{restaurant.id}/items", params: { diners: kid.id }
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it "404s on a diner that is gone instead of dropping them from the filter" do
+      get "/api/v1/restaurants/#{restaurant.id}/items",
+          params: { diners: "me,#{SecureRandom.uuid}" }, headers: headers
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    # The client promotes an overridden dish back into the visible list.
+    # "Never hide" was the caller's call about their own restriction, not
+    # a child's allergy.
+    it "does not apply the caller's never-hide overrides to someone else's menu" do
+      create(:user_item_override, user: user, item: salmon_bowl)
+      bowl = ->(diners) do
+        get "/api/v1/restaurants/#{restaurant.id}/items", params: { diners: diners }, headers: headers
+        response.parsed_body["items"].find { |i| i["name"] == "Salmon Bowl" }
+      end
+
+      expect(bowl.call("me")["overridden_by_user"]).to be(true)
+      expect(bowl.call("me,#{kid.id}")).to include("status" => "hidden", "overridden_by_user" => false)
+    end
+
+    # The history row holds the counts the caller saw under their own
+    # filter; a table of four is not that.
+    it "does not record a history visit" do
+      expect(RecordRestaurantVisitJob).not_to receive(:perform_later)
+
+      get "/api/v1/restaurants/#{restaurant.id}/items", params: { diners: kid.id }, headers: headers
+    end
+  end
+
   describe "lookup by slug (Phase 3.6)" do
     it "accepts the restaurant slug in place of the UUID" do
       get "/api/v1/restaurants/#{restaurant.slug}/items"
