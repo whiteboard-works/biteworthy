@@ -4,6 +4,7 @@ import type { Route } from 'next';
 import {
   fetchItem,
   fetchRestaurant,
+  itemLinkQuery,
   type Restaurant,
   type RestaurantItem,
   type Strictness,
@@ -154,7 +155,8 @@ function Page({
       <p className="text-bite text-bw-sm font-semibold uppercase tracking-wider">
         <Link
           href={
-            `${restaurant.web_path}${presetSlug ? `?profile=${encodeURIComponent(presetSlug)}` : ''}` as Route
+            // Back to the menu for the same table, not the reader's own.
+            `${restaurant.web_path}${itemLinkQuery({ presetSlug, diners })}` as Route
           }
           className="hover:underline"
         >

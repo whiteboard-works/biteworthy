@@ -10,6 +10,18 @@ const mockFetchItem = vi.fn();
 vi.mock('../../../../../../../../../lib/restaurants', () => ({
   fetchRestaurant: (slug: string, opts: unknown) => mockFetchRestaurant(slug, opts),
   fetchItem: (slug: string, id: string, opts: unknown) => mockFetchItem(slug, id, opts),
+  itemLinkQuery: ({
+    presetSlug,
+    diners,
+  }: {
+    presetSlug?: string | null;
+    diners?: string | null;
+  }) => {
+    const q = new URLSearchParams();
+    if (presetSlug) q.set('profile', presetSlug);
+    if (diners) q.set('diners', diners);
+    return q.size ? `?${q}` : '';
+  },
 }));
 vi.mock('../../../../../../../../../lib/reviews', () => ({
   fetchReviewsServer: async () => null,

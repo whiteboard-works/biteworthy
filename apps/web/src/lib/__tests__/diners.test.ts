@@ -3,10 +3,10 @@ import {
   createDiner,
   deleteDiner,
   DEFAULT_SELECTION,
-  DINER_SELECTION_KEY,
+  DINER_SELECTION_COOKIE,
   fetchDiners,
-  hasStoredSelection,
-  loadSelection,
+  parseSelection,
+  pruneSelection,
   saveSelection,
   selectionParam,
   toggleSelection,
@@ -32,7 +32,7 @@ function respond(status: number, body?: unknown) {
   })) as unknown as typeof fetch;
 }
 
-afterEach(() => window.localStorage.clear());
+afterEach(() => saveSelection(DEFAULT_SELECTION));
 
 describe('selectionParam', () => {
   // The plain request already filters for the reader, and it is the one
@@ -59,34 +59,56 @@ describe('toggleSelection', () => {
   });
 });
 
-describe('loadSelection', () => {
-  it('restores the table picked last time', () => {
-    saveSelection(['me', 'd-max']);
-    expect(loadSelection([max])).toEqual(['me', 'd-max']);
+describe('parseSelection', () => {
+  const max = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+
+  it('reads a table from the cookie or a link', () => {
+    expect(parseSelection(`me.${max}`)).toEqual(['me', max]);
+    expect(parseSelection(`${max.toUpperCase()},me`)).toEqual([max, 'me']);
   });
 
-  // The API 404s on an unknown diner rather than filter without them, so a
-  // stale id must not be sent in the first place.
-  it('drops a diner who no longer exists, falling back to the reader', () => {
-    saveSelection(['d-gone']);
-    expect(loadSelection([max])).toEqual(['me']);
+  it('is null when there is nothing beyond the reader to apply', () => {
+    expect(parseSelection(undefined)).toBeNull();
+    expect(parseSelection('')).toBeNull();
+    expect(parseSelection('me')).toBeNull();
   });
 
-  it('reads garbage as the default', () => {
-    window.localStorage.setItem(DINER_SELECTION_KEY, '{not json');
-    expect(loadSelection([max])).toEqual(['me']);
+  // The value ends up in a request to the API. Anything that is not a
+  // diner id drops the whole selection rather than being forwarded.
+  it('refuses a value that is not made of diner ids', () => {
+    expect(parseSelection(`me.${max}.<script>`)).toBeNull();
+    expect(parseSelection('me&profile=vegan')).toBeNull();
+    expect(parseSelection(Array(40).fill(max).join('.'))).toBeNull();
+  });
+});
+
+describe('saveSelection', () => {
+  const max = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+
+  // A cookie, not localStorage: the server renders the menu, so it has to
+  // see the table or the reader's own menu is on screen first.
+  it('remembers the table in a cookie the server can read back', () => {
+    saveSelection(['me', max]);
+
+    const value = document.cookie.match(new RegExp(`${DINER_SELECTION_COOKIE}=([^;]*)`))?.[1];
+    expect(parseSelection(value)).toEqual(['me', max]);
   });
 
-  it('knows whether a table other than the reader alone was left set', () => {
-    expect(hasStoredSelection()).toBe(false);
-    saveSelection(['d-max']);
-    expect(hasStoredSelection()).toBe(true);
-  });
-
-  it('forgets the selection once it is back to the default', () => {
-    saveSelection(['d-max']);
+  it('forgets the table once it is back to the reader alone', () => {
+    saveSelection([max]);
     saveSelection(DEFAULT_SELECTION);
-    expect(window.localStorage.getItem(DINER_SELECTION_KEY)).toBeNull();
+
+    expect(document.cookie).not.toContain(`${DINER_SELECTION_COOKIE}=a`);
+  });
+});
+
+describe('pruneSelection', () => {
+  it('drops diners who no longer exist', () => {
+    expect(pruneSelection(['me', 'd-gone', 'd-max'], [max])).toEqual(['me', 'd-max']);
+  });
+
+  it('falls back to the reader when nobody picked is left', () => {
+    expect(pruneSelection(['d-gone'], [max])).toEqual(['me']);
   });
 });
 

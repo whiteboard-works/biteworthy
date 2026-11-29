@@ -11,9 +11,6 @@ import {
 import {
   DEFAULT_SELECTION,
   fetchDiners,
-  hasStoredSelection,
-  isDefaultSelection,
-  loadSelection,
   saveSelection,
   selectionParam,
   toggleSelection,
@@ -67,6 +64,8 @@ export function RestaurantClient({
   shareTokenInvalid = false,
   signedIn = false,
   viewerId = null,
+  initialSelection = null,
+  dinersDropped = false,
 }: {
   slug: string;
   /**
@@ -95,6 +94,13 @@ export function RestaurantClient({
    * API gates the upload itself.
    */
   viewerId?: string | null;
+  /**
+   * The "who's eating" table `initialItems` was filtered for (diner ids,
+   * `me` for the reader), or null for the reader alone.
+   */
+  initialSelection?: readonly string[] | null;
+  /** The remembered or linked table named a diner who no longer exists. */
+  dinersDropped?: boolean;
 }) {
   const tracker = useTracker();
   // The owner can change the logo/banner in place; the header re-renders
@@ -115,45 +121,58 @@ export function RestaurantClient({
   const [shownAnyway, setShownAnyway] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  // Who's eating. `diners` is null until the reader's saved diners (and
-  // the table they last picked) have loaded; the SSR menu is their own
-  // filter, which is also what the default selection means.
+  // Who's eating. The server rendered this menu for `initialSelection`
+  // (the table in the link or the one picked last), so the chips start
+  // there too.
   //
   // `selection` is what the chips show and what the next fetch asks for;
   // `appliedSelection` is the table the menu on screen was actually
-  // filtered for. They differ only while a fetch is in flight — a failed
-  // one puts the chips back, so they never claim a table the menu below
-  // was not filtered for.
+  // filtered for. They differ only while a fetch is in flight, and the
+  // item list is taken down for that stretch — so the chips never sit
+  // over items filtered for someone else.
+  const startingSelection = useRef<readonly string[]>(initialSelection ?? DEFAULT_SELECTION);
   const [diners, setDiners] = useState<Diner[] | null>(null);
-  const [selection, setSelection] = useState<readonly string[]>(DEFAULT_SELECTION);
-  const appliedSelection = useRef<readonly string[]>(DEFAULT_SELECTION);
+  const [selection, setSelection] = useState<readonly string[]>(startingSelection.current);
+  const appliedSelection = useRef<readonly string[]>(startingSelection.current);
   const [selectionTouched, setSelectionTouched] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [switchingTable, setSwitchingTable] = useState(false);
+  // The items on screen belong to a table that no longer exists (a diner
+  // in it was deleted). Hidden until a menu for the reader comes back.
+  const [staleMenu, setStaleMenu] = useState(false);
+  const menuHidden = switchingTable || staleMenu;
   // Its own state, not `error`: the refetch that follows a fallback
   // succeeds, and would clear an error before anyone read it.
-  const [tableNotice, setTableNotice] = useState<'gone' | 'failed' | 'unloaded' | null>(null);
+  const [tableNotice, setTableNotice] = useState<'gone' | 'failed' | null>(
+    dinersDropped ? 'gone' : null,
+  );
   const mounted = useRef(true);
-  useEffect(() => () => void (mounted.current = false), []);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const dinersParam = selectionParam(selection);
   const isInitialRender = strictnessOverride === null && !selectionTouched;
 
   useEffect(() => {
     if (!signedIn) return;
+    // Keep the cookie equal to the table the server just rendered: it may
+    // have come from the link, or lost a diner who was deleted.
+    saveSelection(startingSelection.current);
+    // A `?diners=` in the address bar would otherwise override the chips
+    // again on the next reload.
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('diners')) {
+      url.searchParams.delete('diners');
+      window.history.replaceState(null, '', `${url.pathname}${url.search}`);
+    }
     fetchDiners()
-      .then((res) => {
-        if (!mounted.current) return;
-        setDiners(res.diners);
-        const stored = loadSelection(res.diners);
-        if (!isDefaultSelection(stored)) {
-          setSelection(stored);
-          setSelectionTouched(true);
-        }
-      })
+      .then((res) => mounted.current && setDiners(res.diners))
       .catch(() => {
-        // The menu on screen is the reader's own. That is only worth a
-        // word if they had left it set to someone else.
-        if (mounted.current && hasStoredSelection()) setTableNotice('unloaded');
+        // No chips to switch with. The menu is still the one the server
+        // filtered, and the badge names who it is for.
       });
   }, [signedIn]);
 
@@ -229,6 +248,7 @@ export function RestaurantClient({
           if (cancelled) return;
           setRefreshing(false);
           setSwitchingTable(false);
+          setStaleMenu(false);
           setError(null);
           // Remembered only once a menu has actually come back for it.
           appliedSelection.current = asked;
@@ -249,7 +269,8 @@ export function RestaurantClient({
           if (cancelled) return;
           setRefreshing(false);
           setSwitchingTable(false);
-          const tableChanged = asked !== appliedSelection.current;
+          const appliedWas = appliedSelection.current;
+          const tableChanged = asked !== appliedWas;
           // A picked diner was deleted elsewhere. The API refuses rather
           // than filter without them, so go back to the reader's own menu
           // and say so. (The same endpoint 404s for an unknown restaurant
@@ -263,7 +284,12 @@ export function RestaurantClient({
             appliedSelection.current = DEFAULT_SELECTION;
             saveSelection(DEFAULT_SELECTION);
             setSelection(DEFAULT_SELECTION);
+            setSelectionTouched(true);
             setTableNotice('gone');
+            // What is on screen was filtered for the old table, which may
+            // have allowed things the reader avoids. It stays down until
+            // the reader's own menu arrives.
+            setStaleMenu(appliedWas !== DEFAULT_SELECTION);
             fetchDiners()
               .then((res) => mounted.current && setDiners(res.diners))
               .catch(() => {});
@@ -335,7 +361,7 @@ export function RestaurantClient({
         onToggleFavorite={(next) => setRestaurantFavorite(slug, next)}
       />
       <p className="mt-bw-2 text-bw-base text-zinc-700">
-        {switchingTable ? (
+        {menuHidden ? (
           <>Checking the menu for the people you picked…</>
         ) : filter.source === 'none' && filter.strictness !== 'strict' ? (
           <>
@@ -394,12 +420,6 @@ export function RestaurantClient({
               Try again.
             </>
           )}
-          {tableNotice === 'unloaded' && (
-            <>
-              Couldn&rsquo;t load the people you order for, so this is{' '}
-              <strong>your own menu</strong>. Reload to try again.
-            </>
-          )}
         </p>
       )}
 
@@ -443,7 +463,7 @@ export function RestaurantClient({
 
       <AllergenNotice />
 
-      {switchingTable && (
+      {menuHidden && (
         <p
           role="status"
           data-testid="table-switching"
@@ -455,7 +475,7 @@ export function RestaurantClient({
 
       {/* Picks are ranked by the reader's own taste, so they only belong
           on a menu the reader is eating from. */}
-      {!switchingTable && selection.includes(DINER_ME) && (
+      {!menuHidden && selection.includes(DINER_ME) && (
         <TopPicksRow
           items={rawItems}
           basePath={basePath}
@@ -466,7 +486,7 @@ export function RestaurantClient({
         />
       )}
 
-      {!switchingTable && (
+      {!menuHidden && (
         <SectionList
           sections={overriddenSections}
           basePath={basePath}

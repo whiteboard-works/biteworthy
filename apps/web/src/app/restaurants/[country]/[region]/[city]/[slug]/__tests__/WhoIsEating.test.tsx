@@ -29,7 +29,11 @@ vi.mock('../../../../../../../lib/restaurants', async (importOriginal) => ({
   fetchRestaurantItemsClient: (slug: string, opts: unknown) => mockFetchItems(slug, opts),
 }));
 
-import { DINER_SELECTION_KEY } from '../../../../../../../lib/diners';
+import {
+  DEFAULT_SELECTION,
+  DINER_SELECTION_COOKIE,
+  saveSelection,
+} from '../../../../../../../lib/diners';
 import { ItemsRequestError } from '../../../../../../../lib/restaurants';
 import { RestaurantClient } from '../RestaurantClient';
 import { HiddenReasonChip } from '../SectionList';
@@ -91,28 +95,34 @@ const pad_thai = {
   reasons: [],
 } as unknown as RestaurantItemsResponse['items'][number];
 
-function renderMenu(signedIn = true) {
+type MenuProps = Partial<Parameters<typeof RestaurantClient>[0]>;
+
+function renderMenu(props: MenuProps = {}) {
   return render(
     <RestaurantClient
       slug="ninis"
       basePath={restaurant.web_path}
       restaurant={restaurant}
       initialItems={items()}
-      signedIn={signedIn}
+      signedIn
+      {...props}
     />,
   );
 }
 
+/** The table the cookie remembers (raw ids: the fixtures are not uuids). */
+function rememberedTable(): string[] | null {
+  const value = document.cookie.match(new RegExp(`${DINER_SELECTION_COOKIE}=([^;]*)`))?.[1];
+  return value ? value.split('.') : null;
+}
+
+const forMax = () =>
+  items({ source: 'diners', strictness: 'strict', diners: [{ id: 'd-max', name: 'Max' }] });
+
 beforeEach(() => {
-  window.localStorage.clear();
+  saveSelection(DEFAULT_SELECTION);
   mockFetchDiners.mockReset().mockResolvedValue({ diners: [max], max: 10 });
-  mockFetchItems.mockReset().mockResolvedValue(
-    items({
-      source: 'diners',
-      strictness: 'strict',
-      diners: [{ id: 'd-max', name: 'Max' }],
-    }),
-  );
+  mockFetchItems.mockReset().mockResolvedValue(forMax());
 });
 
 describe('Who’s eating on the menu', () => {
@@ -126,7 +136,7 @@ describe('Who’s eating on the menu', () => {
   });
 
   it('is not offered to an anonymous reader', async () => {
-    renderMenu(false);
+    renderMenu({ signedIn: false });
 
     await act(async () => {});
     expect(screen.queryByTestId('who-is-eating')).not.toBeInTheDocument();
@@ -144,7 +154,6 @@ describe('Who’s eating on the menu', () => {
         expect.objectContaining({ diners: 'me,d-max', signedIn: true }),
       ),
     );
-    expect(JSON.parse(window.localStorage.getItem(DINER_SELECTION_KEY)!)).toEqual(['me', 'd-max']);
     expect(await screen.findByTestId('filter-badge')).toHaveTextContent('For Max · strict');
   });
 
@@ -154,15 +163,7 @@ describe('Who’s eating on the menu', () => {
   it("takes the old menu down until the new table's menu arrives", async () => {
     let arrive: (res: RestaurantItemsResponse) => void = () => {};
     mockFetchItems.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
-    render(
-      <RestaurantClient
-        slug="ninis"
-        basePath={restaurant.web_path}
-        restaurant={restaurant}
-        initialItems={{ ...items(), items: [pad_thai] }}
-        signedIn
-      />,
-    );
+    renderMenu({ initialItems: { ...items(), items: [pad_thai] } });
     expect(screen.getByTestId('item-i-1')).toBeInTheDocument();
 
     fireEvent.click(await screen.findByTestId('diner-chip-d-max'));
@@ -171,9 +172,7 @@ describe('Who’s eating on the menu', () => {
     expect(screen.queryByTestId('item-i-1')).not.toBeInTheDocument();
     expect(screen.queryByTestId('who-is-eating-hint')).not.toBeInTheDocument();
 
-    await act(async () =>
-      arrive({ ...items({ source: 'diners', diners: [{ id: 'd-max', name: 'Max' }] }), items: [] }),
-    );
+    await act(async () => arrive({ ...forMax(), items: [] }));
     expect(screen.queryByTestId('table-switching')).not.toBeInTheDocument();
   });
 
@@ -193,24 +192,45 @@ describe('Who’s eating on the menu', () => {
     // Picks are ranked by the reader's taste; they are not eating.
     expect(screen.queryByTestId('top-picks')).not.toBeInTheDocument();
   });
+});
 
-  it('comes back to the table picked on an earlier menu', async () => {
-    window.localStorage.setItem(DINER_SELECTION_KEY, JSON.stringify(['d-max']));
+describe('a table the server already rendered for', () => {
+  // The server reads the remembered table and filters the first render for
+  // it. The chips have to start on that table — and there must be no
+  // second fetch, during which the reader's own menu would be on screen.
+  it('starts the chips on that table without refetching', async () => {
+    renderMenu({ initialSelection: ['d-max'], initialItems: { ...forMax(), items: [pad_thai] } });
 
-    renderMenu();
-
-    await waitFor(() =>
-      expect(mockFetchItems).toHaveBeenCalledWith(
-        'ninis',
-        expect.objectContaining({ diners: 'd-max' }),
-      ),
-    );
+    expect(await screen.findByTestId('diner-chip-d-max')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('diner-chip-me')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('item-i-1')).toBeInTheDocument();
+    expect(screen.getByTestId('filter-badge')).toHaveTextContent('For Max');
+    expect(mockFetchItems).not.toHaveBeenCalled();
   });
 
-  // The API refuses rather than filter without a deleted diner. The page
-  // must not keep showing the old table's menu under a selection that no
-  // longer exists.
-  it('falls back to the reader’s own menu, and says so, when a picked diner is gone', async () => {
+  // A table that arrived by link (a dish page's back link) becomes the
+  // remembered one, so the next menu opens on it too.
+  it('remembers a table that came from the link', async () => {
+    renderMenu({ initialSelection: ['d-max'], initialItems: forMax() });
+
+    await screen.findByTestId('who-is-eating');
+    expect(rememberedTable()).toEqual(['d-max']);
+  });
+
+  it('says so when the server had to leave out a diner who was deleted', async () => {
+    saveSelection(['d-gone']);
+
+    renderMenu({ initialSelection: null, dinersDropped: true });
+
+    expect(await screen.findByTestId('table-notice-gone')).toHaveTextContent('your own menu');
+    // And stops asking for them on every later menu.
+    expect(rememberedTable()).toBeNull();
+  });
+});
+
+describe('when a picked diner is deleted while the menu is open', () => {
+  // The API refuses rather than filter without them.
+  it("falls back to the reader's own menu and says so", async () => {
     mockFetchItems
       .mockRejectedValueOnce(new ItemsRequestError("Couldn't find Diner d-max", 404))
       .mockResolvedValue(items());
@@ -225,12 +245,35 @@ describe('Who’s eating on the menu', () => {
       ),
     );
     expect(await screen.findByTestId('table-notice-gone')).toHaveTextContent('your own menu');
-    // Still there after the fallback refetch succeeds.
+    // Still there after the fallback refetch succeeds, and the switcher
+    // is still available to pick someone else.
     await act(async () => {});
     expect(screen.getByTestId('table-notice-gone')).toBeInTheDocument();
-    // The switcher is still there to pick someone else.
     expect(screen.getByTestId('who-is-eating')).toBeInTheDocument();
-    expect(window.localStorage.getItem(DINER_SELECTION_KEY)).toBeNull();
+    expect(rememberedTable()).toBeNull();
+  });
+
+  // The menu on screen was filtered for Max alone, so it can show dishes
+  // the reader avoids. Once Max is gone the chips say "You" — and those
+  // dishes must not sit under that name while the reader's menu loads.
+  it("hides the deleted diner's menu until the reader's own arrives", async () => {
+    let arrive: (res: RestaurantItemsResponse) => void = () => {};
+    mockFetchItems
+      .mockRejectedValueOnce(new ItemsRequestError("Couldn't find Diner d-max", 404))
+      .mockReturnValueOnce(new Promise((resolve) => (arrive = resolve)));
+    renderMenu({ initialSelection: ['d-max'], initialItems: { ...forMax(), items: [pad_thai] } });
+    await screen.findByTestId('who-is-eating');
+
+    // Any refetch for the table finds Max gone; the strictness toggle is one.
+    fireEvent.click(screen.getByRole('button', { name: 'Relaxed' }));
+
+    expect(await screen.findByTestId('table-notice-gone')).toBeInTheDocument();
+    expect(screen.getByTestId('diner-chip-me')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByTestId('item-i-1')).not.toBeInTheDocument();
+    expect(screen.getByTestId('table-switching')).toBeInTheDocument();
+
+    await act(async () => arrive({ ...items(), items: [pad_thai] }));
+    expect(screen.getByTestId('item-i-1')).toBeInTheDocument();
   });
 });
 
@@ -249,7 +292,7 @@ describe('when the menu for a new table cannot be loaded', () => {
     expect(screen.getByTestId('diner-chip-me')).toHaveAttribute('aria-pressed', 'true');
     // Not remembered either: the next menu must not open on a table that
     // never loaded.
-    expect(window.localStorage.getItem(DINER_SELECTION_KEY)).toBeNull();
+    expect(rememberedTable()).toBeNull();
   });
 
   // The items endpoint also 404s for an unpublished restaurant or a stale
@@ -262,18 +305,6 @@ describe('when the menu for a new table cannot be loaded', () => {
 
     expect(await screen.findByTestId('table-notice-failed')).toBeInTheDocument();
     expect(screen.queryByTestId('table-notice-gone')).not.toBeInTheDocument();
-  });
-
-  // Left on "Max only" last time; today the diners list will not load, so
-  // the menu is the reader's own. Say so rather than let it pass as Max's.
-  it('says the remembered table was not applied when diners fail to load', async () => {
-    window.localStorage.setItem(DINER_SELECTION_KEY, JSON.stringify(['d-max']));
-    mockFetchDiners.mockRejectedValue(new Error('500'));
-
-    renderMenu();
-
-    expect(await screen.findByTestId('table-notice-unloaded')).toHaveTextContent('your own menu');
-    expect(mockFetchItems).not.toHaveBeenCalled();
   });
 });
 

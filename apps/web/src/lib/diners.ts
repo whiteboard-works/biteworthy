@@ -84,8 +84,20 @@ export function deleteDiner(id: string, opts: Opts = {}): Promise<void> {
 
 // ─── Who's eating ─────────────────────────────────────────────────
 
-/** Per-browser, so the table you picked follows you from menu to menu. */
-export const DINER_SELECTION_KEY = 'bw_diners';
+/**
+ * The table picked last, so it follows the reader from menu to menu.
+ *
+ * A cookie rather than localStorage because the server has to see it: the
+ * menu page is rendered on the server, and a selection only the browser
+ * knew about meant the reader's own menu was on screen first, with the
+ * picked table's menu arriving after. It holds diner ids and nothing else,
+ * is not HttpOnly (the switcher writes it), and is read only by this app.
+ */
+export const DINER_SELECTION_COOKIE = 'bw_diners';
+const SELECTION_MAX_AGE = 60 * 60 * 24 * 180;
+const SELECTION_ID = /^(me|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+/** Generous next to the API's cap of 10 diners plus the reader. */
+const SELECTION_MAX_IDS = 12;
 
 /** Just the signed-in user: the menu exactly as it is with no selection. */
 export const DEFAULT_SELECTION: readonly string[] = [DINER_ME];
@@ -96,11 +108,26 @@ export function isDefaultSelection(selection: readonly string[]): boolean {
 
 /**
  * The `?diners=` value for a selection, or undefined for the default —
- * the plain request already filters for the caller, and stays cacheable
- * and history-recording the way it always was.
+ * the plain request already filters for the caller, and stays the one
+ * that records history.
  */
 export function selectionParam(selection: readonly string[]): string | undefined {
   return isDefaultSelection(selection) || selection.length === 0 ? undefined : selection.join(',');
+}
+
+/**
+ * A selection read from the cookie or a `?diners=` param (ids separated
+ * by `,` or `.`), or null when there is none worth applying: absent,
+ * malformed, or just the reader. Anything that is not a diner id drops
+ * the whole value rather than being passed to the API.
+ */
+export function parseSelection(raw: string | null | undefined): string[] | null {
+  if (!raw) return null;
+  const ids = raw.toLowerCase().split(/[.,]/).filter(Boolean);
+  if (ids.length === 0 || ids.length > SELECTION_MAX_IDS) return null;
+  if (!ids.every((id) => SELECTION_ID.test(id))) return null;
+  const unique = [...new Set(ids)];
+  return isDefaultSelection(unique) ? null : unique;
 }
 
 /**
@@ -113,39 +140,24 @@ export function toggleSelection(selection: readonly string[], id: string): strin
   return next.length === 0 ? [...selection] : next;
 }
 
-/**
- * The stored selection, limited to diners that still exist. A diner
- * removed on another device simply drops out; if that leaves nobody, the
- * menu is the caller's own again.
- */
-export function loadSelection(diners: readonly Diner[]): string[] {
-  let stored: unknown = null;
-  try {
-    stored = JSON.parse(window.localStorage.getItem(DINER_SELECTION_KEY) ?? 'null');
-  } catch {
-    // Unreadable storage or a corrupt value: the default is the safe read.
-  }
-  if (!Array.isArray(stored)) return [...DEFAULT_SELECTION];
-
-  const known = new Set([DINER_ME, ...diners.map((d) => d.id)]);
-  const kept = stored.filter((id): id is string => typeof id === 'string' && known.has(id));
-  return kept.length === 0 ? [...DEFAULT_SELECTION] : [...new Set(kept)];
-}
-
-/** Whether this browser was left on a table other than the reader alone. */
-export function hasStoredSelection(): boolean {
-  try {
-    return window.localStorage.getItem(DINER_SELECTION_KEY) !== null;
-  } catch {
-    return false;
-  }
-}
-
+/** Remember the table (browser only). The default clears the cookie. */
 export function saveSelection(selection: readonly string[]): void {
-  try {
-    if (isDefaultSelection(selection)) window.localStorage.removeItem(DINER_SELECTION_KEY);
-    else window.localStorage.setItem(DINER_SELECTION_KEY, JSON.stringify(selection));
-  } catch {
-    // Private mode / storage full: the selection lasts for this page only.
-  }
+  const base = `${DINER_SELECTION_COOKIE}=`;
+  const attrs = '; Path=/; SameSite=Lax';
+  document.cookie = isDefaultSelection(selection)
+    ? `${base}${attrs}; Max-Age=0`
+    : `${base}${selection.join('.')}${attrs}; Max-Age=${SELECTION_MAX_AGE}`;
+}
+
+/**
+ * What is left of a selection once diners who no longer exist are taken
+ * out. Falls back to the reader alone when nobody picked remains.
+ */
+export function pruneSelection(
+  selection: readonly string[],
+  diners: readonly Pick<Diner, 'id'>[],
+): string[] {
+  const known = new Set([DINER_ME, ...diners.map((d) => d.id)]);
+  const kept = selection.filter((id) => known.has(id));
+  return kept.length === 0 ? [...DEFAULT_SELECTION] : kept;
 }

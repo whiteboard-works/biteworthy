@@ -5,6 +5,13 @@ import { getServerJwt, getServerUserId } from '../../../../../../lib/server-auth
 import { edgeHeaders } from '../../../../../../lib/edge-headers';
 import { toQueryString } from '../../../../../../lib/query-string';
 import { locationRedirectKind } from '../../../../../../lib/restaurant-path';
+import {
+  isDefaultSelection,
+  parseSelection,
+  pruneSelection,
+  selectionParam,
+} from '../../../../../../lib/diners';
+import { fetchDinersServer, readSelectionCookie } from '../../../../../../lib/diners-server';
 import { resolveMenuItems } from './_resolve-items';
 import { RestaurantClient } from './RestaurantClient';
 
@@ -35,7 +42,11 @@ import { RestaurantClient } from './RestaurantClient';
  * passing the JWT does not hijack a shared link.
  */
 type Params = { country: string; region: string; city: string; slug: string };
-type Search = { p?: string | string[]; profile?: string | string[] };
+type Search = {
+  p?: string | string[];
+  profile?: string | string[];
+  diners?: string | string[];
+};
 
 /** App Router hands repeated query params over as arrays — take the first. */
 function first(v: string | string[] | undefined): string | undefined {
@@ -75,10 +86,26 @@ export default async function RestaurantPage({
   // Decides only whether the owner's branding editor renders.
   const viewerId = await getServerUserId();
   const edge = await edgeHeaders();
+
+  // "Who's eating": the table in the link (a dish page's back link carries
+  // it), else the one this browser picked last. Applied to this first
+  // fetch so the reader's own menu is never on screen under someone
+  // else's name while a second request catches up.
+  const linkedDiners = first(search.diners);
+  if (linkedDiners && !jwt) {
+    // Diners belong to an account. Rendering without them would show an
+    // unfiltered menu under a link that asked for a filtered one.
+    const here = `/restaurants/${country}/${region}/${city}/${slug}${toQueryString(search)}`;
+    redirect(`/login?next=${encodeURIComponent(here)}` as Route);
+  }
+  let selection = jwt ? (parseSelection(linkedDiners) ?? (await readSelectionCookie())) : null;
+  let dinersDropped = false;
+
   const fetchItems = (token: string | undefined, preset: string | undefined) =>
     fetchRestaurantItems(slug, {
       profileToken: token,
       presetSlug: preset,
+      diners: selection ? selectionParam(selection) : undefined,
       jwt: jwt ?? undefined,
       edgeHeaders: edge,
     });
@@ -89,11 +116,20 @@ export default async function RestaurantPage({
   }).catch(() => null);
   // Bad filter params fall back instead of 404ing a live page — the
   // chain (and why only 422/404 classify) lives in _resolve-items.ts.
-  const {
-    items: initialItems,
-    shareTokenInvalid,
-    presetInvalid,
-  } = await resolveMenuItems(fetchItems, profileToken, presetSlug);
+  let resolved = await resolveMenuItems(fetchItems, profileToken, presetSlug);
+  if (!resolved.items && selection && jwt) {
+    // The API refuses a table naming a diner who no longer exists, rather
+    // than filter without them. Check that is what happened (any other
+    // failure stays a failure), then render for whoever is left and say so.
+    const diners = await fetchDinersServer(jwt, edge).catch(() => null);
+    const kept = diners ? pruneSelection(selection, diners) : null;
+    if (kept && kept.length !== selection.length) {
+      dinersDropped = true;
+      selection = isDefaultSelection(kept) ? null : kept;
+      resolved = await resolveMenuItems(fetchItems, profileToken, presetSlug);
+    }
+  }
+  const { items: initialItems, shareTokenInvalid, presetInvalid } = resolved;
   const restaurant = await restaurantPromise;
 
   if (!restaurant || !initialItems) notFound();
@@ -120,6 +156,8 @@ export default async function RestaurantPage({
       shareTokenInvalid={shareTokenInvalid}
       signedIn={Boolean(jwt)}
       viewerId={viewerId}
+      initialSelection={selection}
+      dinersDropped={dinersDropped}
     />
   );
 }

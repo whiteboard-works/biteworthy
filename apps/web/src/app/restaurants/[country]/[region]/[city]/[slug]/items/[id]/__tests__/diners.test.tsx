@@ -15,6 +15,18 @@ vi.mock('../../../../../../../../../lib/restaurants', () => ({
     web_path: '/restaurants/usa/colorado/durango/ninis',
   }),
   fetchItem: (slug: string, id: string, opts: unknown) => mockFetchItem(slug, id, opts),
+  itemLinkQuery: ({
+    presetSlug,
+    diners,
+  }: {
+    presetSlug?: string | null;
+    diners?: string | null;
+  }) => {
+    const q = new URLSearchParams();
+    if (presetSlug) q.set('profile', presetSlug);
+    if (diners) q.set('diners', diners);
+    return q.size ? `?${q}` : '';
+  },
 }));
 vi.mock('../../../../../../../../../lib/reviews', () => ({
   fetchReviewsServer: async () => null,
@@ -83,6 +95,17 @@ describe('a dish opened from a "Who\'s eating?" menu', () => {
       'ninis',
       'i-1',
       expect.objectContaining({ diners: 'me,d-max', jwt: 'jwt-1' }),
+    );
+  });
+
+  // The back link has to return to the menu for the same table. Without
+  // the table in it, a browser with no cookie lands on the reader's own.
+  it('links back to the menu for the same people', async () => {
+    render(await open({ diners: 'me,d-max' }));
+
+    expect(screen.getByRole('link', { name: /Ninis/ })).toHaveAttribute(
+      'href',
+      '/restaurants/usa/colorado/durango/ninis?diners=me%2Cd-max',
     );
   });
 

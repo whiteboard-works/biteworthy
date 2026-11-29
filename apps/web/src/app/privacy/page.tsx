@@ -96,7 +96,9 @@ export default function PrivacyPage(): ReactElement {
               You enter this about them, so only add people who are happy for you to, or children
               you are the parent or guardian of. A first name or nickname is enough. It is stored
               against your account only: it is never public, never searchable, and never linked to
-              anyone else&apos;s account.
+              anyone else&apos;s account. Your browser also keeps a first-party cookie remembering
+              which of them you last picked on a menu. It holds their internal ids only, not their
+              names or what they avoid.
             </li>
             <li>
               <strong>Reviews:</strong> the rating, body, and optional photo you submit on a dish.
