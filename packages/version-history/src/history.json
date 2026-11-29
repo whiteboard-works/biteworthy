@@ -1,5 +1,13 @@
 [
   {
+    "version": "2026.11.29",
+    "date": "2026-11-29",
+    "notes": [
+      "The Restaurants page now lets you filter by city, and a new Near me button sorts the list closest first and shows how far each place is. Your location is only used in your browser to sort the list.",
+      "Long restaurant lists now show 12 at a time, with Load more and Show all buttons."
+    ]
+  },
+  {
     "version": "2026.10.12",
     "date": "2026-10-12",
     "notes": [
