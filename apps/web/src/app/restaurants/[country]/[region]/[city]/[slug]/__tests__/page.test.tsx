@@ -237,6 +237,22 @@ describe('RestaurantPage — who the first render is filtered for', () => {
     expect(props(page)).toMatchObject({ initialSelection: [ANA], dinersDropped: true });
   });
 
+  // One diner picked, and deleted: what is left is the reader. Same number
+  // of people as before, so this cannot be told by counting.
+  it("falls back to the reader's own menu when the only remembered diner was deleted", async () => {
+    mockReadSelectionCookie.mockResolvedValue([MAX]);
+    mockFetchRestaurantItems.mockRejectedValueOnce(new Error('404'));
+    mockFetchDinersServer.mockResolvedValue([]);
+
+    const page = await run(here);
+
+    expect(mockFetchRestaurantItems).toHaveBeenLastCalledWith(
+      'ninis',
+      expect.objectContaining({ diners: undefined }),
+    );
+    expect(props(page)).toMatchObject({ initialSelection: null, dinersDropped: true });
+  });
+
   // Every picked diner still exists, so the failure was something else.
   // Rendering the reader's own menu instead would answer a different
   // question without saying so.

@@ -7,6 +7,7 @@ import {
   fetchDiners,
   parseSelection,
   pruneSelection,
+  sameSelection,
   saveSelection,
   selectionParam,
   toggleSelection,
@@ -105,6 +106,12 @@ describe('saveSelection', () => {
 describe('pruneSelection', () => {
   it('drops diners who no longer exist', () => {
     expect(pruneSelection(['me', 'd-gone', 'd-max'], [max])).toEqual(['me', 'd-max']);
+  });
+
+  // "Did anyone go?" cannot be a length check: [Max] prunes to [me].
+  it('tells a pruned table from the original even at the same size', () => {
+    expect(sameSelection(pruneSelection(['d-gone'], [max]), ['d-gone'])).toBe(false);
+    expect(sameSelection(pruneSelection(['me', 'd-max'], [max]), ['me', 'd-max'])).toBe(true);
   });
 
   it('falls back to the reader when nobody picked is left', () => {

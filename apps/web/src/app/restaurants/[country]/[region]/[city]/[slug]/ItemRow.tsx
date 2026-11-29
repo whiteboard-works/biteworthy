@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactElement } from 'react';
-import { formatPriceRange } from '@biteworthy/filter-engine';
+import { formatPriceRange, type Strictness } from '@biteworthy/filter-engine';
 import { itemLinkQuery, type RestaurantItem } from '../../../../../../lib/restaurants';
 import { HiddenReasonChip } from './SectionList';
 
@@ -81,6 +81,12 @@ export interface ItemRowProps {
    * ignores it once someone else is at the table.
    */
   dinersParam?: string | null;
+  /**
+   * The strictness this menu was toggled to, when it was. Rides on the
+   * item link: without it the dish page falls back to the saved setting,
+   * and a dish hidden here as unconfirmed would show there as fine.
+   */
+  linkStrictness?: Strictness | null;
   hidden?: boolean;
   /** Show a placeholder tile when this dish has no photo. */
   photoPlaceholder?: boolean;
@@ -94,6 +100,7 @@ export function ItemRow({
   basePath,
   presetSlug = null,
   dinersParam = null,
+  linkStrictness = null,
   hidden = false,
   photoPlaceholder = false,
   overridden,
@@ -107,7 +114,7 @@ export function ItemRow({
   const persistent = item.overridden_by_user === true;
   const reviewsCount = item.reviews_count ?? 0;
   const price = formatPriceRange(item.variants);
-  const itemHref = `${basePath}/items/${encodeURIComponent(item.id)}${itemLinkQuery({ presetSlug, diners: dinersParam })}`;
+  const itemHref = `${basePath}/items/${encodeURIComponent(item.id)}${itemLinkQuery({ presetSlug, diners: dinersParam, strictness: linkStrictness })}`;
   return (
     <li
       data-testid={`item-${item.id}`}

@@ -28,6 +28,10 @@ vi.mock('../../../../../../../../../lib/restaurants', () => ({
     return q.size ? `?${q}` : '';
   },
 }));
+const mockFetchDinersServer = vi.fn();
+vi.mock('../../../../../../../../../lib/diners-server', () => ({
+  fetchDinersServer: () => mockFetchDinersServer(),
+}));
 vi.mock('../../../../../../../../../lib/reviews', () => ({
   fetchReviewsServer: async () => null,
 }));
@@ -85,6 +89,7 @@ beforeEach(() => {
   mockJwt.mockReset().mockResolvedValue('jwt-1');
   mockFetchItem.mockReset().mockResolvedValue(dish());
   mockRedirect.mockClear();
+  mockFetchDinersServer.mockReset().mockResolvedValue([]);
 });
 
 describe('a dish opened from a "Who\'s eating?" menu', () => {
@@ -149,17 +154,53 @@ describe('a dish opened from a "Who\'s eating?" menu', () => {
     );
   });
 
-  it("falls back to the reader's own verdict, and says so, when a linked diner is gone", async () => {
-    mockFetchItem.mockRejectedValueOnce(new ApiError(404, '404 ')).mockResolvedValue(dish());
+  const MAX = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const ANA = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
-    render(await open({ diners: 'd-gone' }));
+  // Ana is still at the table. Answering for the reader alone would wave
+  // through a dish she must avoid.
+  it('answers for whoever is left when one linked diner was deleted, and says so', async () => {
+    mockFetchItem.mockRejectedValueOnce(new ApiError(404, '404 ')).mockResolvedValue(dish());
+    mockFetchDinersServer.mockResolvedValue([{ id: ANA }]);
+
+    render(await open({ diners: `me,${MAX},${ANA}` }));
 
     expect(mockFetchItem).toHaveBeenLastCalledWith(
       'ninis',
       'i-1',
-      expect.not.objectContaining({ diners: 'd-gone' }),
+      expect.objectContaining({ diners: `me,${ANA}` }),
     );
-    expect(screen.getByTestId('diners-dropped-notice')).toHaveTextContent('your own');
+    expect(screen.getByTestId('diners-dropped-notice')).toHaveTextContent(
+      'everyone else you picked',
+    );
+    // The way back leads to the menu for the same surviving table.
+    expect(screen.getByRole('link', { name: /Ninis/ })).toHaveAttribute(
+      'href',
+      `/restaurants/usa/colorado/durango/ninis?diners=${encodeURIComponent(`me,${ANA}`)}`,
+    );
+  });
+
+  it('answers for the reader alone only when nobody else picked is left', async () => {
+    mockFetchItem.mockRejectedValueOnce(new ApiError(404, '404 ')).mockResolvedValue(dish());
+    mockFetchDinersServer.mockResolvedValue([]);
+
+    render(await open({ diners: MAX }));
+
+    expect(mockFetchItem).toHaveBeenLastCalledWith(
+      'ninis',
+      'i-1',
+      expect.objectContaining({ diners: null }),
+    );
+    expect(screen.getByTestId('diners-dropped-notice')).toHaveTextContent('you alone');
+  });
+
+  // Everyone linked still exists, so the 404 is about the dish itself.
+  it('does not fall back when every linked diner still exists', async () => {
+    mockFetchItem.mockRejectedValue(new ApiError(404, '404 '));
+    mockFetchDinersServer.mockResolvedValue([{ id: MAX }]);
+
+    await expect(open({ diners: MAX })).rejects.toThrow('NEXT_NOT_FOUND');
+    expect(mockFetchItem).toHaveBeenCalledTimes(1);
   });
 
   // A timeout or 5xx says nothing about the diners. Answering for the

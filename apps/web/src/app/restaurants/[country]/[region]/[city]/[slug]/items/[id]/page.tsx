@@ -10,6 +10,13 @@ import {
   type Strictness,
 } from '../../../../../../../../lib/restaurants';
 import { ApiError } from '../../../../../../../../lib/api';
+import {
+  parseSelection,
+  pruneSelection,
+  sameSelection,
+  selectionParam,
+} from '../../../../../../../../lib/diners';
+import { fetchDinersServer } from '../../../../../../../../lib/diners-server';
 import { fetchReviewsServer, type ReviewsResponse } from '../../../../../../../../lib/reviews';
 import { getServerJwt, getServerUserId } from '../../../../../../../../lib/server-auth';
 import { edgeHeaders } from '../../../../../../../../lib/edge-headers';
@@ -78,20 +85,31 @@ export default async function ItemDetailPage({
     redirect(`/login?next=${encodeURIComponent(here)}` as Route);
   }
   const itemOpts = { jwt: jwt ?? undefined, presetSlug, strictness, edgeHeaders: edge };
+  // Who the verdict on this page ends up being for. Starts as the linked
+  // table; shrinks only if someone in it has since been deleted.
+  let activeDiners = diners;
   let dinersDropped = false;
   const [restaurant, item, initialReviews, currentUserId] = await Promise.all([
     fetchRestaurant(slug, { edgeHeaders: edge }).catch(() => null),
     fetchItem(slug, id, { ...itemOpts, diners })
       // A 404 with diners in the link can mean one of them was deleted
-      // since. Only then is the reader's own verdict tried, and the page
-      // says so; any other failure stays a failure rather than quietly
-      // answering for a different table.
-      .catch((e) => {
-        if (!diners || !(e instanceof ApiError) || e.status !== 404) return null;
-        return fetchItem(slug, id, itemOpts).then((own) => {
-          dinersDropped = true;
-          return own;
-        });
+      // since. Check that it is so, then answer for whoever is left —
+      // not for the reader alone, which would wave through a dish a
+      // surviving diner must avoid — and say so. Any other failure stays
+      // a failure rather than quietly answering for a different table.
+      .catch(async (e) => {
+        const linked = parseSelection(diners);
+        if (!linked || !jwt || !(e instanceof ApiError) || e.status !== 404) return null;
+        const saved = await fetchDinersServer(jwt, edge).catch(() => null);
+        const kept = saved ? pruneSelection(linked, saved) : null;
+        // Not a length check: a lone deleted diner prunes to the reader.
+        if (!kept || sameSelection(kept, linked)) return null;
+
+        const survivors = selectionParam(kept) ?? null;
+        const answer = await fetchItem(slug, id, { ...itemOpts, diners: survivors });
+        dinersDropped = true;
+        activeDiners = survivors;
+        return answer;
       })
       .catch(() => null),
     fetchReviewsServer(id, edge).catch(() => null),
@@ -121,7 +139,7 @@ export default async function ItemDetailPage({
       initialReviews={initialReviews ?? emptyReviews(id)}
       currentUserId={currentUserId}
       presetSlug={presetSlug}
-      diners={dinersDropped ? null : diners}
+      diners={activeDiners}
       dinersDropped={dinersDropped}
       addPhoto={addPhoto}
     />
@@ -170,8 +188,8 @@ function Page({
           data-testid="diners-dropped-notice"
           className="mt-bw-3 rounded-bw-md bg-bite-light px-bw-3 py-bw-2 text-bw-sm text-bite-dark"
         >
-          Someone picked for this menu is no longer saved, so this page is checked against{' '}
-          <strong>your own</strong> profile only.
+          Someone picked for this menu is no longer saved, so this page is checked for{' '}
+          <strong>{diners ? 'everyone else you picked' : 'you alone'}</strong>.
         </p>
       )}
       {/* The server's verdict, as on the menu. Without it a dish hidden

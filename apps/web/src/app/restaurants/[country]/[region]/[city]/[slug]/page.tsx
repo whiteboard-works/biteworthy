@@ -9,6 +9,7 @@ import {
   isDefaultSelection,
   parseSelection,
   pruneSelection,
+  sameSelection,
   selectionParam,
 } from '../../../../../../lib/diners';
 import { fetchDinersServer, readSelectionCookie } from '../../../../../../lib/diners-server';
@@ -123,7 +124,9 @@ export default async function RestaurantPage({
     // failure stays a failure), then render for whoever is left and say so.
     const diners = await fetchDinersServer(jwt, edge).catch(() => null);
     const kept = diners ? pruneSelection(selection, diners) : null;
-    if (kept && kept.length !== selection.length) {
+    // Not a length check: a lone deleted diner prunes to the reader, which
+    // is the same length and a different table.
+    if (kept && !sameSelection(kept, selection)) {
       dinersDropped = true;
       selection = isDefaultSelection(kept) ? null : kept;
       resolved = await resolveMenuItems(fetchItems, profileToken, presetSlug);

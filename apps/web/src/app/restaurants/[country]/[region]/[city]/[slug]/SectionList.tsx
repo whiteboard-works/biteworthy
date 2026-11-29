@@ -6,6 +6,7 @@ import {
   reasonDinersLabel,
   type HideReason,
   type ItemSection,
+  type Strictness,
 } from '@biteworthy/filter-engine';
 import type { RestaurantItem } from '../../../../../../lib/restaurants';
 import { ItemRow, hasDishPhoto } from './ItemRow';
@@ -37,6 +38,7 @@ export function SectionBlock({
   basePath,
   presetSlug,
   dinersParam = null,
+  linkStrictness = null,
   shownAnyway,
   onToggleOverride,
   onSetPersistentOverride,
@@ -46,6 +48,7 @@ export function SectionBlock({
   basePath: string;
   presetSlug: string | null;
   dinersParam?: string | null;
+  linkStrictness?: Strictness | null;
   shownAnyway: Set<string>;
   onToggleOverride: (itemId: string) => void;
   onSetPersistentOverride: (itemId: string, next: boolean) => void;
@@ -70,6 +73,7 @@ export function SectionBlock({
             basePath={basePath}
             presetSlug={presetSlug}
             dinersParam={dinersParam}
+            linkStrictness={linkStrictness}
             photoPlaceholder={visiblePlaceholders}
             overridden={shownAnyway.has(item.id) || item.overridden_by_user === true}
             onToggleOverride={onToggleOverride}
@@ -108,6 +112,7 @@ export function SectionBlock({
               basePath={basePath}
               presetSlug={presetSlug}
               dinersParam={dinersParam}
+              linkStrictness={linkStrictness}
               hidden
               photoPlaceholder={hiddenPlaceholders}
               overridden={false}
@@ -130,6 +135,7 @@ export function SectionList({
   basePath,
   presetSlug,
   dinersParam = null,
+  linkStrictness = null,
   shownAnyway,
   onToggleOverride,
   onSetPersistentOverride,
@@ -138,6 +144,7 @@ export function SectionList({
   basePath: string;
   presetSlug: string | null;
   dinersParam?: string | null;
+  linkStrictness?: Strictness | null;
   shownAnyway: Set<string>;
   onToggleOverride: (itemId: string) => void;
   onSetPersistentOverride: (itemId: string, next: boolean) => void;
@@ -170,6 +177,7 @@ export function SectionList({
           basePath={basePath}
           presetSlug={presetSlug}
           dinersParam={dinersParam}
+          linkStrictness={linkStrictness}
           shownAnyway={shownAnyway}
           onToggleOverride={onToggleOverride}
           onSetPersistentOverride={onSetPersistentOverride}

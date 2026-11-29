@@ -11,6 +11,7 @@ import {
 import {
   DEFAULT_SELECTION,
   fetchDiners,
+  isDefaultSelection,
   saveSelection,
   selectionParam,
   toggleSelection,
@@ -154,6 +155,9 @@ export function RestaurantClient({
     };
   }, []);
   const dinersParam = selectionParam(selection);
+  // Once the toggle has been used, dish links carry the strictness the
+  // menu on screen was filtered with, so the dish page answers the same.
+  const linkStrictness = strictnessOverride === null ? null : filter.strictness;
   const isInitialRender = strictnessOverride === null && !selectionTouched;
 
   useEffect(() => {
@@ -410,8 +414,17 @@ export function RestaurantClient({
         >
           {tableNotice === 'gone' && (
             <>
-              Someone you picked is no longer saved, so this is <strong>your own menu</strong>{' '}
-              again.
+              Someone you picked is no longer saved
+              {isDefaultSelection(selection) ? (
+                <>
+                  , so this is <strong>your own menu</strong> again.
+                </>
+              ) : (
+                <>
+                  {' '}
+                  and has been left out. This menu is for <strong>everyone else you picked</strong>.
+                </>
+              )}
             </>
           )}
           {tableNotice === 'failed' && (
@@ -482,6 +495,7 @@ export function RestaurantClient({
           presetSlug={presetSlug}
           profileToken={profileToken}
           dinersParam={dinersParam ?? null}
+          linkStrictness={linkStrictness}
           signedIn={signedIn}
         />
       )}
@@ -492,6 +506,7 @@ export function RestaurantClient({
           basePath={basePath}
           presetSlug={presetSlug}
           dinersParam={dinersParam ?? null}
+          linkStrictness={linkStrictness}
           shownAnyway={shownAnyway}
           onToggleOverride={toggleOverride}
           onSetPersistentOverride={setPersistentOverride}

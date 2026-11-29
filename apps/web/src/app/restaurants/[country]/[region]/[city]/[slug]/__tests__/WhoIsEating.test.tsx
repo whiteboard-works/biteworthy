@@ -228,6 +228,37 @@ describe('a table the server already rendered for', () => {
   });
 });
 
+describe('a remembered table that lost one diner', () => {
+  // The server left out the deleted diner and rendered for Ana. Calling
+  // that "your own menu" would put dishes the reader avoids under a
+  // statement that the reader's filter is applied.
+  it("says who the menu is for, not that it is the reader's own", async () => {
+    renderMenu({ initialSelection: ['d-ana'], dinersDropped: true });
+
+    const notice = await screen.findByTestId('table-notice-gone');
+    expect(notice).toHaveTextContent('everyone else you picked');
+    expect(notice).not.toHaveTextContent('your own menu');
+  });
+});
+
+describe('dish links from a menu the toggle changed', () => {
+  // The dish page computes its verdict from the link. Without the
+  // strictness, a dish hidden here as unconfirmed shows there as fine.
+  it('carry the strictness the menu on screen was filtered with', async () => {
+    mockFetchItems.mockResolvedValue({ ...forMax(), items: [pad_thai] });
+    renderMenu({ initialSelection: ['d-max'], initialItems: { ...items(), items: [pad_thai] } });
+    await screen.findByTestId('who-is-eating');
+    const link = () =>
+      screen.getByTestId('item-i-1').querySelector('a[href*="/items/i-1"]')!.getAttribute('href');
+    expect(link()).not.toContain('strictness');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Strict' }));
+
+    await waitFor(() => expect(link()).toContain('strictness=strict'));
+    expect(link()).toContain('diners=d-max');
+  });
+});
+
 describe('when a picked diner is deleted while the menu is open', () => {
   // The API refuses rather than filter without them.
   it("falls back to the reader's own menu and says so", async () => {

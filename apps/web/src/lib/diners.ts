@@ -149,6 +149,11 @@ export function saveSelection(selection: readonly string[]): void {
     : `${base}${selection.join('.')}${attrs}; Max-Age=${SELECTION_MAX_AGE}`;
 }
 
+/** Whether two selections name the same people in the same order. */
+export function sameSelection(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((id, i) => id === b[i]);
+}
+
 /**
  * What is left of a selection once diners who no longer exist are taken
  * out. Falls back to the reader alone when nobody picked remains.

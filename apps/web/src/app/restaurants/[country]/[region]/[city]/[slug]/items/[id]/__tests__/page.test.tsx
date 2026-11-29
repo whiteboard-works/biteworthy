@@ -23,6 +23,10 @@ vi.mock('../../../../../../../../../lib/restaurants', () => ({
     return q.size ? `?${q}` : '';
   },
 }));
+const mockFetchDinersServer = vi.fn();
+vi.mock('../../../../../../../../../lib/diners-server', () => ({
+  fetchDinersServer: () => mockFetchDinersServer(),
+}));
 vi.mock('../../../../../../../../../lib/reviews', () => ({
   fetchReviewsServer: async () => null,
 }));
