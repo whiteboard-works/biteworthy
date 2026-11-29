@@ -100,7 +100,7 @@ export default function PrivacyPage(): ReactElement {
               menu and dish pages agree: one remembering which of them you last picked (their
               internal ids only, not their names or what they avoid), and one remembering the
               strictness you switched a restaurant&apos;s menu to, which is cleared when you close
-              your browser. Both are cleared when you sign out.
+              your browser. Both are cleared when you sign in or out.
             </li>
             <li>
               <strong>Reviews:</strong> the rating, body, and optional photo you submit on a dish.

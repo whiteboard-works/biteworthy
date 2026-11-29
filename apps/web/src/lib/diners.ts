@@ -156,30 +156,53 @@ export function saveSelection(selection: readonly string[]): void {
  * of it are answered at the same strictness — carrying it in links meant
  * every path that built a link was a place to drop it.
  *
- * Scoped to the one restaurant, and a session cookie: a "relaxed" tapped
+ * Kept per restaurant (one cookie, an entry per menu), and a session
+ * cookie: a "relaxed" tapped
  * on one menu must not quietly follow the reader to every other menu, or
  * outlive the visit.
  */
 export const STRICTNESS_COOKIE = 'bw_strictness';
 const STRICTNESSES: readonly Strictness[] = ['relaxed', 'balanced', 'strict'];
 
+/** Enough for the menus open in one sitting; the oldest drops off. */
+const STRICTNESS_MAX_MENUS = 12;
+
+/** `slug~strictness` pairs, as stored: `ninis~strict.other-place~relaxed`. */
+function strictnessEntries(raw: string | null | undefined): [string, Strictness][] {
+  return (raw ?? '').split('.').flatMap((pair): [string, Strictness][] => {
+    const at = pair.lastIndexOf('~');
+    const strictness = STRICTNESSES.find((s) => s === pair.slice(at + 1));
+    return at > 0 && strictness ? [[pair.slice(0, at), strictness]] : [];
+  });
+}
+
 /** The strictness toggled on this restaurant's menu, or null. */
 export function parseStrictnessCookie(
   raw: string | null | undefined,
   slug: string,
 ): Strictness | null {
-  if (!raw) return null;
-  const at = raw.lastIndexOf('~');
-  if (at < 0 || raw.slice(0, at) !== slug) return null;
-  return STRICTNESSES.find((s) => s === raw.slice(at + 1)) ?? null;
+  return strictnessEntries(raw).find(([s]) => s === slug)?.[1] ?? null;
 }
 
-/** Remember the toggle for this restaurant (browser only); null forgets it. */
+/**
+ * Remember the toggle for this restaurant (browser only); null forgets it.
+ * Other restaurants' entries are kept: with two menus open, toggling one
+ * must not make the other's dish pages forget what it was raised to.
+ */
 export function saveStrictness(slug: string, strictness: Strictness | null): void {
+  const stored = document.cookie.match(new RegExp(`(?:^|; )${STRICTNESS_COOKIE}=([^;]*)`))?.[1];
+  const others = strictnessEntries(stored ? decodeURIComponent(stored) : '').filter(
+    ([s]) => s !== slug,
+  );
+  const entries = (strictness ? [...others, [slug, strictness] as const] : others).slice(
+    -STRICTNESS_MAX_MENUS,
+  );
   const attrs = '; Path=/; SameSite=Lax';
-  document.cookie = strictness
-    ? `${STRICTNESS_COOKIE}=${encodeURIComponent(slug)}~${strictness}${attrs}`
-    : `${STRICTNESS_COOKIE}=${attrs}; Max-Age=0`;
+  const value = encodeURIComponent(entries.map(([s, level]) => `${s}~${level}`).join('.'));
+  document.cookie =
+    entries.length > 0
+      ? `${STRICTNESS_COOKIE}=${value}${attrs}`
+      : `${STRICTNESS_COOKIE}=${attrs}; Max-Age=0`;
 }
 
 /** Whether two selections name the same people in the same order. */

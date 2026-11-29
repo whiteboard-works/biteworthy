@@ -112,7 +112,10 @@ describe('the strictness a menu was toggled to', () => {
       document.cookie.match(new RegExp(`${STRICTNESS_COOKIE}=([^;]*)`))?.[1] ?? '',
     );
 
-  afterEach(() => saveStrictness('ninis', null));
+  afterEach(() => {
+    saveStrictness('ninis', null);
+    saveStrictness('other-place', null);
+  });
 
   // The dish pages under a menu, and a reload of it, read this back — so
   // a dish hidden as unconfirmed on a strict menu is not shown as fine.
@@ -127,6 +130,27 @@ describe('the strictness a menu was toggled to', () => {
     saveStrictness('ninis', 'relaxed');
 
     expect(parseStrictnessCookie(read(), 'other-place')).toBeNull();
+  });
+
+  // Two menus open in two tabs. Toggling the second must not make the
+  // first one's dish pages forget what it was raised to.
+  it('keeps each restaurant\u2019s setting when another is toggled', () => {
+    saveStrictness('ninis', 'strict');
+    saveStrictness('other-place', 'relaxed');
+
+    expect(parseStrictnessCookie(read(), 'ninis')).toBe('strict');
+    expect(parseStrictnessCookie(read(), 'other-place')).toBe('relaxed');
+
+    saveStrictness('other-place', null);
+    expect(parseStrictnessCookie(read(), 'ninis')).toBe('strict');
+    expect(parseStrictnessCookie(read(), 'other-place')).toBeNull();
+  });
+
+  it('replaces a restaurant\u2019s earlier setting rather than keeping both', () => {
+    saveStrictness('ninis', 'strict');
+    saveStrictness('ninis', 'balanced');
+
+    expect(read()).toBe('ninis~balanced');
   });
 
   it('is forgotten when cleared, and garbage reads as nothing', () => {

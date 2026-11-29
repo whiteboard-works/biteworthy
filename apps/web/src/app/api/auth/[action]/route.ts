@@ -195,6 +195,10 @@ async function handleLoginOrSignup(action: string, body: CredentialsBody) {
   const userPayload = await upstream.json().catch(() => ({}));
   const response = NextResponse.json(userPayload, { status: 200 });
   response.cookies.set(buildAuthCookieOptions(SESSION_COOKIE, token, COOKIE_MAX_AGE));
+  // A new session starts from its own account's settings. Sign-out clears
+  // these too, but a session that merely expired never got there — and a
+  // strictness the last account relaxed must not relax this one's menu.
+  clearFilterCookies(response);
   return response;
 }
 
@@ -211,13 +215,19 @@ async function handleLogout() {
   }
   const response = NextResponse.json({ ok: true }, { status: 200 });
   response.cookies.set(buildAuthCookieOptions(SESSION_COOKIE, '', 0));
-  // The "who's eating" table names this account's diners. Left behind, the
-  // next person to sign in on this browser would start on a table that is
-  // not theirs.
+  clearFilterCookies(response);
+  return response;
+}
+
+/**
+ * The "who's eating" table and the toggled strictness belong to whoever
+ * set them. They carry no account, so they are dropped whenever the
+ * session changes hands: on sign-out, and again on sign-in or sign-up.
+ */
+function clearFilterCookies(response: NextResponse): void {
   for (const name of [DINER_SELECTION_COOKIE, STRICTNESS_COOKIE]) {
     response.cookies.set({ name, value: '', path: '/', maxAge: 0 });
   }
-  return response;
 }
 
 function extractBearer(header: string | null): string | null {
