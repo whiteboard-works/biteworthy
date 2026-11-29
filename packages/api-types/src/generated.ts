@@ -6066,7 +6066,7 @@ export interface paths {
                 strictness?: "relaxed" | "balanced" | "strict";
                 /** @description A share token minted by `encodeProfileToken`, carrying the sharer's avoid lists and strictness. Takes precedence over `profile`; a signed-in caller's own avoids are added on top, never dropped. Refused with 422 when it is malformed, expired, or refers to an ingredient or tag that no longer exists — the last because the response would otherwise be labelled `source: "profile_token"` over a menu nothing was filtered out of. */
                 profile_token?: string;
-                /** @description Who the menu is for: comma-separated diner ids from `/api/v1/profile/diners`, with `me` for the caller. The avoid lists of everyone named are combined and the strictest setting applies; leaving out `me` leaves out the caller's own avoids. Signed-in only (401 otherwise); 404 when an id is not one of the caller's diners, rather than filtering without them. */
+                /** @description Who the menu is for: comma-separated diner ids from `/api/v1/profile/diners`, with `me` for the caller. The avoid lists of everyone named are combined and the strictest setting applies (`strictness` can raise it, not lower it); leaving out `me` leaves out the caller's own avoids and taste ranking. Signed-in only (401 otherwise); 404 when an id is not one of the caller's diners, rather than filtering without them. */
                 diners?: string;
             };
             header?: never;
@@ -6089,7 +6089,7 @@ export interface paths {
                     strictness?: "relaxed" | "balanced" | "strict";
                     /** @description A share token minted by `encodeProfileToken`, carrying the sharer's avoid lists and strictness. Takes precedence over `profile`; a signed-in caller's own avoids are added on top, never dropped. Refused with 422 when it is malformed, expired, or refers to an ingredient or tag that no longer exists — the last because the response would otherwise be labelled `source: "profile_token"` over a menu nothing was filtered out of. */
                     profile_token?: string;
-                    /** @description Who the menu is for: comma-separated diner ids from `/api/v1/profile/diners`, with `me` for the caller. The avoid lists of everyone named are combined and the strictest setting applies; leaving out `me` leaves out the caller's own avoids. Signed-in only (401 otherwise); 404 when an id is not one of the caller's diners, rather than filtering without them. */
+                    /** @description Who the menu is for: comma-separated diner ids from `/api/v1/profile/diners`, with `me` for the caller. The avoid lists of everyone named are combined and the strictest setting applies (`strictness` can raise it, not lower it); leaving out `me` leaves out the caller's own avoids and taste ranking. Signed-in only (401 otherwise); 404 when an id is not one of the caller's diners, rather than filtering without them. */
                     diners?: string;
                 };
                 header?: never;
@@ -6218,7 +6218,7 @@ export interface paths {
                 profile?: string;
                 /** @description A share token (see the list endpoint). A signed-in caller's own avoids are added on top, never dropped. */
                 profile_token?: string;
-                /** @description Who the menu is for: comma-separated diner ids from `/api/v1/profile/diners`, with `me` for the caller. The avoid lists of everyone named are combined and the strictest setting applies; leaving out `me` leaves out the caller's own avoids. Signed-in only (401 otherwise); 404 when an id is not one of the caller's diners, rather than filtering without them. */
+                /** @description Who the menu is for: comma-separated diner ids from `/api/v1/profile/diners`, with `me` for the caller. The avoid lists of everyone named are combined and the strictest setting applies (`strictness` can raise it, not lower it); leaving out `me` leaves out the caller's own avoids and taste ranking. Signed-in only (401 otherwise); 404 when an id is not one of the caller's diners, rather than filtering without them. */
                 diners?: string;
             };
             header?: never;
@@ -6241,7 +6241,7 @@ export interface paths {
                     profile?: string;
                     /** @description A share token (see the list endpoint). A signed-in caller's own avoids are added on top, never dropped. */
                     profile_token?: string;
-                    /** @description Who the menu is for: comma-separated diner ids from `/api/v1/profile/diners`, with `me` for the caller. The avoid lists of everyone named are combined and the strictest setting applies; leaving out `me` leaves out the caller's own avoids. Signed-in only (401 otherwise); 404 when an id is not one of the caller's diners, rather than filtering without them. */
+                    /** @description Who the menu is for: comma-separated diner ids from `/api/v1/profile/diners`, with `me` for the caller. The avoid lists of everyone named are combined and the strictest setting applies (`strictness` can raise it, not lower it); leaving out `me` leaves out the caller's own avoids and taste ranking. Signed-in only (401 otherwise); 404 when an id is not one of the caller's diners, rather than filtering without them. */
                     diners?: string;
                 };
                 header?: never;

@@ -48,7 +48,8 @@ RSpec.describe "restaurants/items", type: :request do
               description: "Who the menu is for: comma-separated diner ids from " \
                            "`/api/v1/profile/diners`, with `me` for the caller. The avoid " \
                            "lists of everyone named are combined and the strictest setting " \
-                           "applies; leaving out `me` leaves out the caller's own avoids. " \
+                           "applies (`strictness` can raise it, not lower it); leaving out " \
+                           "`me` leaves out the caller's own avoids and taste ranking. " \
                            "Signed-in only (401 otherwise); 404 when an id is not one of " \
                            "the caller's diners, rather than filtering without them."
 
@@ -195,7 +196,8 @@ RSpec.describe "restaurants/items", type: :request do
               description: "Who the menu is for: comma-separated diner ids from " \
                            "`/api/v1/profile/diners`, with `me` for the caller. The avoid " \
                            "lists of everyone named are combined and the strictest setting " \
-                           "applies; leaving out `me` leaves out the caller's own avoids. " \
+                           "applies (`strictness` can raise it, not lower it); leaving out " \
+                           "`me` leaves out the caller's own avoids and taste ranking. " \
                            "Signed-in only (401 otherwise); 404 when an id is not one of " \
                            "the caller's diners, rather than filtering without them."
 

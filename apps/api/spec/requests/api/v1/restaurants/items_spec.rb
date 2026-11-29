@@ -438,6 +438,12 @@ RSpec.describe "GET /api/v1/restaurants/:id/items", type: :request do
 
       get "/api/v1/restaurants/#{restaurant.id}/items", params: { diners: kid.id }, headers: headers
     end
+
+    it "still records the visit when the caller is the only one picked" do
+      expect(RecordRestaurantVisitJob).to receive(:perform_later)
+
+      get "/api/v1/restaurants/#{restaurant.id}/items", params: { diners: "me" }, headers: headers
+    end
   end
 
   describe "lookup by slug (Phase 3.6)" do

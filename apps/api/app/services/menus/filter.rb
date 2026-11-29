@@ -49,13 +49,15 @@ module Menus
 
         filter =
           if profile_token.present?
-            from_token(profile_token, strictness: override)
+            # With a party, the token keeps its own strictness and `seat`
+            # weighs the override against it.
+            from_token(profile_token, strictness: (override unless party))
           elsif preset_slug.present?
             # A preset link sets the avoid lists (that is what clicking
             # "celiac restaurants" means) — plus the user's own, below — and
             # must not quietly relax a signed-in user's caution level
             # either: their saved strictness rides along unless overridden.
-            from_preset(preset_slug, strictness: override || (user&.profile&.strictness unless party))
+            from_preset(preset_slug, strictness: (override || user&.profile&.strictness unless party))
           elsif party
             from_party
           elsif user&.profile
@@ -76,11 +78,15 @@ module Menus
       # is the strictest at the table, and never below what a share token
       # asked for. A preset's own "balanced" is only a fallback, so it does
       # not outrank a relaxed table (the same as a preset viewed alone).
+      #
+      # `?strictness=` can raise that but not lower it. On the caller's own
+      # menu the toggle is theirs to relax; here it would be one person's
+      # toggle relaxing a strict setting saved for someone else.
       def seat(filter, party, override:, preset_default:)
         filter.avoid_ingredient_ids = Array(filter.avoid_ingredient_ids) | party.flat_map(&:avoid_ingredient_ids)
         filter.avoid_tag_ids        = Array(filter.avoid_tag_ids)        | party.flat_map(&:avoid_tag_ids)
         base                        = preset_default ? nil : filter.strictness
-        filter.strictness           = override || Party.strictest([ base, *party.map(&:strictness) ]) ||
+        filter.strictness           = Party.strictest([ override, base, *party.map(&:strictness) ]) ||
                                       DEFAULT_STRICTNESS
         filter.party                = party
         filter
@@ -268,8 +274,12 @@ module Menus
     # avoids ride along (`build`). Ids that also sit in an avoid list are
     # subtracted here: filter wins, and an avoided id never scores (Phase
     # 8.1 contract).
+    #
+    # No taste at all when diners were picked and the caller is not one of
+    # them: their likes say nothing about a menu read for someone else.
     def taste_signals_for(user)
       return nil unless user&.profile
+      return nil if party && party.none? { |member| member.id == Party::ME }
 
       p        = user.profile
       implicit = ImplicitTasteSignals.for_user(user)

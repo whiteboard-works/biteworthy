@@ -34,15 +34,16 @@ module Api
 
       def index
         restaurant = Restaurant.published.find_by_id_or_slug!(params[:restaurant_id])
-        payload    = query_for(restaurant).call
+        filter     = build_filter
+        payload    = query_for(restaurant, filter).call
 
         # Phase 4.8 — record an authenticated user's visit to this
         # restaurant for the History tab. Best-effort, async, never
         # blocks the response. Only when the menu was filtered as *them*:
         # a ?profile= / ?profile_token= view would overwrite the day's
         # row (last-write-wins upsert) with counts their own filter never
-        # produced. Same for a ?diners= table.
-        if current_user && params[:profile].blank? && params[:profile_token].blank? && params[:diners].blank?
+        # produced. Same for a ?diners= table with anyone else at it.
+        if current_user && params[:profile].blank? && params[:profile_token].blank? && filter.caller_only?
           record_visit_for_history(restaurant, payload[:items])
         end
 
@@ -57,7 +58,7 @@ module Api
                                          item_ingredients: :ingredient,
                                          item_tags: :tag)
                                .find(params[:id])
-        payload    = query_for(restaurant).serialize_one(item)
+        payload    = query_for(restaurant, build_filter).serialize_one(item)
 
         # `favorited` seeds the detail page's save button. Anonymous → false.
         render json: payload.merge(favorited: current_user_favorited_item?(item))
@@ -65,10 +66,10 @@ module Api
 
       private
 
-      def query_for(restaurant)
+      def query_for(restaurant, filter)
         Menus::Query.new(
           restaurant:  restaurant,
-          filter:      build_filter,
+          filter:      filter,
           user:        current_user,
           public_host: public_host
         )

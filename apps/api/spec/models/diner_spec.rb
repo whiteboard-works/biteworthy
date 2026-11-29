@@ -27,6 +27,12 @@ RSpec.describe Diner, type: :model do
     expect(create(:user).diners.build(name: "Max")).to be_valid
   end
 
+  # The caller is listed as "You" beside their diners.
+  it "refuses the caller's own label as a diner name" do
+    expect(user.diners.build(name: "you")).not_to be_valid
+    expect(user.diners.build(name: "Yousef")).to be_valid
+  end
+
   it "refuses an unknown strictness" do
     expect(user.diners.build(name: "Max", strictness: "lax")).not_to be_valid
   end

@@ -94,10 +94,27 @@ RSpec.describe "Menus::Filter with diners" do
       expect(build(diners: max.id).strictness).to eq("balanced")
     end
 
-    it "still lets an explicit strictness param win" do
+    # The menu's strict toggle belongs to whoever is holding the phone.
+    # It may tighten the table; it must not loosen what was saved for Max.
+    it "lets ?strictness= raise the table's setting but never lower it" do
+      expect(build(diners: max.id, strictness: "strict").strictness).to eq("strict")
+
       max.update!(strictness: "strict")
 
-      expect(build(diners: max.id, strictness: "relaxed").strictness).to eq("relaxed")
+      expect(build(diners: max.id, strictness: "relaxed").strictness).to eq("strict")
+    end
+
+    it "lets ?strictness=relaxed apply when nobody at the table asked for more" do
+      user.profile.update!(strictness: "relaxed")
+      max.update!(strictness: "relaxed")
+
+      expect(build(diners: "me,#{max.id}", strictness: "relaxed").strictness).to eq("relaxed")
+    end
+
+    it "does not let ?strictness= relax a strict share link either" do
+      token = ProfileToken.encode(avoid_ingredient_ids: [], avoid_tag_ids: [], strictness: "strict")
+
+      expect(build(profile_token: token, diners: max.id, strictness: "relaxed").strictness).to eq("strict")
     end
   end
 
@@ -119,6 +136,26 @@ RSpec.describe "Menus::Filter with diners" do
       expect(filter.avoid_ingredient_ids).to include(cheddar.id, peanut.id)
       expect(filter.strictness).to eq("strict")
     end
+  end
+
+  describe "taste" do
+    before { user.profile.update!(liked_ingredient_ids: [ cheddar.id ]) }
+
+    it "keeps the caller's picks while they are at the table" do
+      expect(build(diners: "me,#{max.id}").taste_signals_for(user)).to be_any
+    end
+
+    # Their likes say nothing about a menu read for someone else.
+    it "ranks nothing by the caller's taste when they are not eating" do
+      expect(build(diners: max.id).taste_signals_for(user)).to be_nil
+    end
+  end
+
+  # Postgres matches a uuid in any spelling, so the lookup has to as well.
+  it "seats a diner once however their id is spelled" do
+    filter = build(diners: "#{max.id.upcase},#{max.id.delete('-')}")
+
+    expect(filter.summary[:diners]).to eq([ { id: max.id, name: "Max" } ])
   end
 
   describe "a selection that cannot be honoured" do

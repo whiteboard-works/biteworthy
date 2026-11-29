@@ -10,7 +10,8 @@ module Menus
   # lists `Filter#reasons_for` reads, and remembers whose each one is so a
   # reason can say "peanut — Max".
   module Party
-    ME = "me"
+    ME   = "me"
+    UUID = ActiveRecord::ConnectionAdapters::PostgreSQL::OID::Uuid.new
 
     # `diners=` on an anonymous request. Refused rather than ignored: a
     # session that expired mid-meal would otherwise turn a menu filtered
@@ -33,16 +34,15 @@ module Menus
       # this user's diners. Dropping it instead would serve a menu that
       # forgot someone the client still shows as picked.
       def resolve(user:, selection:)
-        ids = selection.to_s.split(",").map(&:strip).compact_blank.uniq
-        return nil if ids.empty?
+        asked = selection.to_s.split(",").map(&:strip).compact_blank
+        return nil if asked.empty?
         raise SignInRequired if user.nil?
 
+        # Cast the way the column does, so one diner has one spelling:
+        # Postgres would match an uppercase or unhyphenated id anyway.
+        ids    = asked.map { |id| id == ME ? ME : (UUID.cast(id) || not_found!(id)) }.uniq
         diners = user.diners.where(id: ids - [ ME ]).index_by(&:id)
-        ids.map do |id|
-          next me(user) if id == ME
-
-          from_diner(diners[id.downcase] || raise(ActiveRecord::RecordNotFound, "Couldn't find Diner #{id}"))
-        end
+        ids.map { |id| id == ME ? me(user) : from_diner(diners[id] || not_found!(id)) }
       end
 
       def strictest(strictnesses)
@@ -50,6 +50,8 @@ module Menus
       end
 
       private
+
+      def not_found!(id) = raise(ActiveRecord::RecordNotFound, "Couldn't find Diner #{id}")
 
       def me(user)
         profile = user.profile

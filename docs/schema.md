@@ -19,7 +19,8 @@ The v2 data model lives in `apps/api/db/migrate/`. This is a 60-second tour.
   the one account: not shared, searchable, or linked to another user.
   `?diners=me,<id>` on the items endpoints filters a menu for several
   people at once (`Menus::Party`): avoid lists are unioned inside
-  `Menus::Filter.build` and the strictest setting applies. Included in the
+  `Menus::Filter.build` and the strictest setting applies. `you` / `me` are
+  reserved names (the caller's own label). Included in the
   account export and destroyed with the account.
 
 ## Taxonomy (the unique-value engine)
