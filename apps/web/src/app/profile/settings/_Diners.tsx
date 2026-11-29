@@ -18,10 +18,10 @@ import { searchIngredients, type IngredientSearchResult } from '../../../lib/onb
  * own avoid list and strictness, saved on this account only; on a menu,
  * "Who's eating?" filters for whoever is picked.
  *
- * Every edit sends the diner's full avoid list (the API replaces it
- * wholesale), rebuilt from the copy the last save returned. Unlike the
- * account holder's own lists, this form is a diner's only editor, so
- * there is no other writer whose change a rebuilt list could undo.
+ * Every edit sends only the change (`add_avoid_*` / `remove_avoid_*`),
+ * never the list this page loaded. The same diner can be open in another
+ * tab or on another device, and a whole-list save from here would erase
+ * an allergen added there.
  */
 
 const STRICTNESSES: Strictness[] = ['relaxed', 'balanced', 'strict'];
@@ -253,18 +253,14 @@ function DinerCard({
           <Chips
             diner={diner}
             disabled={disabled}
-            onRemoveIngredient={(id) =>
-              onSave({ avoid_ingredient_ids: diner.avoid_ingredient_ids.filter((i) => i !== id) })
-            }
-            onRemoveTag={(id) =>
-              onSave({ avoid_tag_ids: diner.avoid_tag_ids.filter((t) => t !== id) })
-            }
+            onRemoveIngredient={(id) => onSave({ remove_avoid_ingredient_ids: [id] })}
+            onRemoveTag={(id) => onSave({ remove_avoid_tag_ids: [id] })}
           />
           <IngredientSearch
             dinerName={diner.name}
             added={diner.avoid_ingredient_ids}
             disabled={disabled}
-            onAdd={(id) => onSave({ avoid_ingredient_ids: [...diner.avoid_ingredient_ids, id] })}
+            onAdd={(id) => onSave({ add_avoid_ingredient_ids: [id] })}
           />
 
           {presets.length > 0 && (
@@ -279,11 +275,8 @@ function DinerCard({
                   if (!preset) return;
                   // Adds to what is there; a preset never removes a rule.
                   onSave({
-                    avoid_ingredient_ids: union(
-                      diner.avoid_ingredient_ids,
-                      preset.avoid_ingredient_ids,
-                    ),
-                    avoid_tag_ids: union(diner.avoid_tag_ids, preset.avoid_tag_ids),
+                    add_avoid_ingredient_ids: preset.avoid_ingredient_ids,
+                    add_avoid_tag_ids: preset.avoid_tag_ids,
                   });
                 }}
                 className="rounded-bw-md border border-zinc-300 px-bw-2 py-bw-1 text-bw-sm"
@@ -311,10 +304,6 @@ function DinerCard({
       )}
     </li>
   );
-}
-
-function union(a: string[], b: string[]): string[] {
-  return [...new Set([...a, ...b])];
 }
 
 function NameField({

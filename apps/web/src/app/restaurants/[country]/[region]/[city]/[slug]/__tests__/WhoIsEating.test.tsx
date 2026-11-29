@@ -79,6 +79,18 @@ const items = (
   items: [],
 });
 
+const pad_thai = {
+  id: 'i-1',
+  restaurant_id: 'rest-1',
+  name: 'Pad Thai',
+  description: null,
+  confidence: 'confirmed',
+  ingredient_ids: [],
+  tag_ids: [],
+  status: 'visible',
+  reasons: [],
+} as unknown as RestaurantItemsResponse['items'][number];
+
 function renderMenu(signedIn = true) {
   return render(
     <RestaurantClient
@@ -134,6 +146,35 @@ describe('Who’s eating on the menu', () => {
     );
     expect(JSON.parse(window.localStorage.getItem(DINER_SELECTION_KEY)!)).toEqual(['me', 'd-max']);
     expect(await screen.findByTestId('filter-badge')).toHaveTextContent('For Max · strict');
+  });
+
+  // Between the tap and the answer, the chips name people the items on
+  // screen were not filtered for. The list comes down for that stretch:
+  // a lit "Max" over the reader's own menu shows his allergens as fine.
+  it("takes the old menu down until the new table's menu arrives", async () => {
+    let arrive: (res: RestaurantItemsResponse) => void = () => {};
+    mockFetchItems.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+    render(
+      <RestaurantClient
+        slug="ninis"
+        basePath={restaurant.web_path}
+        restaurant={restaurant}
+        initialItems={{ ...items(), items: [pad_thai] }}
+        signedIn
+      />,
+    );
+    expect(screen.getByTestId('item-i-1')).toBeInTheDocument();
+
+    fireEvent.click(await screen.findByTestId('diner-chip-d-max'));
+
+    expect(await screen.findByTestId('table-switching')).toBeInTheDocument();
+    expect(screen.queryByTestId('item-i-1')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('who-is-eating-hint')).not.toBeInTheDocument();
+
+    await act(async () =>
+      arrive({ ...items({ source: 'diners', diners: [{ id: 'd-max', name: 'Max' }] }), items: [] }),
+    );
+    expect(screen.queryByTestId('table-switching')).not.toBeInTheDocument();
   });
 
   it('switches to one diner alone when the reader steps out', async () => {

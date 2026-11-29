@@ -18,6 +18,7 @@ import FavoriteDishButton from './_FavoriteDishButton';
 import DetectedIngredients from './_DetectedIngredients';
 import { DishPhotoOffer } from './_DishPhotoOffer';
 import { ReviewsClient } from './ReviewsClient';
+import { HiddenReasonChip } from '../../SectionList';
 import { SuggestFixClient } from './SuggestFixClient';
 
 /**
@@ -66,8 +67,15 @@ export default async function ItemDetailPage({
   const jwt = await getServerJwt();
   const edge = await edgeHeaders();
   // "Who's eating" from the menu this dish was opened from, so the verdict
-  // here matches the one there. Signed-in only (the API 401s otherwise).
-  const diners = jwt ? ((Array.isArray(rawDiners) ? rawDiners[0] : rawDiners) ?? null) : null;
+  // here matches the one there.
+  const diners = (Array.isArray(rawDiners) ? rawDiners[0] : rawDiners) || null;
+  // Diners belong to an account. With the session gone, dropping them
+  // would turn a dish opened from a child's menu into an unfiltered page,
+  // so sign in again and come back to the same link instead.
+  if (diners && !jwt) {
+    const here = `/restaurants/${country}/${region}/${city}/${slug}/items/${id}${toQueryString(search)}`;
+    redirect(`/login?next=${encodeURIComponent(here)}` as Route);
+  }
   const itemOpts = { jwt: jwt ?? undefined, presetSlug, strictness, edgeHeaders: edge };
   let dinersDropped = false;
   const [restaurant, item, initialReviews, currentUserId] = await Promise.all([
@@ -164,7 +172,23 @@ function Page({
           <strong>your own</strong> profile only.
         </p>
       )}
-      {diners && (
+      {/* The server's verdict, as on the menu. Without it a dish hidden
+          for someone's allergy looks the same here as one that passed. */}
+      {item.status === 'hidden' && (
+        <div
+          role="note"
+          data-testid="dish-hidden-verdict"
+          className="mt-bw-3 rounded-bw-md border border-warn/40 bg-warn/10 p-bw-3 text-bw-sm text-zinc-800"
+        >
+          <strong>{diners ? 'Hidden for the people you picked.' : 'Hidden by your filter.'}</strong>
+          <div className="mt-bw-2 flex flex-wrap gap-bw-1">
+            {item.reasons.map((reason, idx) => (
+              <HiddenReasonChip key={idx} reason={reason} />
+            ))}
+          </div>
+        </div>
+      )}
+      {diners && item.status !== 'hidden' && (
         <p className="mt-bw-2 text-bw-sm text-zinc-500" data-testid="diners-context">
           Checked for the people you picked under &ldquo;Who&rsquo;s eating?&rdquo;
         </p>

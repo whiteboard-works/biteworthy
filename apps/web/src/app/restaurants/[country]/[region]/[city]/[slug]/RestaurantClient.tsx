@@ -129,6 +129,7 @@ export function RestaurantClient({
   const appliedSelection = useRef<readonly string[]>(DEFAULT_SELECTION);
   const [selectionTouched, setSelectionTouched] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [switchingTable, setSwitchingTable] = useState(false);
   // Its own state, not `error`: the refetch that follows a fallback
   // succeeds, and would clear an error before anyone read it.
   const [tableNotice, setTableNotice] = useState<'gone' | 'failed' | 'unloaded' | null>(null);
@@ -205,6 +206,10 @@ export function RestaurantClient({
     let cancelled = false;
     const asked = selection;
     setRefreshing(true);
+    // From here until the answer, the chips name a table the items on
+    // screen were not filtered for. The list is taken down for that
+    // stretch (below) rather than left up under the new names.
+    setSwitchingTable(asked !== appliedSelection.current);
     startTransition(() => {
       // `signedIn` picks the route: a cross-origin fetch carries no
       // `bw_session`, so a signed-in reader has to go through the proxy
@@ -223,6 +228,7 @@ export function RestaurantClient({
         .then((res) => {
           if (cancelled) return;
           setRefreshing(false);
+          setSwitchingTable(false);
           setError(null);
           // Remembered only once a menu has actually come back for it.
           appliedSelection.current = asked;
@@ -242,6 +248,7 @@ export function RestaurantClient({
         .catch((e) => {
           if (cancelled) return;
           setRefreshing(false);
+          setSwitchingTable(false);
           const tableChanged = asked !== appliedSelection.current;
           // A picked diner was deleted elsewhere. The API refuses rather
           // than filter without them, so go back to the reader's own menu
@@ -328,7 +335,9 @@ export function RestaurantClient({
         onToggleFavorite={(next) => setRestaurantFavorite(slug, next)}
       />
       <p className="mt-bw-2 text-bw-base text-zinc-700">
-        {filter.source === 'none' && filter.strictness !== 'strict' ? (
+        {switchingTable ? (
+          <>Checking the menu for the people you picked…</>
+        ) : filter.source === 'none' && filter.strictness !== 'strict' ? (
           <>
             Showing <span className="font-bold">{totalVisible}</span> item
             {totalVisible === 1 ? '' : 's'}. No filter applied.
@@ -434,9 +443,19 @@ export function RestaurantClient({
 
       <AllergenNotice />
 
+      {switchingTable && (
+        <p
+          role="status"
+          data-testid="table-switching"
+          className="mt-bw-6 text-center text-bw-base text-zinc-500"
+        >
+          Updating the menu…
+        </p>
+      )}
+
       {/* Picks are ranked by the reader's own taste, so they only belong
           on a menu the reader is eating from. */}
-      {selection.includes(DINER_ME) && (
+      {!switchingTable && selection.includes(DINER_ME) && (
         <TopPicksRow
           items={rawItems}
           basePath={basePath}
@@ -447,15 +466,17 @@ export function RestaurantClient({
         />
       )}
 
-      <SectionList
-        sections={overriddenSections}
-        basePath={basePath}
-        presetSlug={presetSlug}
-        dinersParam={dinersParam ?? null}
-        shownAnyway={shownAnyway}
-        onToggleOverride={toggleOverride}
-        onSetPersistentOverride={setPersistentOverride}
-      />
+      {!switchingTable && (
+        <SectionList
+          sections={overriddenSections}
+          basePath={basePath}
+          presetSlug={presetSlug}
+          dinersParam={dinersParam ?? null}
+          shownAnyway={shownAnyway}
+          onToggleOverride={toggleOverride}
+          onSetPersistentOverride={setPersistentOverride}
+        />
+      )}
     </main>
   );
 }

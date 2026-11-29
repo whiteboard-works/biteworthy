@@ -5,9 +5,9 @@ import type { Diner } from '../../../../lib/diners';
 
 /**
  * "People you order for". A diner's avoid list is a safety filter, and
- * the API replaces it wholesale on every PATCH — so the property these
- * tests hold is that each edit sends the WHOLE list it means to keep,
- * never just the change.
+ * the same diner can be open in another tab or on another device. So the
+ * property these tests hold is that an edit sends only the CHANGE
+ * (`add_avoid_*` / `remove_avoid_*`), never the list this page loaded.
  */
 
 const mockFetchDiners = vi.fn();
@@ -93,21 +93,20 @@ describe('DinersSection', () => {
     expect(await screen.findByTestId('remove-diner-d-ana')).toBeInTheDocument();
   });
 
-  it('removing one avoid sends the rest of the list, not an empty one', async () => {
+  it('removing one avoid names just that one', async () => {
     renderSection();
     fireEvent.click(await screen.findByTestId('edit-diner-d-max'));
 
     fireEvent.click(screen.getByTestId('diner-d-max-remove-contains-gluten'));
 
     await waitFor(() =>
-      expect(mockUpdateDiner).toHaveBeenCalledWith('d-max', { avoid_tag_ids: [] }),
+      expect(mockUpdateDiner).toHaveBeenCalledWith('d-max', {
+        remove_avoid_tag_ids: ['tag-gluten'],
+      }),
     );
-    // The ingredient list was not part of the change, so it is not sent
-    // (and so cannot be replaced).
-    expect(mockUpdateDiner.mock.calls[0]![1]).not.toHaveProperty('avoid_ingredient_ids');
   });
 
-  it('adding an ingredient sends it on top of the existing ones', async () => {
+  it('adding an ingredient names just that one', async () => {
     mockSearchIngredients.mockResolvedValue([
       { id: 'ing-egg', slug: 'egg', name: 'Egg', path: 'egg', aliases: [], allergen: true },
     ]);
@@ -121,13 +120,13 @@ describe('DinersSection', () => {
 
     await waitFor(() =>
       expect(mockUpdateDiner).toHaveBeenCalledWith('d-max', {
-        avoid_ingredient_ids: ['ing-peanut', 'ing-egg'],
+        add_avoid_ingredient_ids: ['ing-egg'],
       }),
     );
   });
 
   // A diet adds its rules; it must never drop one the diner already had.
-  it('applying a diet unions it with what the diner already avoids', async () => {
+  it('applying a diet adds its rules without sending a replacement list', async () => {
     renderSection();
     fireEvent.click(await screen.findByTestId('edit-diner-d-max'));
 
@@ -135,10 +134,26 @@ describe('DinersSection', () => {
 
     await waitFor(() =>
       expect(mockUpdateDiner).toHaveBeenCalledWith('d-max', {
-        avoid_ingredient_ids: ['ing-peanut', 'ing-egg'],
-        avoid_tag_ids: ['tag-gluten', 'tag-dairy'],
+        add_avoid_ingredient_ids: ['ing-egg', 'ing-peanut'],
+        add_avoid_tag_ids: ['tag-dairy'],
       }),
     );
+  });
+
+  // The whole-list fields replace what is stored. Sent from a page that
+  // loaded earlier, they would erase an allergen saved from another tab.
+  it('never sends a whole avoid list from the form', async () => {
+    renderSection();
+    fireEvent.click(await screen.findByTestId('edit-diner-d-max'));
+
+    fireEvent.click(screen.getByTestId('diner-d-max-remove-nut-peanut'));
+    fireEvent.change(screen.getByTestId('diner-d-max-preset'), { target: { value: 'vegan' } });
+
+    await waitFor(() => expect(mockUpdateDiner).toHaveBeenCalledTimes(2));
+    for (const [, patch] of mockUpdateDiner.mock.calls) {
+      expect(patch).not.toHaveProperty('avoid_ingredient_ids');
+      expect(patch).not.toHaveProperty('avoid_tag_ids');
+    }
   });
 
   it('sets strictness on its own', async () => {

@@ -66,7 +66,7 @@ export function WhoIsEating({
           {diners.length === 0 ? '+ Add family or a friend' : 'Edit'}
         </a>
       </div>
-      {together && (
+      {together && !loading && (
         <p className="mt-bw-2 text-bw-xs text-zinc-500" data-testid="who-is-eating-hint">
           Showing only what everyone picked can eat.
         </p>

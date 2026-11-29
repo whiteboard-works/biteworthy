@@ -25,9 +25,16 @@ export interface DinersResponse {
 export interface DinerPatch {
   name?: string;
   strictness?: Strictness;
-  /** Replaced wholesale — send the full list. */
-  avoid_ingredient_ids?: string[];
-  avoid_tag_ids?: string[];
+  /**
+   * Changes to the avoid lists, applied to the list as stored now. Use
+   * these from a form: it holds a copy loaded earlier, and sending that
+   * whole copy back would erase an allergen added from another tab or
+   * device in the meantime.
+   */
+  add_avoid_ingredient_ids?: string[];
+  remove_avoid_ingredient_ids?: string[];
+  add_avoid_tag_ids?: string[];
+  remove_avoid_tag_ids?: string[];
 }
 
 type Opts = { fetchImpl?: typeof fetch };
