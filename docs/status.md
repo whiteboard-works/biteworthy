@@ -21,6 +21,8 @@ at a time has worked.
 
 ---
 
+2026-11-28 (UTC) — **Web `/restaurants`: city filter, Near me, load more.** The browse list gets city chips (hidden with one city, `?city=` shareable), an opt-in "Near me" that sorts nearest first, preselects the nearest city within 50 mi and shows miles on the cards, and pages 12 at a time with "Load more" / "Show all". All local over the SSR list (`lib/restaurant-browse.ts`); the position never leaves the browser and no endpoint changed. Restaurants without coordinates sort last, so the roadmap's open count of published addresses with coordinates now matters for this page too.
+
 2026-11-27 (UTC) — **#1021 conservative gluten: beer always has contains-gluten; rename re-derives; mixed wheat stays.** No gluten-free-beer name exemption. Published ItemEditor re-derives allergens on name, description, or ingredient_slugs. Rice-paper wrap may drop spring-roll wheat only; any other wheat keyword in name or description keeps `grain-wheat`.
 
 2026-11-27 (UTC) — **#1021 Codex P1: Omission is not gluten-free; empty wrap-gap is not a wrapper.** Omission is gluten-reduced barley beer, so its beer node keeps `contains-gluten`. Rice paper drops wheat spring-roll only when wrap words sit in the gap; concatenating name "Spring Rolls" onto description "rice paper chips" leaves an empty gap and keeps gluten.
