@@ -1,5 +1,13 @@
 [
   {
+    "version": "2026.11.29",
+    "date": "2026-11-29",
+    "notes": [
+      "On the website's restaurant list you can filter by city, tap Near me to sort the nearest first and see distances, and load more restaurants as you go; your location never leaves your browser.",
+      "Fixed: on a phone, the admin menu editor's Delete button was cut off the edge of each dish; the row's actions now wrap, and a dish's status shows once."
+    ]
+  },
+  {
     "version": "2026.10.12",
     "date": "2026-10-12",
     "notes": [
