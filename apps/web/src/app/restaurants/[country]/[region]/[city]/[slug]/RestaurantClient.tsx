@@ -12,6 +12,8 @@ import {
   DEFAULT_SELECTION,
   fetchDiners,
   isDefaultSelection,
+  pruneSelection,
+  sameSelection,
   saveSelection,
   selectionParam,
   toggleSelection,
@@ -283,8 +285,7 @@ export function RestaurantClient({
           if (cancelled) return;
           setRefreshing(false);
           setSwitchingTable(false);
-          const appliedWas = appliedSelection.current;
-          const tableChanged = asked !== appliedWas;
+          const tableChanged = asked !== appliedSelection.current;
           // A picked diner was deleted elsewhere. The API refuses rather
           // than filter without them, so go back to the reader's own menu
           // and say so. (The same endpoint 404s for an unknown restaurant
@@ -295,18 +296,29 @@ export function RestaurantClient({
             e.status === 404 &&
             /Diner/.test(e.message)
           ) {
+            // What is on screen was filtered for a table that no longer
+            // exists. It stays down until a menu arrives for the people
+            // who are still saved — not for the reader alone, which would
+            // drop a surviving diner's avoids along with the deleted one's.
             appliedSelection.current = DEFAULT_SELECTION;
-            saveSelection(DEFAULT_SELECTION);
-            setSelection(DEFAULT_SELECTION);
-            setSelectionTouched(true);
+            setStaleMenu(true);
             setTableNotice('gone');
-            // What is on screen was filtered for the old table, which may
-            // have allowed things the reader avoids. It stays down until
-            // the reader's own menu arrives.
-            setStaleMenu(appliedWas !== DEFAULT_SELECTION);
+            const settle = (next: readonly string[]) => {
+              if (!mounted.current) return;
+              saveSelection(next);
+              setSelection(next);
+              setSelectionTouched(true);
+            };
             fetchDiners()
-              .then((res) => mounted.current && setDiners(res.diners))
-              .catch(() => {});
+              .then((res) => {
+                if (!mounted.current) return;
+                setDiners(res.diners);
+                const kept = pruneSelection(asked, res.diners);
+                // Nobody missing from the list after all: do not ask for
+                // the same refused table again.
+                settle(sameSelection(kept, asked) ? DEFAULT_SELECTION : kept);
+              })
+              .catch(() => settle(DEFAULT_SELECTION));
             return;
           }
           // The menu below is still the previous table's. Put the chips

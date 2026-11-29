@@ -293,7 +293,9 @@ describe('when a picked diner is deleted while the menu is open', () => {
         expect.objectContaining({ diners: undefined }),
       ),
     );
-    expect(await screen.findByTestId('table-notice-gone')).toHaveTextContent('your own menu');
+    await waitFor(() =>
+      expect(screen.getByTestId('table-notice-gone')).toHaveTextContent('your own menu'),
+    );
     // Still there after the fallback refetch succeeds, and the switcher
     // is still available to pick someone else.
     await act(async () => {});
@@ -323,6 +325,46 @@ describe('when a picked diner is deleted while the menu is open', () => {
 
     await act(async () => arrive({ ...items(), items: [pad_thai] }));
     expect(screen.getByTestId('item-i-1')).toBeInTheDocument();
+  });
+});
+
+describe('when one of several picked diners is deleted while the menu is open', () => {
+  const ana: Diner = { ...max, id: 'd-ana', name: 'Ana' };
+
+  // Max is still at the table. Dropping to the reader alone would take
+  // his avoids away with Ana's and show his allergens as fine.
+  it('keeps the diners who are still saved', async () => {
+    mockFetchDiners
+      .mockResolvedValueOnce({ diners: [max, ana], max: 10 })
+      // Asked again once the API says someone is gone: Ana no longer exists.
+      .mockResolvedValue({ diners: [max], max: 10 });
+    let arrive: (res: RestaurantItemsResponse) => void = () => {};
+    mockFetchItems
+      .mockRejectedValueOnce(new ItemsRequestError("Couldn't find Diner d-ana", 404))
+      .mockReturnValueOnce(new Promise((resolve) => (arrive = resolve)));
+    renderMenu({
+      initialSelection: ['me', 'd-max', 'd-ana'],
+      initialItems: { ...forMax(), items: [pad_thai] },
+    });
+    await screen.findByTestId('diner-chip-d-ana');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Relaxed' }));
+
+    await waitFor(() =>
+      expect(mockFetchItems).toHaveBeenLastCalledWith(
+        'ninis',
+        expect.objectContaining({ diners: 'me,d-max' }),
+      ),
+    );
+    // Nothing from the old table shows while the survivors' menu loads.
+    expect(screen.queryByTestId('item-i-1')).not.toBeInTheDocument();
+    expect(screen.getByTestId('table-notice-gone')).toHaveTextContent('everyone else you picked');
+
+    await act(async () => arrive({ ...forMax(), items: [pad_thai] }));
+    expect(screen.getByTestId('item-i-1')).toBeInTheDocument();
+    expect(screen.getByTestId('diner-chip-d-max')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByTestId('diner-chip-d-ana')).not.toBeInTheDocument();
+    expect(rememberedTable()).toEqual(['me', 'd-max']);
   });
 });
 
