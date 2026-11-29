@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import {
   applyOverrides,
   DINER_ME,
@@ -11,6 +11,7 @@ import {
 import {
   DEFAULT_SELECTION,
   fetchDiners,
+  hasStoredSelection,
   isDefaultSelection,
   loadSelection,
   saveSelection,
@@ -114,21 +115,33 @@ export function RestaurantClient({
   const [shownAnyway, setShownAnyway] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  // Who's eating. `null` until the reader's saved diners (and the table
-  // they last picked) have loaded; the SSR menu is their own filter, which
-  // is also what the default selection means.
+  // Who's eating. `diners` is null until the reader's saved diners (and
+  // the table they last picked) have loaded; the SSR menu is their own
+  // filter, which is also what the default selection means.
+  //
+  // `selection` is what the chips show and what the next fetch asks for;
+  // `appliedSelection` is the table the menu on screen was actually
+  // filtered for. They differ only while a fetch is in flight — a failed
+  // one puts the chips back, so they never claim a table the menu below
+  // was not filtered for.
   const [diners, setDiners] = useState<Diner[] | null>(null);
   const [selection, setSelection] = useState<readonly string[]>(DEFAULT_SELECTION);
+  const appliedSelection = useRef<readonly string[]>(DEFAULT_SELECTION);
   const [selectionTouched, setSelectionTouched] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  // Its own state, not `error`: the refetch that follows a fallback
+  // succeeds, and would clear an error before anyone read it.
+  const [tableNotice, setTableNotice] = useState<'gone' | 'failed' | 'unloaded' | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => () => void (mounted.current = false), []);
   const dinersParam = selectionParam(selection);
   const isInitialRender = strictnessOverride === null && !selectionTouched;
 
   useEffect(() => {
     if (!signedIn) return;
-    let cancelled = false;
     fetchDiners()
       .then((res) => {
-        if (cancelled) return;
+        if (!mounted.current) return;
         setDiners(res.diners);
         const stored = loadSelection(res.diners);
         if (!isDefaultSelection(stored)) {
@@ -137,21 +150,16 @@ export function RestaurantClient({
         }
       })
       .catch(() => {
-        // The switcher is an extra; the menu is already filtered for the reader.
+        // The menu on screen is the reader's own. That is only worth a
+        // word if they had left it set to someone else.
+        if (mounted.current && hasStoredSelection()) setTableNotice('unloaded');
       });
-    return () => {
-      cancelled = true;
-    };
   }, [signedIn]);
 
-  // Its own flag, not `error`: the refetch that follows the fallback
-  // succeeds, and would clear an error before anyone read it.
-  const [dinerGone, setDinerGone] = useState(false);
-
   const pickSelection = (next: readonly string[]) => {
+    setTableNotice(null);
     setSelection(next);
     setSelectionTouched(true);
-    saveSelection(next);
   };
 
   // A refused token shouldn't survive in the address bar: reloads re-pay
@@ -195,6 +203,8 @@ export function RestaurantClient({
   useEffect(() => {
     if (isInitialRender) return;
     let cancelled = false;
+    const asked = selection;
+    setRefreshing(true);
     startTransition(() => {
       // `signedIn` picks the route: a cross-origin fetch carries no
       // `bw_session`, so a signed-in reader has to go through the proxy
@@ -212,7 +222,11 @@ export function RestaurantClient({
       })
         .then((res) => {
           if (cancelled) return;
+          setRefreshing(false);
           setError(null);
+          // Remembered only once a menu has actually come back for it.
+          appliedSelection.current = asked;
+          saveSelection(asked);
           setFilter(res.filter);
           setRawItems(res.items);
           setSections(groupItemsBySection(res.items));
@@ -227,16 +241,33 @@ export function RestaurantClient({
         })
         .catch((e) => {
           if (cancelled) return;
+          setRefreshing(false);
+          const tableChanged = asked !== appliedSelection.current;
           // A picked diner was deleted elsewhere. The API refuses rather
-          // than filter without them; go back to the reader's own menu
-          // and say so, instead of leaving the old table on screen.
-          if (dinersParam && e instanceof ItemsRequestError && e.status === 404) {
-            pickSelection(DEFAULT_SELECTION);
-            setDiners(null);
+          // than filter without them, so go back to the reader's own menu
+          // and say so. (The same endpoint 404s for an unknown restaurant
+          // or preset; only its diner message means this.)
+          if (
+            dinersParam &&
+            e instanceof ItemsRequestError &&
+            e.status === 404 &&
+            /Diner/.test(e.message)
+          ) {
+            appliedSelection.current = DEFAULT_SELECTION;
+            saveSelection(DEFAULT_SELECTION);
+            setSelection(DEFAULT_SELECTION);
+            setTableNotice('gone');
             fetchDiners()
-              .then((res) => !cancelled && setDiners(res.diners))
+              .then((res) => mounted.current && setDiners(res.diners))
               .catch(() => {});
-            setDinerGone(true);
+            return;
+          }
+          // The menu below is still the previous table's. Put the chips
+          // back to match it rather than show a table nothing was
+          // filtered for.
+          if (tableChanged) {
+            setSelection(appliedSelection.current);
+            setTableNotice('failed');
             return;
           }
           setError((e as Error).message);
@@ -314,7 +345,7 @@ export function RestaurantClient({
       <FilterControls
         filter={filter}
         strictnessOverride={strictnessOverride}
-        isPending={isPending}
+        isPending={isPending || refreshing}
         slug={slug}
         basePath={basePath}
         unconfirmedStrictCount={unconfirmedStrictCount}
@@ -332,20 +363,34 @@ export function RestaurantClient({
         <WhoIsEating
           diners={diners}
           selection={selection}
-          loading={isPending}
-          onToggle={(id) => {
-            setDinerGone(false);
-            pickSelection(toggleSelection(selection, id));
-          }}
+          loading={refreshing}
+          onToggle={(id) => pickSelection(toggleSelection(selection, id))}
         />
       )}
-      {dinerGone && (
+      {tableNotice && (
         <p
           role="note"
-          data-testid="diner-gone-notice"
+          data-testid={`table-notice-${tableNotice}`}
           className="mt-bw-3 rounded-bw-md bg-bite-light px-bw-3 py-bw-2 text-bw-sm text-bite-dark"
         >
-          Someone you picked is no longer saved, so this is <strong>your own menu</strong> again.
+          {tableNotice === 'gone' && (
+            <>
+              Someone you picked is no longer saved, so this is <strong>your own menu</strong>{' '}
+              again.
+            </>
+          )}
+          {tableNotice === 'failed' && (
+            <>
+              Couldn&rsquo;t load the menu for that table, so it <strong>has not changed</strong>.
+              Try again.
+            </>
+          )}
+          {tableNotice === 'unloaded' && (
+            <>
+              Couldn&rsquo;t load the people you order for, so this is{' '}
+              <strong>your own menu</strong>. Reload to try again.
+            </>
+          )}
         </p>
       )}
 

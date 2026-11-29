@@ -39,7 +39,7 @@ between them, or filter it for several at once. Diners live on one account
 only; there is no user search or account linking.
 
 - [x] API — `diners` table, `/api/v1/profile/diners` CRUD, `?diners=` on the items endpoints (union of avoid lists, strictest setting, per-reason attribution), account export + deletion.
-- [x] Web — "People you order for" in account settings (add, rename, strictness, avoids, apply a diet, remove); "Who's eating?" on the menu page, remembered per browser, with each hidden reason naming whose restriction it is. `/privacy` covers health data entered about other people, children included.
+- [x] Web — "People you order for" in account settings (add, rename, strictness, avoids, apply a diet, remove); "Who's eating?" on the menu page, remembered per browser, with each hidden reason naming whose restriction it is. `/privacy` covers health data entered about other people, children included; that wording needs the owner's sign-off, so the PR is held as a draft until it is given.
 - [ ] Mobile — the same two surfaces.
 - [ ] Add a friend by pasting their share link (imports the link's avoids into a new diner).
 - [ ] Follow-up: `get_menu` (chat/MCP) takes diners.

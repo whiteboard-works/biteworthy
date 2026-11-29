@@ -5,6 +5,7 @@ import {
   DEFAULT_SELECTION,
   DINER_SELECTION_KEY,
   fetchDiners,
+  hasStoredSelection,
   loadSelection,
   saveSelection,
   selectionParam,
@@ -74,6 +75,12 @@ describe('loadSelection', () => {
   it('reads garbage as the default', () => {
     window.localStorage.setItem(DINER_SELECTION_KEY, '{not json');
     expect(loadSelection([max])).toEqual(['me']);
+  });
+
+  it('knows whether a table other than the reader alone was left set', () => {
+    expect(hasStoredSelection()).toBe(false);
+    saveSelection(['d-max']);
+    expect(hasStoredSelection()).toBe(true);
   });
 
   it('forgets the selection once it is back to the default', () => {

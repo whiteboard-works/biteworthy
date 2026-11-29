@@ -414,12 +414,18 @@ function IngredientSearch({
       setResults([]);
       return;
     }
+    // A slower answer to an earlier query must not replace this one's:
+    // "+ add" would then add an ingredient nobody searched for.
+    let stale = false;
     const handle = setTimeout(() => {
       searchIngredients(query)
-        .then(setResults)
-        .catch(() => setResults([]));
+        .then((found) => !stale && setResults(found))
+        .catch(() => !stale && setResults([]));
     }, 250);
-    return () => clearTimeout(handle);
+    return () => {
+      stale = true;
+      clearTimeout(handle);
+    };
   }, [query]);
 
   return (

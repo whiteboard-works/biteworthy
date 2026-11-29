@@ -183,11 +183,69 @@ describe('Who’s eating on the menu', () => {
         expect.objectContaining({ diners: undefined }),
       ),
     );
-    expect(await screen.findByTestId('diner-gone-notice')).toHaveTextContent('your own menu');
+    expect(await screen.findByTestId('table-notice-gone')).toHaveTextContent('your own menu');
     // Still there after the fallback refetch succeeds.
     await act(async () => {});
-    expect(screen.getByTestId('diner-gone-notice')).toBeInTheDocument();
+    expect(screen.getByTestId('table-notice-gone')).toBeInTheDocument();
+    // The switcher is still there to pick someone else.
+    expect(screen.getByTestId('who-is-eating')).toBeInTheDocument();
     expect(window.localStorage.getItem(DINER_SELECTION_KEY)).toBeNull();
+  });
+});
+
+describe('when the menu for a new table cannot be loaded', () => {
+  // The chips are a claim about the menu below them. If the fetch for
+  // "You + Max" fails, the menu is still the reader's own — and a lit
+  // "Max" chip over it would show peanut dishes as fine for Max.
+  it('puts the chips back to the table the menu is actually for', async () => {
+    mockFetchItems.mockRejectedValueOnce(new ItemsRequestError('Request failed (502)', 502));
+    renderMenu();
+
+    fireEvent.click(await screen.findByTestId('diner-chip-d-max'));
+
+    expect(await screen.findByTestId('table-notice-failed')).toHaveTextContent('has not changed');
+    expect(screen.getByTestId('diner-chip-d-max')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('diner-chip-me')).toHaveAttribute('aria-pressed', 'true');
+    // Not remembered either: the next menu must not open on a table that
+    // never loaded.
+    expect(window.localStorage.getItem(DINER_SELECTION_KEY)).toBeNull();
+  });
+
+  // The items endpoint also 404s for an unpublished restaurant or a stale
+  // preset. That must not be read as "your diner was deleted".
+  it('does not treat every 404 as a deleted diner', async () => {
+    mockFetchItems.mockRejectedValueOnce(new ItemsRequestError('Restaurant not found', 404));
+    renderMenu();
+
+    fireEvent.click(await screen.findByTestId('diner-chip-d-max'));
+
+    expect(await screen.findByTestId('table-notice-failed')).toBeInTheDocument();
+    expect(screen.queryByTestId('table-notice-gone')).not.toBeInTheDocument();
+  });
+
+  // Left on "Max only" last time; today the diners list will not load, so
+  // the menu is the reader's own. Say so rather than let it pass as Max's.
+  it('says the remembered table was not applied when diners fail to load', async () => {
+    window.localStorage.setItem(DINER_SELECTION_KEY, JSON.stringify(['d-max']));
+    mockFetchDiners.mockRejectedValue(new Error('500'));
+
+    renderMenu();
+
+    expect(await screen.findByTestId('table-notice-unloaded')).toHaveTextContent('your own menu');
+    expect(mockFetchItems).not.toHaveBeenCalled();
+  });
+});
+
+describe('sharing on a diners menu', () => {
+  // A share link encodes the filter's avoid lists. On this menu those are
+  // the diners', which the settings page and /privacy say are never shared.
+  it('offers no share link', async () => {
+    renderMenu();
+    expect(screen.getByTestId('share-link')).toBeInTheDocument();
+
+    fireEvent.click(await screen.findByTestId('diner-chip-d-max'));
+
+    await waitFor(() => expect(screen.queryByTestId('share-link')).not.toBeInTheDocument());
   });
 });
 

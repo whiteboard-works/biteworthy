@@ -125,6 +125,15 @@ export function loadSelection(diners: readonly Diner[]): string[] {
   return kept.length === 0 ? [...DEFAULT_SELECTION] : [...new Set(kept)];
 }
 
+/** Whether this browser was left on a table other than the reader alone. */
+export function hasStoredSelection(): boolean {
+  try {
+    return window.localStorage.getItem(DINER_SELECTION_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 export function saveSelection(selection: readonly string[]): void {
   try {
     if (isDefaultSelection(selection)) window.localStorage.removeItem(DINER_SELECTION_KEY);

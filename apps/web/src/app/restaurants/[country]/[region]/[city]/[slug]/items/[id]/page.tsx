@@ -8,6 +8,7 @@ import {
   type RestaurantItem,
   type Strictness,
 } from '../../../../../../../../lib/restaurants';
+import { ApiError } from '../../../../../../../../lib/api';
 import { fetchReviewsServer, type ReviewsResponse } from '../../../../../../../../lib/reviews';
 import { getServerJwt, getServerUserId } from '../../../../../../../../lib/server-auth';
 import { edgeHeaders } from '../../../../../../../../lib/edge-headers';
@@ -68,12 +69,21 @@ export default async function ItemDetailPage({
   // here matches the one there. Signed-in only (the API 401s otherwise).
   const diners = jwt ? ((Array.isArray(rawDiners) ? rawDiners[0] : rawDiners) ?? null) : null;
   const itemOpts = { jwt: jwt ?? undefined, presetSlug, strictness, edgeHeaders: edge };
+  let dinersDropped = false;
   const [restaurant, item, initialReviews, currentUserId] = await Promise.all([
     fetchRestaurant(slug, { edgeHeaders: edge }).catch(() => null),
     fetchItem(slug, id, { ...itemOpts, diners })
-      // A diner in the link was deleted since: the reader's own verdict is
-      // the page they would have had without the link.
-      .catch(() => (diners ? fetchItem(slug, id, itemOpts) : null))
+      // A 404 with diners in the link can mean one of them was deleted
+      // since. Only then is the reader's own verdict tried, and the page
+      // says so; any other failure stays a failure rather than quietly
+      // answering for a different table.
+      .catch((e) => {
+        if (!diners || !(e instanceof ApiError) || e.status !== 404) return null;
+        return fetchItem(slug, id, itemOpts).then((own) => {
+          dinersDropped = true;
+          return own;
+        });
+      })
       .catch(() => null),
     fetchReviewsServer(id, edge).catch(() => null),
     getServerUserId(),
@@ -102,6 +112,8 @@ export default async function ItemDetailPage({
       initialReviews={initialReviews ?? emptyReviews(id)}
       currentUserId={currentUserId}
       presetSlug={presetSlug}
+      diners={dinersDropped ? null : diners}
+      dinersDropped={dinersDropped}
       addPhoto={addPhoto}
     />
   );
@@ -113,6 +125,8 @@ function Page({
   initialReviews,
   currentUserId,
   presetSlug,
+  diners,
+  dinersDropped,
   addPhoto,
 }: {
   restaurant: Restaurant;
@@ -120,6 +134,10 @@ function Page({
   initialReviews: ReviewsResponse;
   currentUserId: string | null;
   presetSlug: string | null;
+  /** Who's eating, from the menu this dish was opened from. */
+  diners: string | null;
+  /** The link named a diner who no longer exists; this is the reader's own verdict. */
+  dinersDropped: boolean;
   addPhoto: boolean;
 }) {
   const photoSrc = item.photo_urls?.full || item.photo_url;
@@ -136,6 +154,21 @@ function Page({
         </Link>
       </p>
       <h1 className="mt-bw-2 text-bw-3xl font-bold">{item.name}</h1>
+      {dinersDropped && (
+        <p
+          role="note"
+          data-testid="diners-dropped-notice"
+          className="mt-bw-3 rounded-bw-md bg-bite-light px-bw-3 py-bw-2 text-bw-sm text-bite-dark"
+        >
+          Someone picked for this menu is no longer saved, so this page is checked against{' '}
+          <strong>your own</strong> profile only.
+        </p>
+      )}
+      {diners && (
+        <p className="mt-bw-2 text-bw-sm text-zinc-500" data-testid="diners-context">
+          Checked for the people you picked under &ldquo;Who&rsquo;s eating?&rdquo;
+        </p>
+      )}
       {item.description && <p className="mt-bw-2 text-bw-base text-zinc-700">{item.description}</p>}
 
       {photoSrc && (

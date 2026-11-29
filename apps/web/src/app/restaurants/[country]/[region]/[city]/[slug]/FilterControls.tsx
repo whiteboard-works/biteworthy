@@ -182,7 +182,10 @@ export function FilterControls({
       <div className="mt-bw-3 flex flex-wrap items-center gap-bw-2">
         <FilterBadge filter={filter} />
         <StrictnessToggle active={active} loading={isPending} onChange={onStrictnessChange} />
-        <ShareLinkButton slug={slug} filter={filter} />
+        {/* Not on a "who's eating" menu: the link would carry the avoid
+            lists of the people picked, and those are private to this
+            account. */}
+        {!forDiners && <ShareLinkButton slug={slug} filter={filter} />}
         <a
           href={`${basePath}/scan`}
           data-testid="scan-menu-link"
@@ -193,8 +196,8 @@ export function FilterControls({
       </div>
       {heldStrict && (
         <p data-testid="strictness-held" className="mt-bw-2 text-bw-sm text-zinc-500">
-          Kept at {active}: someone at the table is saved as {active}. Change it under their name in
-          your account.
+          Kept at {active}, the strictest setting at this table. It can be raised here but not
+          lowered.
         </p>
       )}
       {active === 'strict' && <UnconfirmedStrictNotice count={unconfirmedStrictCount} />}
