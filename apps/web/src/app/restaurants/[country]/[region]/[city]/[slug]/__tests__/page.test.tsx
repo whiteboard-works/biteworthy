@@ -22,9 +22,11 @@ vi.mock('../../../../../../../lib/edge-headers', () => ({
 }));
 
 const mockReadSelectionCookie = vi.fn();
+const mockReadStrictnessCookie = vi.fn();
 const mockFetchDinersServer = vi.fn();
 vi.mock('../../../../../../../lib/diners-server', () => ({
   readSelectionCookie: () => mockReadSelectionCookie(),
+  readStrictnessCookie: (slug: string) => mockReadStrictnessCookie(slug),
   fetchDinersServer: () => mockFetchDinersServer(),
 }));
 
@@ -66,6 +68,7 @@ beforeEach(() => {
   });
   mockGetServerJwt.mockReset().mockResolvedValue(null);
   mockReadSelectionCookie.mockReset().mockResolvedValue(null);
+  mockReadStrictnessCookie.mockReset().mockResolvedValue(null);
   mockFetchDinersServer.mockReset().mockResolvedValue([]);
   mockNotFound.mockClear();
   mockPermanentRedirect.mockClear();
@@ -174,51 +177,33 @@ describe('RestaurantPage — who the first render is filtered for', () => {
     expect(props(page).initialSelection).toEqual(['me', MAX]);
   });
 
-  it('prefers the table in the link over the remembered one', async () => {
+  // The table is whatever this browser remembers. A `?diners=` in the
+  // address is not read: one place to look, nothing for a link to drop.
+  it('does not take the table from the link', async () => {
     mockReadSelectionCookie.mockResolvedValue([ANA]);
 
-    const page = await run(here, { diners: MAX });
+    const page = await run(here, { diners: MAX } as Record<string, string>);
 
     expect(mockFetchRestaurantItems).toHaveBeenCalledWith(
       'ninis',
-      expect.objectContaining({ diners: MAX }),
+      expect.objectContaining({ diners: ANA }),
     );
-    expect(props(page).initialSelection).toEqual([MAX]);
+    expect(props(page).initialSelection).toEqual([ANA]);
   });
 
-  // `?diners=me` asks for the reader's own menu. It parses to "nobody
-  // extra", which must not be mistaken for "no link" and fall through to
-  // a remembered table that leaves the reader's avoids out.
-  it('honours an explicit diners=me over the remembered table', async () => {
-    mockReadSelectionCookie.mockResolvedValue([MAX]);
+  // The toggle is remembered per restaurant, so a reload or the way back
+  // from a dish does not quietly drop to the saved setting.
+  it('applies the strictness this menu was toggled to', async () => {
+    mockReadStrictnessCookie.mockResolvedValue('strict');
 
-    const page = await run(here, { diners: 'me' });
+    const page = await run(here);
 
+    expect(mockReadStrictnessCookie).toHaveBeenCalledWith('ninis');
     expect(mockFetchRestaurantItems).toHaveBeenCalledWith(
       'ninis',
-      expect.objectContaining({ diners: undefined }),
-    );
-    expect(props(page).initialSelection).toBeNull();
-  });
-
-  it('applies the strictness the reader had toggled to when they come back', async () => {
-    const page = await run(here, { diners: MAX, strictness: 'strict' });
-
-    expect(mockFetchRestaurantItems).toHaveBeenCalledWith(
-      'ninis',
-      expect.objectContaining({ diners: MAX, strictness: 'strict' }),
+      expect.objectContaining({ strictness: 'strict' }),
     );
     expect(props(page).initialStrictness).toBe('strict');
-  });
-
-  it('ignores a strictness that is not one', async () => {
-    const page = await run(here, { strictness: 'lax' });
-
-    expect(mockFetchRestaurantItems).toHaveBeenCalledWith(
-      'ninis',
-      expect.objectContaining({ strictness: undefined }),
-    );
-    expect(props(page).initialStrictness).toBeNull();
   });
 
   it('sends no diners for the reader alone', async () => {
@@ -243,19 +228,6 @@ describe('RestaurantPage — who the first render is filtered for', () => {
       'ninis',
       expect.objectContaining({ diners: undefined }),
     );
-  });
-
-  // A link that asks for a table is a claim about the menu. Signed out,
-  // it cannot be honoured — so sign in and come back, not an unfiltered menu.
-  it('sends a signed-out reader with a diners link to sign in', async () => {
-    mockGetServerJwt.mockResolvedValue(null);
-
-    await expect(run(here, { diners: MAX })).rejects.toThrow('NEXT_REDIRECT');
-
-    expect(mockRedirect).toHaveBeenCalledWith(
-      `/login?next=${encodeURIComponent(`/restaurants/usa/colorado/durango/ninis?diners=${MAX}`)}`,
-    );
-    expect(mockFetchRestaurantItems).not.toHaveBeenCalled();
   });
 
   it('renders for whoever is left when a remembered diner was deleted, and flags it', async () => {

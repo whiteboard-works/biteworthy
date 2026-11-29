@@ -261,24 +261,6 @@ export async function fetchItem(
   );
 }
 
-/**
- * The query a dish link carries so its page gives the same verdict as the
- * menu it was clicked from: the diet preset, who's eating, and the
- * strictness the menu was raised or lowered to with the toggle.
- */
-export function itemLinkQuery(opts: {
-  presetSlug?: string | null;
-  diners?: string | null;
-  strictness?: Strictness | null;
-}): string {
-  const params = new URLSearchParams();
-  if (opts.presetSlug) params.set('profile', opts.presetSlug);
-  if (opts.diners) params.set('diners', opts.diners);
-  if (opts.strictness) params.set('strictness', opts.strictness);
-  const qs = params.toString();
-  return qs ? `?${qs}` : '';
-}
-
 function itemsQuery(opts: FetchItemsOptions): string {
   const params = new URLSearchParams();
   if (opts.profileToken) params.set('profile_token', opts.profileToken);

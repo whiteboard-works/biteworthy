@@ -1,8 +1,8 @@
 'use client';
 
 import type { ReactElement } from 'react';
-import { formatPriceRange, type Strictness } from '@biteworthy/filter-engine';
-import { itemLinkQuery, type RestaurantItem } from '../../../../../../lib/restaurants';
+import { formatPriceRange } from '@biteworthy/filter-engine';
+import type { RestaurantItem } from '../../../../../../lib/restaurants';
 import { HiddenReasonChip } from './SectionList';
 
 /**
@@ -75,18 +75,11 @@ export interface ItemRowProps {
   /** Carried onto the item link so the diet survives the hop + back. */
   presetSlug?: string | null;
   /**
-   * The `?diners=` value when the menu is for anyone but the reader alone.
-   * Rides on the item link too, and turns off "Never hide": that is the
-   * reader's standing call about their own restrictions, and the API
-   * ignores it once someone else is at the table.
+   * The menu is for someone besides the reader. Turns off "Never hide":
+   * that is the reader's standing call about their own restrictions, and
+   * the API ignores it once someone else is at the table.
    */
-  dinersParam?: string | null;
-  /**
-   * The strictness this menu was toggled to, when it was. Rides on the
-   * item link: without it the dish page falls back to the saved setting,
-   * and a dish hidden here as unconfirmed would show there as fine.
-   */
-  linkStrictness?: Strictness | null;
+  sharedTable?: boolean;
   hidden?: boolean;
   /** Show a placeholder tile when this dish has no photo. */
   photoPlaceholder?: boolean;
@@ -99,8 +92,7 @@ export function ItemRow({
   item,
   basePath,
   presetSlug = null,
-  dinersParam = null,
-  linkStrictness = null,
+  sharedTable = false,
   hidden = false,
   photoPlaceholder = false,
   overridden,
@@ -114,7 +106,7 @@ export function ItemRow({
   const persistent = item.overridden_by_user === true;
   const reviewsCount = item.reviews_count ?? 0;
   const price = formatPriceRange(item.variants);
-  const itemHref = `${basePath}/items/${encodeURIComponent(item.id)}${itemLinkQuery({ presetSlug, diners: dinersParam, strictness: linkStrictness })}`;
+  const itemHref = `${basePath}/items/${encodeURIComponent(item.id)}${presetSlug ? `?profile=${encodeURIComponent(presetSlug)}` : ''}`;
   return (
     <li
       data-testid={`item-${item.id}`}
@@ -232,7 +224,7 @@ export function ItemRow({
                 >
                   {overridden ? 'Hide again' : 'Show anyway'}
                 </button>
-                {overridden && !dinersParam && (
+                {overridden && !sharedTable && (
                   <button
                     type="button"
                     onClick={() => onSetPersistentOverride(item.id, true)}

@@ -4,19 +4,17 @@ import type { Route } from 'next';
 import {
   fetchItem,
   fetchRestaurant,
-  itemLinkQuery,
   type Restaurant,
   type RestaurantItem,
   type Strictness,
 } from '../../../../../../../../lib/restaurants';
 import { ApiError } from '../../../../../../../../lib/api';
+import { pruneSelection, sameSelection, selectionParam } from '../../../../../../../../lib/diners';
 import {
-  parseSelection,
-  pruneSelection,
-  sameSelection,
-  selectionParam,
-} from '../../../../../../../../lib/diners';
-import { fetchDinersServer } from '../../../../../../../../lib/diners-server';
+  fetchDinersServer,
+  readSelectionCookie,
+  readStrictnessCookie,
+} from '../../../../../../../../lib/diners-server';
 import { fetchReviewsServer, type ReviewsResponse } from '../../../../../../../../lib/reviews';
 import { getServerJwt, getServerUserId } from '../../../../../../../../lib/server-auth';
 import { edgeHeaders } from '../../../../../../../../lib/edge-headers';
@@ -43,7 +41,6 @@ type Search = {
   profile?: string | string[];
   strictness?: string | string[];
   addPhoto?: string | string[];
-  diners?: string | string[];
 };
 
 const STRICTNESS: readonly Strictness[] = ['relaxed', 'balanced', 'strict'];
@@ -63,42 +60,39 @@ export default async function ItemDetailPage({
   // Carried from the menu page's item links so the back-link can return
   // to the same filtered view instead of silently unfiltering.
   const search = await searchParams;
-  const { profile, strictness: rawStrictness, addPhoto: rawAddPhoto, diners: rawDiners } = search;
+  const { profile, strictness: rawStrictness, addPhoto: rawAddPhoto } = search;
   const presetSlug = (Array.isArray(profile) ? profile[0] : profile) ?? null;
   const addPhoto = (Array.isArray(rawAddPhoto) ? rawAddPhoto[0] : rawAddPhoto) === '1';
-  // The chat's results pane links here under the strictness the assistant
-  // read the menu with; the server decides status under the same one.
-  const strictness = parseStrictness(rawStrictness);
-
   // The JWT lets fetchItem populate `favorited` for the save button;
   // anonymous callers still render (favorited defaults false, button hidden).
   const jwt = await getServerJwt();
   const edge = await edgeHeaders();
-  // "Who's eating" from the menu this dish was opened from, so the verdict
-  // here matches the one there.
-  const diners = (Array.isArray(rawDiners) ? rawDiners[0] : rawDiners) || null;
-  // Diners belong to an account. With the session gone, dropping them
-  // would turn a dish opened from a child's menu into an unfiltered page,
-  // so sign in again and come back to the same link instead.
-  if (diners && !jwt) {
-    const here = `/restaurants/${country}/${region}/${city}/${slug}/items/${id}${toQueryString(search)}`;
-    redirect(`/login?next=${encodeURIComponent(here)}` as Route);
-  }
+  // The chat's results pane links here under the strictness the assistant
+  // read the menu with. Otherwise it is whatever this restaurant's menu
+  // was toggled to, so a dish hidden there as unconfirmed is not shown
+  // here as fine.
+  const strictness = parseStrictness(rawStrictness) ?? (await readStrictnessCookie(slug));
+  // "Who's eating", as picked on the menu. Read from the same cookie the
+  // menu uses rather than from the link, so it survives the back link, a
+  // sign-in round trip, and a reload alike. Diners belong to an account,
+  // so a leftover table is ignored signed out.
+  const table = jwt ? await readSelectionCookie() : null;
+  const diners = table ? (selectionParam(table) ?? null) : null;
   const itemOpts = { jwt: jwt ?? undefined, presetSlug, strictness, edgeHeaders: edge };
-  // Who the verdict on this page ends up being for. Starts as the linked
+  // Who the verdict on this page ends up being for. Starts as the picked
   // table; shrinks only if someone in it has since been deleted.
   let activeDiners = diners;
   let dinersDropped = false;
   const [restaurant, item, initialReviews, currentUserId] = await Promise.all([
     fetchRestaurant(slug, { edgeHeaders: edge }).catch(() => null),
     fetchItem(slug, id, { ...itemOpts, diners })
-      // A 404 with diners in the link can mean one of them was deleted
+      // A 404 with a table picked can mean one of them was deleted
       // since. Check that it is so, then answer for whoever is left —
       // not for the reader alone, which would wave through a dish a
       // surviving diner must avoid — and say so. Any other failure stays
       // a failure rather than quietly answering for a different table.
       .catch(async (e) => {
-        const linked = parseSelection(diners);
+        const linked = table;
         if (!linked || !jwt || !(e instanceof ApiError) || e.status !== 404) return null;
         const saved = await fetchDinersServer(jwt, edge).catch(() => null);
         const kept = saved ? pruneSelection(linked, saved) : null;
@@ -140,7 +134,6 @@ export default async function ItemDetailPage({
       currentUserId={currentUserId}
       presetSlug={presetSlug}
       diners={activeDiners}
-      strictness={strictness}
       dinersDropped={dinersDropped}
       addPhoto={addPhoto}
     />
@@ -154,7 +147,6 @@ function Page({
   currentUserId,
   presetSlug,
   diners,
-  strictness,
   dinersDropped,
   addPhoto,
 }: {
@@ -163,11 +155,9 @@ function Page({
   initialReviews: ReviewsResponse;
   currentUserId: string | null;
   presetSlug: string | null;
-  /** Who's eating, from the menu this dish was opened from. */
+  /** Who's eating, as picked on the menu (`?diners=` form), or null for the reader alone. */
   diners: string | null;
-  /** The strictness that menu was toggled to, when it was. */
-  strictness: Strictness | null;
-  /** The link named a diner who no longer exists; this is the reader's own verdict. */
+  /** The picked table named a diner who no longer exists and was left out. */
   dinersDropped: boolean;
   addPhoto: boolean;
 }) {
@@ -177,8 +167,7 @@ function Page({
       <p className="text-bite text-bw-sm font-semibold uppercase tracking-wider">
         <Link
           href={
-            // Back to the menu as it was: same table, same toggled strictness.
-            `${restaurant.web_path}${itemLinkQuery({ presetSlug, diners, strictness })}` as Route
+            `${restaurant.web_path}${presetSlug ? `?profile=${encodeURIComponent(presetSlug)}` : ''}` as Route
           }
           className="hover:underline"
         >

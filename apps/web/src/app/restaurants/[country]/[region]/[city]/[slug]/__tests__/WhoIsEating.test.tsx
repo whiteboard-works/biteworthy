@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { Diner } from '../../../../../../../lib/diners';
 import type { Restaurant, RestaurantItemsResponse } from '../../../../../../../lib/restaurants';
@@ -32,7 +32,9 @@ vi.mock('../../../../../../../lib/restaurants', async (importOriginal) => ({
 import {
   DEFAULT_SELECTION,
   DINER_SELECTION_COOKIE,
+  STRICTNESS_COOKIE,
   saveSelection,
+  saveStrictness,
 } from '../../../../../../../lib/diners';
 import { ItemsRequestError } from '../../../../../../../lib/restaurants';
 import { RestaurantClient } from '../RestaurantClient';
@@ -208,15 +210,6 @@ describe('a table the server already rendered for', () => {
     expect(mockFetchItems).not.toHaveBeenCalled();
   });
 
-  // A table that arrived by link (a dish page's back link) becomes the
-  // remembered one, so the next menu opens on it too.
-  it('remembers a table that came from the link', async () => {
-    renderMenu({ initialSelection: ['d-max'], initialItems: forMax() });
-
-    await screen.findByTestId('who-is-eating');
-    expect(rememberedTable()).toEqual(['d-max']);
-  });
-
   it('says so when the server had to leave out a diner who was deleted', async () => {
     saveSelection(['d-gone']);
 
@@ -241,10 +234,39 @@ describe('a remembered table that lost one diner', () => {
   });
 });
 
-describe('a menu the reader comes back to with a toggled strictness', () => {
-  // The server already filtered with it. The toggle and the dish links
-  // have to start there, and nothing should refetch.
-  it('starts the toggle and the dish links on that strictness', async () => {
+describe('the strictness toggle', () => {
+  const rememberedStrictness = () =>
+    decodeURIComponent(
+      document.cookie.match(new RegExp(`${STRICTNESS_COOKIE}=([^;]*)`))?.[1] ?? '',
+    );
+
+  afterEach(() => saveStrictness('ninis', null));
+
+  // The server reads this back for the dish pages and on reload, so the
+  // verdict there is computed at the strictness the menu was raised to.
+  it('is remembered for this restaurant once the menu has come back for it', async () => {
+    mockFetchItems.mockResolvedValue(items({ strictness: 'strict' }));
+    renderMenu();
+    await screen.findByTestId('who-is-eating');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Strict' }));
+
+    await waitFor(() => expect(rememberedStrictness()).toBe('ninis~strict'));
+  });
+
+  it('is not remembered when the refetch for it fails', async () => {
+    mockFetchItems.mockRejectedValue(new ItemsRequestError('Request failed (502)', 502));
+    renderMenu();
+    await screen.findByTestId('who-is-eating');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Strict' }));
+
+    await screen.findByText(/Could not refresh items/);
+    expect(rememberedStrictness()).toBe('');
+  });
+
+  // The server already filtered with the remembered setting.
+  it('starts where the server rendered it, without refetching', async () => {
     renderMenu({
       initialStrictness: 'strict',
       initialItems: { ...items({ strictness: 'strict' }), items: [pad_thai] },
@@ -252,28 +274,23 @@ describe('a menu the reader comes back to with a toggled strictness', () => {
 
     await screen.findByTestId('who-is-eating');
     expect(screen.getByRole('button', { name: 'Strict' })).toHaveAttribute('aria-pressed', 'true');
-    expect(
-      screen.getByTestId('item-i-1').querySelector('a[href*="/items/i-1"]')!.getAttribute('href'),
-    ).toContain('strictness=strict');
     expect(mockFetchItems).not.toHaveBeenCalled();
   });
 });
 
-describe('dish links from a menu the toggle changed', () => {
-  // The dish page computes its verdict from the link. Without the
-  // strictness, a dish hidden here as unconfirmed shows there as fine.
-  it('carry the strictness the menu on screen was filtered with', async () => {
-    mockFetchItems.mockResolvedValue({ ...forMax(), items: [pad_thai] });
-    renderMenu({ initialSelection: ['d-max'], initialItems: { ...items(), items: [pad_thai] } });
+describe('dish links', () => {
+  // The table and the strictness live in cookies every page reads. A link
+  // that also carried them would be one more thing to forget on the next
+  // path that builds a link.
+  it('carry neither the table nor the strictness', async () => {
+    renderMenu({ initialSelection: ['d-max'], initialItems: { ...forMax(), items: [pad_thai] } });
     await screen.findByTestId('who-is-eating');
-    const link = () =>
-      screen.getByTestId('item-i-1').querySelector('a[href*="/items/i-1"]')!.getAttribute('href');
-    expect(link()).not.toContain('strictness');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Strict' }));
-
-    await waitFor(() => expect(link()).toContain('strictness=strict'));
-    expect(link()).toContain('diners=d-max');
+    const href = screen
+      .getByTestId('item-i-1')
+      .querySelector('a[href*="/items/i-1"]')!
+      .getAttribute('href');
+    expect(href).toBe(`${restaurant.web_path}/items/i-1`);
   });
 });
 

@@ -4,11 +4,14 @@ import {
   deleteDiner,
   DEFAULT_SELECTION,
   DINER_SELECTION_COOKIE,
+  STRICTNESS_COOKIE,
   fetchDiners,
   parseSelection,
+  parseStrictnessCookie,
   pruneSelection,
   sameSelection,
   saveSelection,
+  saveStrictness,
   selectionParam,
   toggleSelection,
   type Diner,
@@ -65,7 +68,7 @@ describe('parseSelection', () => {
 
   it('reads a table from the cookie or a link', () => {
     expect(parseSelection(`me.${max}`)).toEqual(['me', max]);
-    expect(parseSelection(`${max.toUpperCase()},me`)).toEqual([max, 'me']);
+    expect(parseSelection(`${max.toUpperCase()}.me`)).toEqual([max, 'me']);
   });
 
   it('is null when there is nothing beyond the reader to apply', () => {
@@ -100,6 +103,39 @@ describe('saveSelection', () => {
     saveSelection(DEFAULT_SELECTION);
 
     expect(document.cookie).not.toContain(`${DINER_SELECTION_COOKIE}=a`);
+  });
+});
+
+describe('the strictness a menu was toggled to', () => {
+  const read = () =>
+    decodeURIComponent(
+      document.cookie.match(new RegExp(`${STRICTNESS_COOKIE}=([^;]*)`))?.[1] ?? '',
+    );
+
+  afterEach(() => saveStrictness('ninis', null));
+
+  // The dish pages under a menu, and a reload of it, read this back — so
+  // a dish hidden as unconfirmed on a strict menu is not shown as fine.
+  it('is remembered for that restaurant', () => {
+    saveStrictness('ninis', 'strict');
+
+    expect(parseStrictnessCookie(read(), 'ninis')).toBe('strict');
+  });
+
+  // A "relaxed" tapped on one menu must not follow the reader to another.
+  it('does not apply to any other restaurant', () => {
+    saveStrictness('ninis', 'relaxed');
+
+    expect(parseStrictnessCookie(read(), 'other-place')).toBeNull();
+  });
+
+  it('is forgotten when cleared, and garbage reads as nothing', () => {
+    saveStrictness('ninis', 'strict');
+    saveStrictness('ninis', null);
+
+    expect(parseStrictnessCookie(read(), 'ninis')).toBeNull();
+    expect(parseStrictnessCookie('ninis~lax', 'ninis')).toBeNull();
+    expect(parseStrictnessCookie('strict', 'ninis')).toBeNull();
   });
 });
 

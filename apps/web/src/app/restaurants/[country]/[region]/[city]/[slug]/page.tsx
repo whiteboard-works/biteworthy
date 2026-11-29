@@ -7,12 +7,15 @@ import { toQueryString } from '../../../../../../lib/query-string';
 import { locationRedirectKind } from '../../../../../../lib/restaurant-path';
 import {
   isDefaultSelection,
-  parseSelection,
   pruneSelection,
   sameSelection,
   selectionParam,
 } from '../../../../../../lib/diners';
-import { fetchDinersServer, readSelectionCookie } from '../../../../../../lib/diners-server';
+import {
+  fetchDinersServer,
+  readSelectionCookie,
+  readStrictnessCookie,
+} from '../../../../../../lib/diners-server';
 import { resolveMenuItems } from './_resolve-items';
 import { RestaurantClient } from './RestaurantClient';
 
@@ -46,11 +49,7 @@ type Params = { country: string; region: string; city: string; slug: string };
 type Search = {
   p?: string | string[];
   profile?: string | string[];
-  diners?: string | string[];
-  strictness?: string | string[];
 };
-
-const STRICTNESSES = ['relaxed', 'balanced', 'strict'] as const;
 
 /** App Router hands repeated query params over as arrays — take the first. */
 function first(v: string | string[] | undefined): string | undefined {
@@ -91,29 +90,12 @@ export default async function RestaurantPage({
   const viewerId = await getServerUserId();
   const edge = await edgeHeaders();
 
-  // "Who's eating": the table in the link (a dish page's back link carries
-  // it), else the one this browser picked last. Applied to this first
-  // fetch so the reader's own menu is never on screen under someone
-  // else's name while a second request catches up.
-  const linkedDiners = first(search.diners);
-  if (linkedDiners && !jwt) {
-    // Diners belong to an account. Rendering without them would show an
-    // unfiltered menu under a link that asked for a filtered one.
-    const here = `/restaurants/${country}/${region}/${city}/${slug}${toQueryString(search)}`;
-    redirect(`/login?next=${encodeURIComponent(here)}` as Route);
-  }
-  // A link that names a table wins outright, `?diners=me` included: that
-  // one parses to "the reader alone", and must not fall through to a
-  // remembered table that leaves the reader's own avoids out.
-  let selection = !jwt
-    ? null
-    : linkedDiners
-      ? parseSelection(linkedDiners)
-      : await readSelectionCookie();
-  // The strictness the menu was toggled to, when the reader comes back to
-  // it from a dish page. Without it the menu would be refetched at the
-  // saved, possibly lower, setting.
-  const strictness = STRICTNESSES.find((s) => s === first(search.strictness));
+  // "Who's eating" and the toggled strictness, as this browser left them.
+  // Applied to this first fetch so the reader's own menu is never on
+  // screen under someone else's name while a second request catches up.
+  // Diners belong to an account, so a leftover table is ignored signed out.
+  let selection = jwt ? await readSelectionCookie() : null;
+  const strictness = (await readStrictnessCookie(slug)) ?? undefined;
   let dinersDropped = false;
 
   const fetchItems = (token: string | undefined, preset: string | undefined) =>

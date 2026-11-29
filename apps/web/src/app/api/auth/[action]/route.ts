@@ -20,6 +20,7 @@ import { buildAuthCookieOptions } from '../../../../lib/cookie-options';
 import { API_BASE } from '../../../../lib/api-base';
 import { edgeHeaders } from '../../../../lib/edge-headers';
 import { serverLog } from '../../../../lib/server-log';
+import { DINER_SELECTION_COOKIE, STRICTNESS_COOKIE } from '../../../../lib/diners';
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
 const ACTIONS = new Set(['login', 'signup', 'logout', 'forgot', 'reset']);
@@ -36,10 +37,7 @@ interface CredentialsBody {
   password_confirmation?: string;
 }
 
-export async function POST(
-  request: NextRequest,
-  context: { params: Promise<{ action: string }> },
-) {
+export async function POST(request: NextRequest, context: { params: Promise<{ action: string }> }) {
   const { action } = await context.params;
   if (!ACTIONS.has(action)) {
     return NextResponse.json({ error: 'Unknown auth action' }, { status: 404 });
@@ -213,6 +211,12 @@ async function handleLogout() {
   }
   const response = NextResponse.json({ ok: true }, { status: 200 });
   response.cookies.set(buildAuthCookieOptions(SESSION_COOKIE, '', 0));
+  // The "who's eating" table names this account's diners. Left behind, the
+  // next person to sign in on this browser would start on a table that is
+  // not theirs.
+  for (const name of [DINER_SELECTION_COOKIE, STRICTNESS_COOKIE]) {
+    response.cookies.set({ name, value: '', path: '/', maxAge: 0 });
+  }
   return response;
 }
 

@@ -116,14 +116,13 @@ export function selectionParam(selection: readonly string[]): string | undefined
 }
 
 /**
- * A selection read from the cookie or a `?diners=` param (ids separated
- * by `,` or `.`), or null when there is none worth applying: absent,
+ * A selection read from the cookie (ids separated by `.`), or null when there is none worth applying: absent,
  * malformed, or just the reader. Anything that is not a diner id drops
  * the whole value rather than being passed to the API.
  */
 export function parseSelection(raw: string | null | undefined): string[] | null {
   if (!raw) return null;
-  const ids = raw.toLowerCase().split(/[.,]/).filter(Boolean);
+  const ids = raw.toLowerCase().split('.').filter(Boolean);
   if (ids.length === 0 || ids.length > SELECTION_MAX_IDS) return null;
   if (!ids.every((id) => SELECTION_ID.test(id))) return null;
   const unique = [...new Set(ids)];
@@ -147,6 +146,40 @@ export function saveSelection(selection: readonly string[]): void {
   document.cookie = isDefaultSelection(selection)
     ? `${base}${attrs}; Max-Age=0`
     : `${base}${selection.join('.')}${attrs}; Max-Age=${SELECTION_MAX_AGE}`;
+}
+
+// ─── The strictness a menu was toggled to ─────────────────────────
+
+/**
+ * The strictness toggle is a choice about one menu. It is kept in a
+ * cookie, like the table, so the dish pages under that menu and a reload
+ * of it are answered at the same strictness — carrying it in links meant
+ * every path that built a link was a place to drop it.
+ *
+ * Scoped to the one restaurant, and a session cookie: a "relaxed" tapped
+ * on one menu must not quietly follow the reader to every other menu, or
+ * outlive the visit.
+ */
+export const STRICTNESS_COOKIE = 'bw_strictness';
+const STRICTNESSES: readonly Strictness[] = ['relaxed', 'balanced', 'strict'];
+
+/** The strictness toggled on this restaurant's menu, or null. */
+export function parseStrictnessCookie(
+  raw: string | null | undefined,
+  slug: string,
+): Strictness | null {
+  if (!raw) return null;
+  const at = raw.lastIndexOf('~');
+  if (at < 0 || raw.slice(0, at) !== slug) return null;
+  return STRICTNESSES.find((s) => s === raw.slice(at + 1)) ?? null;
+}
+
+/** Remember the toggle for this restaurant (browser only); null forgets it. */
+export function saveStrictness(slug: string, strictness: Strictness | null): void {
+  const attrs = '; Path=/; SameSite=Lax';
+  document.cookie = strictness
+    ? `${STRICTNESS_COOKIE}=${encodeURIComponent(slug)}~${strictness}${attrs}`
+    : `${STRICTNESS_COOKIE}=${attrs}; Max-Age=0`;
 }
 
 /** Whether two selections name the same people in the same order. */
