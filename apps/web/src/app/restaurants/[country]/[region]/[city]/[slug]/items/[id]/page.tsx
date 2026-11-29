@@ -29,7 +29,12 @@ import { SuggestFixClient } from './SuggestFixClient';
  * static parts.
  */
 type Params = { country: string; region: string; city: string; slug: string; id: string };
-type Search = { profile?: string | string[]; strictness?: string | string[]; addPhoto?: string | string[] };
+type Search = {
+  profile?: string | string[];
+  strictness?: string | string[];
+  addPhoto?: string | string[];
+  diners?: string | string[];
+};
 
 const STRICTNESS: readonly Strictness[] = ['relaxed', 'balanced', 'strict'];
 function parseStrictness(raw: string | string[] | undefined): Strictness | null {
@@ -48,7 +53,7 @@ export default async function ItemDetailPage({
   // Carried from the menu page's item links so the back-link can return
   // to the same filtered view instead of silently unfiltering.
   const search = await searchParams;
-  const { profile, strictness: rawStrictness, addPhoto: rawAddPhoto } = search;
+  const { profile, strictness: rawStrictness, addPhoto: rawAddPhoto, diners: rawDiners } = search;
   const presetSlug = (Array.isArray(profile) ? profile[0] : profile) ?? null;
   const addPhoto = (Array.isArray(rawAddPhoto) ? rawAddPhoto[0] : rawAddPhoto) === '1';
   // The chat's results pane links here under the strictness the assistant
@@ -59,11 +64,17 @@ export default async function ItemDetailPage({
   // anonymous callers still render (favorited defaults false, button hidden).
   const jwt = await getServerJwt();
   const edge = await edgeHeaders();
+  // "Who's eating" from the menu this dish was opened from, so the verdict
+  // here matches the one there. Signed-in only (the API 401s otherwise).
+  const diners = jwt ? ((Array.isArray(rawDiners) ? rawDiners[0] : rawDiners) ?? null) : null;
+  const itemOpts = { jwt: jwt ?? undefined, presetSlug, strictness, edgeHeaders: edge };
   const [restaurant, item, initialReviews, currentUserId] = await Promise.all([
     fetchRestaurant(slug, { edgeHeaders: edge }).catch(() => null),
-    fetchItem(slug, id, { jwt: jwt ?? undefined, presetSlug, strictness, edgeHeaders: edge }).catch(
-      () => null,
-    ),
+    fetchItem(slug, id, { ...itemOpts, diners })
+      // A diner in the link was deleted since: the reader's own verdict is
+      // the page they would have had without the link.
+      .catch(() => (diners ? fetchItem(slug, id, itemOpts) : null))
+      .catch(() => null),
     fetchReviewsServer(id, edge).catch(() => null),
     getServerUserId(),
   ]);

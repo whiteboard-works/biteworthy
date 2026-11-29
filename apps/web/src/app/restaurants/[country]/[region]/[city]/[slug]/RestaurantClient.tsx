@@ -3,13 +3,25 @@
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import {
   applyOverrides,
+  DINER_ME,
   groupItemsBySection,
   type ItemSection,
   type Strictness,
 } from '@biteworthy/filter-engine';
 import {
+  DEFAULT_SELECTION,
+  fetchDiners,
+  isDefaultSelection,
+  loadSelection,
+  saveSelection,
+  selectionParam,
+  toggleSelection,
+  type Diner,
+} from '../../../../../../lib/diners';
+import {
   clearNeverHide,
   fetchRestaurantItemsClient,
+  ItemsRequestError,
   setNeverHide,
   setRestaurantFavorite,
   type FilterSummary,
@@ -23,6 +35,7 @@ import { FilterControls, ShareTokenNotice } from './FilterControls';
 import { PageHeader } from './PageHeader';
 import { SectionList } from './SectionList';
 import { TopPicksRow } from './TopPicksRow';
+import { WhoIsEating } from './WhoIsEating';
 import { useTracker } from '../../../../../_PostHogProvider';
 
 /**
@@ -101,7 +114,45 @@ export function RestaurantClient({
   const [shownAnyway, setShownAnyway] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  const isInitialRender = strictnessOverride === null;
+  // Who's eating. `null` until the reader's saved diners (and the table
+  // they last picked) have loaded; the SSR menu is their own filter, which
+  // is also what the default selection means.
+  const [diners, setDiners] = useState<Diner[] | null>(null);
+  const [selection, setSelection] = useState<readonly string[]>(DEFAULT_SELECTION);
+  const [selectionTouched, setSelectionTouched] = useState(false);
+  const dinersParam = selectionParam(selection);
+  const isInitialRender = strictnessOverride === null && !selectionTouched;
+
+  useEffect(() => {
+    if (!signedIn) return;
+    let cancelled = false;
+    fetchDiners()
+      .then((res) => {
+        if (cancelled) return;
+        setDiners(res.diners);
+        const stored = loadSelection(res.diners);
+        if (!isDefaultSelection(stored)) {
+          setSelection(stored);
+          setSelectionTouched(true);
+        }
+      })
+      .catch(() => {
+        // The switcher is an extra; the menu is already filtered for the reader.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [signedIn]);
+
+  // Its own flag, not `error`: the refetch that follows the fallback
+  // succeeds, and would clear an error before anyone read it.
+  const [dinerGone, setDinerGone] = useState(false);
+
+  const pickSelection = (next: readonly string[]) => {
+    setSelection(next);
+    setSelectionTouched(true);
+    saveSelection(next);
+  };
 
   // A refused token shouldn't survive in the address bar: reloads re-pay
   // the failed fetch, and anyone re-sharing from the URL propagates a
@@ -157,9 +208,11 @@ export function RestaurantClient({
         strictness: strictnessOverride ?? undefined,
         profileToken: profileToken ?? undefined,
         presetSlug: presetSlug ?? undefined,
+        diners: dinersParam,
       })
         .then((res) => {
           if (cancelled) return;
+          setError(null);
           setFilter(res.filter);
           setRawItems(res.items);
           setSections(groupItemsBySection(res.items));
@@ -173,13 +226,27 @@ export function RestaurantClient({
           });
         })
         .catch((e) => {
-          if (!cancelled) setError((e as Error).message);
+          if (cancelled) return;
+          // A picked diner was deleted elsewhere. The API refuses rather
+          // than filter without them; go back to the reader's own menu
+          // and say so, instead of leaving the old table on screen.
+          if (dinersParam && e instanceof ItemsRequestError && e.status === 404) {
+            pickSelection(DEFAULT_SELECTION);
+            setDiners(null);
+            fetchDiners()
+              .then((res) => !cancelled && setDiners(res.diners))
+              .catch(() => {});
+            setDinerGone(true);
+            return;
+          }
+          setError((e as Error).message);
         });
     });
     return () => {
       cancelled = true;
     };
-  }, [slug, strictnessOverride, isInitialRender, profileToken, presetSlug]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug, strictnessOverride, isInitialRender, profileToken, presetSlug, dinersParam]);
 
   const overriddenSections = useMemo(
     () => applyOverrides(sections, shownAnyway),
@@ -261,6 +328,27 @@ export function RestaurantClient({
         }}
       />
 
+      {signedIn && diners && (
+        <WhoIsEating
+          diners={diners}
+          selection={selection}
+          loading={isPending}
+          onToggle={(id) => {
+            setDinerGone(false);
+            pickSelection(toggleSelection(selection, id));
+          }}
+        />
+      )}
+      {dinerGone && (
+        <p
+          role="note"
+          data-testid="diner-gone-notice"
+          className="mt-bw-3 rounded-bw-md bg-bite-light px-bw-3 py-bw-2 text-bw-sm text-bite-dark"
+        >
+          Someone you picked is no longer saved, so this is <strong>your own menu</strong> again.
+        </p>
+      )}
+
       <ClaimSection slug={slug} restaurant={restaurant} />
 
       {isOwner && (
@@ -301,18 +389,24 @@ export function RestaurantClient({
 
       <AllergenNotice />
 
-      <TopPicksRow
-        items={rawItems}
-        basePath={basePath}
-        presetSlug={presetSlug}
-        profileToken={profileToken}
-        signedIn={signedIn}
-      />
+      {/* Picks are ranked by the reader's own taste, so they only belong
+          on a menu the reader is eating from. */}
+      {selection.includes(DINER_ME) && (
+        <TopPicksRow
+          items={rawItems}
+          basePath={basePath}
+          presetSlug={presetSlug}
+          profileToken={profileToken}
+          dinersParam={dinersParam ?? null}
+          signedIn={signedIn}
+        />
+      )}
 
       <SectionList
         sections={overriddenSections}
         basePath={basePath}
         presetSlug={presetSlug}
+        dinersParam={dinersParam ?? null}
         shownAnyway={shownAnyway}
         onToggleOverride={toggleOverride}
         onSetPersistentOverride={setPersistentOverride}

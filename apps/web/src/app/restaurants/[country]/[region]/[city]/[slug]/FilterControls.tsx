@@ -15,7 +15,9 @@ import { useTracker } from '../../../../../_PostHogProvider';
 const STRICTNESSES: Strictness[] = ['relaxed', 'balanced', 'strict'];
 
 export function FilterBadge({ filter }: { filter: FilterSummary }) {
-  const label = filterSourceLabel(filter);
+  // On a "who's eating" menu, the names say more than the source does.
+  const names = (filter.diners ?? []).map((d) => d.name);
+  const label = names.length > 0 ? `For ${names.join(', ')}` : filterSourceLabel(filter);
   return (
     <span
       data-testid="filter-badge"
@@ -167,7 +169,14 @@ export function FilterControls({
   /** Only rendered when the active strictness is 'strict'. */
   unconfirmedStrictCount: number;
 }) {
-  const active = strictnessOverride ?? filter.strictness;
+  // With diners picked the API keeps the strictest setting at the table,
+  // so the toggle can raise it but not lower it. Show what was applied
+  // rather than what was tapped, and say why a tap did nothing.
+  const forDiners = (filter.diners ?? []).length > 0;
+  const active =
+    forDiners && !isPending ? filter.strictness : (strictnessOverride ?? filter.strictness);
+  const heldStrict =
+    forDiners && !isPending && strictnessOverride !== null && strictnessOverride !== active;
   return (
     <>
       <div className="mt-bw-3 flex flex-wrap items-center gap-bw-2">
@@ -182,6 +191,12 @@ export function FilterControls({
           Scan this menu
         </a>
       </div>
+      {heldStrict && (
+        <p data-testid="strictness-held" className="mt-bw-2 text-bw-sm text-zinc-500">
+          Kept at {active}: someone at the table is saved as {active}. Change it under their name in
+          your account.
+        </p>
+      )}
       {active === 'strict' && <UnconfirmedStrictNotice count={unconfirmedStrictCount} />}
     </>
   );

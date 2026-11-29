@@ -54,7 +54,7 @@ export const metadata: Metadata = buildLegalMetadata({
   siteUrl: SITE_URL,
 });
 
-const LAST_UPDATED = '2026-10-10';
+const LAST_UPDATED = '2026-11-29';
 
 export default function PrivacyPage(): ReactElement {
   return (
@@ -89,6 +89,14 @@ export default function PrivacyPage(): ReactElement {
               taste signals (ingredients/tags you like or dislike) you add to improve your picks,
               and any notes you save for the chat assistant. Stored against your account so it
               follows you across devices.
+            </li>
+            <li>
+              <strong>People you order for:</strong> if you add family members or friends, the name
+              you give each one, the ingredients and tags they avoid, and their strictness setting.
+              You enter this about them, so only add people who are happy for you to, or children
+              you are the parent or guardian of. A first name or nickname is enough. It is stored
+              against your account only: it is never public, never searchable, and never linked to
+              anyone else&apos;s account.
             </li>
             <li>
               <strong>Reviews:</strong> the rating, body, and optional photo you submit on a dish.
@@ -134,7 +142,8 @@ export default function PrivacyPage(): ReactElement {
             approves a dish photo you submitted, it can appear as that dish&apos;s photo with a
             small &ldquo;Photo by &lt;your display name&gt;&rdquo; credit. Your{' '}
             <strong>dietary profile is never shown publicly</strong>: what you avoid, your presets,
-            your strictness, and your taste signals stay private to your account. Be aware that a
+            your strictness, your taste signals, and the people you order for stay private to your
+            account. Be aware that a
             pattern of public reviews can let someone infer your preferences.
           </p>
           <p>
@@ -202,8 +211,10 @@ export default function PrivacyPage(): ReactElement {
         <Section title="How long we keep it">
           <ul>
             <li>
-              <strong>Account & dietary profile:</strong> kept for as long as your account is open;
-              removed when you delete it (see below).
+              <strong>Account, dietary profile & people you order for:</strong> kept for as long
+              as your account is open; removed when you delete it (see below). You can remove any
+              one person at any time in your account settings, which deletes what you saved about
+              them.
             </li>
             <li>
               <strong>Reviews & suggested edits:</strong> kept as part of the shared menu graph; if
@@ -278,7 +289,10 @@ export default function PrivacyPage(): ReactElement {
           <p>
             BiteWorthy is for diners managing their own or their family’s dietary needs. You must be
             at least 13 to create an account. If we learn we’ve collected personal data from a child
-            under 13, we delete it. BiteWorthy is not directed at children under 13.
+            under 13, we delete it. BiteWorthy is not directed at children under 13. A parent or
+            guardian may save what their own child avoids under “People you order for”; that
+            information sits in the adult&apos;s account, the child has no account, and the adult
+            can delete it at any time.
           </p>
         </Section>
 

@@ -1,0 +1,236 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { Diner } from '../../../../../../../lib/diners';
+import type { Restaurant, RestaurantItemsResponse } from '../../../../../../../lib/restaurants';
+
+/**
+ * "Who's eating" picks whose avoid lists the API combines. The client's
+ * whole job is to send the right `?diners=` and render what comes back —
+ * so these tests pin the request, not a verdict computed here.
+ */
+
+vi.mock('../../../../../../_PostHogProvider', () => ({
+  useTracker: () => ({ track: vi.fn() }),
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+}));
+
+const mockFetchDiners = vi.fn();
+vi.mock('../../../../../../../lib/diners', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../../../../../lib/diners')>()),
+  fetchDiners: () => mockFetchDiners(),
+}));
+
+const mockFetchItems = vi.fn();
+vi.mock('../../../../../../../lib/restaurants', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../../../../../lib/restaurants')>()),
+  fetchRestaurantItemsClient: (slug: string, opts: unknown) => mockFetchItems(slug, opts),
+}));
+
+import { DINER_SELECTION_KEY } from '../../../../../../../lib/diners';
+import { ItemsRequestError } from '../../../../../../../lib/restaurants';
+import { RestaurantClient } from '../RestaurantClient';
+import { HiddenReasonChip } from '../SectionList';
+import { FilterControls } from '../FilterControls';
+
+const max: Diner = {
+  id: 'd-max',
+  name: 'Max',
+  strictness: 'strict',
+  avoid_ingredient_ids: ['ing-peanut'],
+  avoid_tag_ids: [],
+  avoid_ingredients: [{ id: 'ing-peanut', slug: 'nut-peanut', name: 'Peanut' }],
+  avoid_tags: [],
+};
+
+const restaurant = {
+  id: 'rest-1',
+  slug: 'ninis',
+  name: 'Ninis',
+  about: null,
+  phone: null,
+  website: null,
+  status: 'published',
+  web_path: '/restaurants/usa/co/durango/ninis',
+  claimed_at: null,
+  claimed_by_user_id: null,
+  city: { id: 'c-1', slug: 'durango', name: 'Durango', region: 'CO' },
+  time_zone: null,
+  hours: [],
+  logo_url: null,
+  banner_url: null,
+} as unknown as Restaurant;
+
+const items = (
+  filter: Partial<RestaurantItemsResponse['filter']> = {},
+): RestaurantItemsResponse => ({
+  restaurant_id: 'rest-1',
+  filter: {
+    source: 'user_profile',
+    preset_slug: null,
+    strictness: 'balanced',
+    avoid_ingredient_ids: [],
+    avoid_tag_ids: [],
+    diners: [],
+    ...filter,
+  },
+  items: [],
+});
+
+function renderMenu(signedIn = true) {
+  return render(
+    <RestaurantClient
+      slug="ninis"
+      basePath={restaurant.web_path}
+      restaurant={restaurant}
+      initialItems={items()}
+      signedIn={signedIn}
+    />,
+  );
+}
+
+beforeEach(() => {
+  window.localStorage.clear();
+  mockFetchDiners.mockReset().mockResolvedValue({ diners: [max], max: 10 });
+  mockFetchItems.mockReset().mockResolvedValue(
+    items({
+      source: 'diners',
+      strictness: 'strict',
+      diners: [{ id: 'd-max', name: 'Max' }],
+    }),
+  );
+});
+
+describe('Who’s eating on the menu', () => {
+  it('offers the reader and their saved diners, with only the reader picked', async () => {
+    renderMenu();
+
+    expect(await screen.findByTestId('diner-chip-d-max')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('diner-chip-me')).toHaveAttribute('aria-pressed', 'true');
+    // The server-rendered menu is already the reader's own.
+    expect(mockFetchItems).not.toHaveBeenCalled();
+  });
+
+  it('is not offered to an anonymous reader', async () => {
+    renderMenu(false);
+
+    await act(async () => {});
+    expect(screen.queryByTestId('who-is-eating')).not.toBeInTheDocument();
+    expect(mockFetchDiners).not.toHaveBeenCalled();
+  });
+
+  it('refetches for everyone picked and remembers the table', async () => {
+    renderMenu();
+
+    fireEvent.click(await screen.findByTestId('diner-chip-d-max'));
+
+    await waitFor(() =>
+      expect(mockFetchItems).toHaveBeenCalledWith(
+        'ninis',
+        expect.objectContaining({ diners: 'me,d-max', signedIn: true }),
+      ),
+    );
+    expect(JSON.parse(window.localStorage.getItem(DINER_SELECTION_KEY)!)).toEqual(['me', 'd-max']);
+    expect(await screen.findByTestId('filter-badge')).toHaveTextContent('For Max · strict');
+  });
+
+  it('switches to one diner alone when the reader steps out', async () => {
+    renderMenu();
+
+    fireEvent.click(await screen.findByTestId('diner-chip-d-max'));
+    await waitFor(() => expect(mockFetchItems).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByTestId('diner-chip-me'));
+
+    await waitFor(() =>
+      expect(mockFetchItems).toHaveBeenLastCalledWith(
+        'ninis',
+        expect.objectContaining({ diners: 'd-max' }),
+      ),
+    );
+    // Picks are ranked by the reader's taste; they are not eating.
+    expect(screen.queryByTestId('top-picks')).not.toBeInTheDocument();
+  });
+
+  it('comes back to the table picked on an earlier menu', async () => {
+    window.localStorage.setItem(DINER_SELECTION_KEY, JSON.stringify(['d-max']));
+
+    renderMenu();
+
+    await waitFor(() =>
+      expect(mockFetchItems).toHaveBeenCalledWith(
+        'ninis',
+        expect.objectContaining({ diners: 'd-max' }),
+      ),
+    );
+  });
+
+  // The API refuses rather than filter without a deleted diner. The page
+  // must not keep showing the old table's menu under a selection that no
+  // longer exists.
+  it('falls back to the reader’s own menu, and says so, when a picked diner is gone', async () => {
+    mockFetchItems
+      .mockRejectedValueOnce(new ItemsRequestError("Couldn't find Diner d-max", 404))
+      .mockResolvedValue(items());
+    renderMenu();
+
+    fireEvent.click(await screen.findByTestId('diner-chip-d-max'));
+
+    await waitFor(() =>
+      expect(mockFetchItems).toHaveBeenLastCalledWith(
+        'ninis',
+        expect.objectContaining({ diners: undefined }),
+      ),
+    );
+    expect(await screen.findByTestId('diner-gone-notice')).toHaveTextContent('your own menu');
+    // Still there after the fallback refetch succeeds.
+    await act(async () => {});
+    expect(screen.getByTestId('diner-gone-notice')).toBeInTheDocument();
+    expect(window.localStorage.getItem(DINER_SELECTION_KEY)).toBeNull();
+  });
+});
+
+describe('HiddenReasonChip on a diners menu', () => {
+  it('says whose restriction hid the dish', () => {
+    render(
+      <HiddenReasonChip
+        reason={{
+          kind: 'avoid_ingredient',
+          ingredient_id: 'ing-peanut',
+          ingredient_name: 'Peanut',
+          ingredient_family: 'nut',
+          diners: [{ id: 'd-max', name: 'Max' }],
+        }}
+      />,
+    );
+
+    expect(screen.getByTestId('chip-avoid_ingredient')).toHaveTextContent(
+      'Contains nut (Peanut) · Max',
+    );
+  });
+});
+
+describe('strictness toggle on a diners menu', () => {
+  // The API keeps the strictest setting at the table. A toggle that shows
+  // "relaxed" over a menu filtered strict would misstate what was applied.
+  it('shows the applied setting and explains a tap the server did not honour', () => {
+    render(
+      <FilterControls
+        filter={
+          items({ source: 'diners', strictness: 'strict', diners: [{ id: 'd-max', name: 'Max' }] })
+            .filter
+        }
+        strictnessOverride="relaxed"
+        isPending={false}
+        onStrictnessChange={vi.fn()}
+        slug="ninis"
+        basePath={restaurant.web_path}
+        unconfirmedStrictCount={0}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Strict' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('strictness-held')).toHaveTextContent('Kept at strict');
+  });
+});

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { formatPriceRange, tasteReasonLine, topPicksFromScores } from '@biteworthy/filter-engine';
-import type { RestaurantItem } from '../../../../../../lib/restaurants';
+import { itemLinkQuery, type RestaurantItem } from '../../../../../../lib/restaurants';
 import { DishPhotoPlaceholder, hasDishPhoto, InfoChip } from './ItemRow';
 
 /**
@@ -82,6 +82,7 @@ export function TopPicksRow({
   basePath,
   presetSlug = null,
   profileToken = null,
+  dinersParam = null,
   signedIn = false,
 }: {
   items: RestaurantItem[];
@@ -91,6 +92,8 @@ export function TopPicksRow({
   presetSlug?: string | null;
   /** A share link's token; kept on the sign-in round trip like the preset. */
   profileToken?: string | null;
+  /** Who's eating, carried onto the dish links (see ItemRow). */
+  dinersParam?: string | null;
   /** Picks which empty-state message applies — see EmptyState above. */
   signedIn?: boolean;
 }) {
@@ -157,7 +160,7 @@ export function TopPicksRow({
               className="w-44 shrink-0 snap-start rounded-bw-lg border border-bite/40 bg-white p-bw-3 shadow-sm sm:w-48"
             >
               <a
-                href={`${basePath}/items/${encodeURIComponent(item.id)}${presetSlug ? `?profile=${encodeURIComponent(presetSlug)}` : ''}`}
+                href={`${basePath}/items/${encodeURIComponent(item.id)}${itemLinkQuery({ presetSlug, diners: dinersParam })}`}
                 className="block"
               >
                 {!hasDishPhoto(item) && pickPlaceholders && (

@@ -2,7 +2,7 @@
 
 import type { ReactElement } from 'react';
 import { formatPriceRange } from '@biteworthy/filter-engine';
-import type { RestaurantItem } from '../../../../../../lib/restaurants';
+import { itemLinkQuery, type RestaurantItem } from '../../../../../../lib/restaurants';
 import { HiddenReasonChip } from './SectionList';
 
 /**
@@ -74,6 +74,13 @@ export interface ItemRowProps {
   basePath: string;
   /** Carried onto the item link so the diet survives the hop + back. */
   presetSlug?: string | null;
+  /**
+   * The `?diners=` value when the menu is for anyone but the reader alone.
+   * Rides on the item link too, and turns off "Never hide": that is the
+   * reader's standing call about their own restrictions, and the API
+   * ignores it once someone else is at the table.
+   */
+  dinersParam?: string | null;
   hidden?: boolean;
   /** Show a placeholder tile when this dish has no photo. */
   photoPlaceholder?: boolean;
@@ -86,6 +93,7 @@ export function ItemRow({
   item,
   basePath,
   presetSlug = null,
+  dinersParam = null,
   hidden = false,
   photoPlaceholder = false,
   overridden,
@@ -99,7 +107,7 @@ export function ItemRow({
   const persistent = item.overridden_by_user === true;
   const reviewsCount = item.reviews_count ?? 0;
   const price = formatPriceRange(item.variants);
-  const itemHref = `${basePath}/items/${encodeURIComponent(item.id)}${presetSlug ? `?profile=${encodeURIComponent(presetSlug)}` : ''}`;
+  const itemHref = `${basePath}/items/${encodeURIComponent(item.id)}${itemLinkQuery({ presetSlug, diners: dinersParam })}`;
   return (
     <li
       data-testid={`item-${item.id}`}
@@ -217,7 +225,7 @@ export function ItemRow({
                 >
                   {overridden ? 'Hide again' : 'Show anyway'}
                 </button>
-                {overridden && (
+                {overridden && !dinersParam && (
                   <button
                     type="button"
                     onClick={() => onSetPersistentOverride(item.id, true)}
