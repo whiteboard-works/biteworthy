@@ -7,10 +7,13 @@ module Api
     # `?diners=` on the items endpoints (`Menus::Party`); nothing here
     # filters anything.
     #
-    # PATCH replaces `avoid_ingredient_ids` / `avoid_tag_ids` wholesale.
-    # Unlike the caller's own profile, a diner has one editor (this form),
-    # so there is no concurrent writer to lose an allergen to.
+    # PATCH takes the avoid lists two ways (`AvoidListDiffing`): wholesale
+    # (`avoid_ingredient_ids`), or as `add_avoid_*` / `remove_avoid_*`. The
+    # settings form uses the second, so a diner open in two tabs cannot
+    # lose an allergen to whichever tab saves last.
     class DinersController < BaseController
+      include AvoidListDiffing
+
       def index
         diners = current_user.diners.order(:created_at, :id).to_a
         render json: { diners: payloads(diners), max: Diner::MAX_PER_USER }
@@ -24,8 +27,15 @@ module Api
       end
 
       def update
-        diner = current_user.diners.find(params[:id])
-        diner.update!(diner_params)
+        diner    = current_user.diners.find(params[:id])
+        conflict = conflicting_avoid_lists
+        return render_avoid_list_conflict(conflict) if conflict.any?
+
+        diner.with_lock do
+          diner.assign_attributes(diner_params)
+          apply_avoid_diffs!(diner)
+          diner.save!
+        end
         render json: payloads([ diner ]).first
       end
 

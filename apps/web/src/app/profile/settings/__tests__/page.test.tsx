@@ -47,6 +47,16 @@ vi.mock('../../../../lib/onboarding', () => ({
   searchIngredients: (...a: unknown[]) => mockSearchIngredients(...a),
 }));
 
+// The diners section has its own tests (Diners.test.tsx); here it only
+// needs to load without reaching the network.
+vi.mock('../../../../lib/diners', () => ({
+  fetchDiners: async () => ({ diners: [], max: 10 }),
+  createDiner: vi.fn(),
+  updateDiner: vi.fn(),
+  deleteDiner: vi.fn(),
+  DINER_NAME_MAX_LENGTH: 40,
+}));
+
 const mockListTokens = vi.fn();
 const mockCreateToken = vi.fn();
 const mockRevokeToken = vi.fn();

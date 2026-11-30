@@ -9133,8 +9133,19 @@
             "bearerAuth": []
           }
         ],
+        "description": "Avoid lists can be sent wholesale, or changed with `add_avoid_*` / `remove_avoid_*`, which apply to the list as stored now. An editor holding a copy loaded earlier should use the second. Sending one list both ways is a 422.",
         "parameters": [],
         "responses": {
+          "422": {
+            "description": "a list sent both wholesale and as add_/remove_, or an unknown id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "200": {
             "description": "the updated diner",
             "content": {
@@ -9272,6 +9283,34 @@
                     }
                   },
                   "avoid_tag_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "add_avoid_ingredient_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "remove_avoid_ingredient_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "add_avoid_tag_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "remove_avoid_tag_ids": {
                     "type": "array",
                     "items": {
                       "type": "string",

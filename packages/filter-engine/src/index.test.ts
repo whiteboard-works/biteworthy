@@ -12,6 +12,7 @@ import {
   filterSourceLabel,
   groupItemsBySection,
   hiddenReasonLabel,
+  reasonDinersLabel,
   type FilteredItem,
   type FilterSource,
   type HideReason,
@@ -62,6 +63,28 @@ describe('hiddenReasonLabel', () => {
       ingredient_family: null,
     };
     expect(hiddenReasonLabel(r)).toBe('Contains restricted (Mystery)');
+  });
+});
+
+describe('reasonDinersLabel', () => {
+  const reason: HideReason = {
+    kind: 'avoid_ingredient',
+    ingredient_id: 'ing-1',
+    ingredient_name: 'Peanut',
+    ingredient_family: 'nut',
+  };
+
+  it('names everyone whose restriction hid the dish', () => {
+    const diners = [
+      { id: 'd-1', name: 'Max' },
+      { id: 'me', name: 'You' },
+    ];
+    expect(reasonDinersLabel({ ...reason, diners })).toBe('Max, You');
+  });
+
+  it('is null off a diners menu, and when the reason names nobody', () => {
+    expect(reasonDinersLabel(reason)).toBeNull();
+    expect(reasonDinersLabel({ ...reason, diners: [] })).toBeNull();
   });
 });
 

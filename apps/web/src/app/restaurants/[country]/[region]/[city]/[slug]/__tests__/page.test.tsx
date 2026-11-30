@@ -21,6 +21,15 @@ vi.mock('../../../../../../../lib/edge-headers', () => ({
   edgeHeaders: async () => ({}),
 }));
 
+const mockReadSelectionCookie = vi.fn();
+const mockReadStrictnessCookie = vi.fn();
+const mockFetchDinersServer = vi.fn();
+vi.mock('../../../../../../../lib/diners-server', () => ({
+  readSelectionCookie: () => mockReadSelectionCookie(),
+  readStrictnessCookie: (slug: string) => mockReadStrictnessCookie(slug),
+  fetchDinersServer: () => mockFetchDinersServer(),
+}));
+
 const mockGetServerJwt = vi.fn();
 vi.mock('../../../../../../../lib/server-auth', () => ({
   getServerJwt: () => mockGetServerJwt(),
@@ -58,6 +67,9 @@ beforeEach(() => {
     items: [],
   });
   mockGetServerJwt.mockReset().mockResolvedValue(null);
+  mockReadSelectionCookie.mockReset().mockResolvedValue(null);
+  mockReadStrictnessCookie.mockReset().mockResolvedValue(null);
+  mockFetchDinersServer.mockReset().mockResolvedValue([]);
   mockNotFound.mockClear();
   mockPermanentRedirect.mockClear();
   mockRedirect.mockClear();
@@ -100,9 +112,7 @@ describe('RestaurantPage — canonical redirect on a location mismatch', () => {
     await expect(
       run({ country: 'usa', region: 'utah', city: 'ogden', slug: 'laan-thai-restaurant' }),
     ).rejects.toThrow('NEXT_REDIRECT');
-    expect(mockRedirect).toHaveBeenCalledWith(
-      '/restaurants/usa/utah/draper/laan-thai-restaurant',
-    );
+    expect(mockRedirect).toHaveBeenCalledWith('/restaurants/usa/utah/draper/laan-thai-restaurant');
     expect(mockPermanentRedirect).not.toHaveBeenCalled();
   });
 
@@ -135,5 +145,130 @@ describe('RestaurantPage — canonical redirect on a location mismatch', () => {
     ).rejects.toThrow('NEXT_NOT_FOUND');
     expect(mockPermanentRedirect).not.toHaveBeenCalled();
     expect(mockRedirect).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * "Who's eating": the server renders the menu for the table the reader
+ * picked last (a cookie) or the one in the link. If it rendered the
+ * reader's own menu first and let the browser catch up, a child's
+ * allergens would be on screen as fine to eat under the child's name.
+ */
+describe('RestaurantPage — who the first render is filtered for', () => {
+  const MAX = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const ANA = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const here = { country: 'usa', region: 'colorado', city: 'durango', slug: 'ninis' };
+  const props = (page: unknown) => (page as { props: Record<string, unknown> }).props;
+
+  beforeEach(() => {
+    mockFetchRestaurant.mockResolvedValue({ web_path: '/restaurants/usa/colorado/durango/ninis' });
+    mockGetServerJwt.mockResolvedValue('jwt-1');
+  });
+
+  it('fetches the menu for the remembered table', async () => {
+    mockReadSelectionCookie.mockResolvedValue(['me', MAX]);
+
+    const page = await run(here);
+
+    expect(mockFetchRestaurantItems).toHaveBeenCalledWith(
+      'ninis',
+      expect.objectContaining({ diners: `me,${MAX}`, jwt: 'jwt-1' }),
+    );
+    expect(props(page).initialSelection).toEqual(['me', MAX]);
+  });
+
+  // The table is whatever this browser remembers. A `?diners=` in the
+  // address is not read: one place to look, nothing for a link to drop.
+  it('does not take the table from the link', async () => {
+    mockReadSelectionCookie.mockResolvedValue([ANA]);
+
+    const page = await run(here, { diners: MAX } as Record<string, string>);
+
+    expect(mockFetchRestaurantItems).toHaveBeenCalledWith(
+      'ninis',
+      expect.objectContaining({ diners: ANA }),
+    );
+    expect(props(page).initialSelection).toEqual([ANA]);
+  });
+
+  // The toggle is remembered per restaurant, so a reload or the way back
+  // from a dish does not quietly drop to the saved setting.
+  it('applies the strictness this menu was toggled to', async () => {
+    mockReadStrictnessCookie.mockResolvedValue('strict');
+
+    const page = await run(here);
+
+    expect(mockReadStrictnessCookie).toHaveBeenCalledWith('ninis');
+    expect(mockFetchRestaurantItems).toHaveBeenCalledWith(
+      'ninis',
+      expect.objectContaining({ strictness: 'strict' }),
+    );
+    expect(props(page).initialStrictness).toBe('strict');
+  });
+
+  it('sends no diners for the reader alone', async () => {
+    const page = await run(here);
+
+    expect(mockFetchRestaurantItems).toHaveBeenCalledWith(
+      'ninis',
+      expect.objectContaining({ diners: undefined }),
+    );
+    expect(props(page).initialSelection).toBeNull();
+  });
+
+  // Diners belong to an account; a leftover cookie after sign-out must
+  // not turn the public menu into a 401.
+  it('ignores a remembered table when signed out', async () => {
+    mockGetServerJwt.mockResolvedValue(null);
+    mockReadSelectionCookie.mockResolvedValue([MAX]);
+
+    await run(here);
+
+    expect(mockFetchRestaurantItems).toHaveBeenCalledWith(
+      'ninis',
+      expect.objectContaining({ diners: undefined }),
+    );
+  });
+
+  it('renders for whoever is left when a remembered diner was deleted, and flags it', async () => {
+    mockReadSelectionCookie.mockResolvedValue([MAX, ANA]);
+    mockFetchRestaurantItems.mockRejectedValueOnce(new Error('404'));
+    mockFetchDinersServer.mockResolvedValue([{ id: ANA }]);
+
+    const page = await run(here);
+
+    expect(mockFetchRestaurantItems).toHaveBeenLastCalledWith(
+      'ninis',
+      expect.objectContaining({ diners: ANA }),
+    );
+    expect(props(page)).toMatchObject({ initialSelection: [ANA], dinersDropped: true });
+  });
+
+  // One diner picked, and deleted: what is left is the reader. Same number
+  // of people as before, so this cannot be told by counting.
+  it("falls back to the reader's own menu when the only remembered diner was deleted", async () => {
+    mockReadSelectionCookie.mockResolvedValue([MAX]);
+    mockFetchRestaurantItems.mockRejectedValueOnce(new Error('404'));
+    mockFetchDinersServer.mockResolvedValue([]);
+
+    const page = await run(here);
+
+    expect(mockFetchRestaurantItems).toHaveBeenLastCalledWith(
+      'ninis',
+      expect.objectContaining({ diners: undefined }),
+    );
+    expect(props(page)).toMatchObject({ initialSelection: null, dinersDropped: true });
+  });
+
+  // Every picked diner still exists, so the failure was something else.
+  // Rendering the reader's own menu instead would answer a different
+  // question without saying so.
+  it('does not fall back when the diners are all still there', async () => {
+    mockReadSelectionCookie.mockResolvedValue([MAX]);
+    mockFetchRestaurantItems.mockRejectedValue(new Error('502'));
+    mockFetchDinersServer.mockResolvedValue([{ id: MAX }]);
+
+    await expect(run(here)).rejects.toThrow('NEXT_NOT_FOUND');
+    expect(mockFetchRestaurantItems).toHaveBeenCalledTimes(1);
   });
 });

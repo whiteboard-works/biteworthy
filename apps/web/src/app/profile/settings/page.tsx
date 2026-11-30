@@ -35,6 +35,7 @@ import {
   BIO_MAX_LENGTH,
 } from '../../../lib/me';
 import type { UserPayload } from '@biteworthy/api-types';
+import { DinersSection } from './_Diners';
 import {
   fetchDietaryProfiles,
   searchIngredients,
@@ -550,6 +551,13 @@ function PreferencesSection() {
           ? `Allergen disclaimer accepted on ${new Date(profile.disclaimer_acknowledged_at).toLocaleDateString()}.`
           : 'You have not accepted the allergen disclaimer yet.'}
       </p>
+
+      {/* Here rather than beside this section because it needs the loaded
+          profile (the disclaimer) and the presets this section fetched. */}
+      <DinersSection
+        presets={presets}
+        disclaimerAccepted={Boolean(profile.disclaimer_acknowledged_at)}
+      />
     </section>
   );
 }

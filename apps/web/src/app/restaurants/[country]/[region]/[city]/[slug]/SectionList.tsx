@@ -1,7 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { hiddenReasonLabel, type HideReason, type ItemSection } from '@biteworthy/filter-engine';
+import {
+  hiddenReasonLabel,
+  reasonDinersLabel,
+  type HideReason,
+  type ItemSection,
+} from '@biteworthy/filter-engine';
 import type { RestaurantItem } from '../../../../../../lib/restaurants';
 import { ItemRow, hasDishPhoto } from './ItemRow';
 
@@ -12,12 +17,15 @@ import { ItemRow, hasDishPhoto } from './ItemRow';
  */
 
 export function HiddenReasonChip({ reason }: { reason: HideReason }) {
+  const who = reasonDinersLabel(reason);
   return (
     <span
       data-testid={`chip-${reason.kind}`}
       className="rounded-bw-pill border border-zinc-200 bg-zinc-50 px-bw-2 py-bw-0_5 text-bw-xs font-semibold text-hide"
     >
       {hiddenReasonLabel(reason)}
+      {/* On a "who's eating" menu: whose restriction this is. */}
+      {who && <span className="font-normal text-zinc-500"> · {who}</span>}
     </span>
   );
 }
@@ -28,6 +36,7 @@ export function SectionBlock({
   showHeading = true,
   basePath,
   presetSlug,
+  sharedTable = false,
   shownAnyway,
   onToggleOverride,
   onSetPersistentOverride,
@@ -36,6 +45,7 @@ export function SectionBlock({
   showHeading?: boolean;
   basePath: string;
   presetSlug: string | null;
+  sharedTable?: boolean;
   shownAnyway: Set<string>;
   onToggleOverride: (itemId: string) => void;
   onSetPersistentOverride: (itemId: string, next: boolean) => void;
@@ -59,6 +69,7 @@ export function SectionBlock({
             item={item}
             basePath={basePath}
             presetSlug={presetSlug}
+            sharedTable={sharedTable}
             photoPlaceholder={visiblePlaceholders}
             overridden={shownAnyway.has(item.id) || item.overridden_by_user === true}
             onToggleOverride={onToggleOverride}
@@ -96,6 +107,7 @@ export function SectionBlock({
               item={item}
               basePath={basePath}
               presetSlug={presetSlug}
+              sharedTable={sharedTable}
               hidden
               photoPlaceholder={hiddenPlaceholders}
               overridden={false}
@@ -117,6 +129,7 @@ export function SectionList({
   sections,
   basePath,
   presetSlug,
+  sharedTable = false,
   shownAnyway,
   onToggleOverride,
   onSetPersistentOverride,
@@ -124,6 +137,7 @@ export function SectionList({
   sections: ItemSection<RestaurantItem>[];
   basePath: string;
   presetSlug: string | null;
+  sharedTable?: boolean;
   shownAnyway: Set<string>;
   onToggleOverride: (itemId: string) => void;
   onSetPersistentOverride: (itemId: string, next: boolean) => void;
@@ -155,6 +169,7 @@ export function SectionList({
           showHeading={!loneFallbackSection}
           basePath={basePath}
           presetSlug={presetSlug}
+          sharedTable={sharedTable}
           shownAnyway={shownAnyway}
           onToggleOverride={onToggleOverride}
           onSetPersistentOverride={onSetPersistentOverride}

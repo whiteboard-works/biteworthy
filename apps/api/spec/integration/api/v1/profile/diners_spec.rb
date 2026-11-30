@@ -122,7 +122,23 @@ RSpec.describe "profile/diners", type: :request do
       consumes "application/json"
       produces "application/json"
       security [ bearerAuth: [] ]
-      parameter name: :body, in: :body, schema: diner_body
+      description "Avoid lists can be sent wholesale, or changed with `add_avoid_*` / " \
+                  "`remove_avoid_*`, which apply to the list as stored now. An editor holding " \
+                  "a copy loaded earlier should use the second. Sending one list both ways is a 422."
+      parameter name: :body, in: :body, schema: diner_body.merge(
+        properties: diner_body[:properties].merge(
+          add_avoid_ingredient_ids:    { type: :array, items: { type: :string, format: :uuid } },
+          remove_avoid_ingredient_ids: { type: :array, items: { type: :string, format: :uuid } },
+          add_avoid_tag_ids:           { type: :array, items: { type: :string, format: :uuid } },
+          remove_avoid_tag_ids:        { type: :array, items: { type: :string, format: :uuid } }
+        )
+      )
+
+      response(422, "a list sent both wholesale and as add_/remove_, or an unknown id") do
+        schema "$ref" => "#/components/schemas/Error"
+        let(:body) { { avoid_ingredient_ids: [], add_avoid_ingredient_ids: [ peanut.id ] } }
+        run_test!
+      end
 
       response(200, "the updated diner") do
         schema diner_schema
