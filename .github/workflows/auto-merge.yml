@@ -230,7 +230,7 @@ jobs:
         if: >
           steps.pr.outputs.author == 'dependabot[bot]'
           && github.event_name == 'pull_request_target'
-        uses: dependabot/fetch-metadata@v2
+        uses: dependabot/fetch-metadata@v3
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
         continue-on-error: true
