@@ -2,17 +2,19 @@
 
 Stage these the night before. Post on the morning of the launch — Tuesday or Wednesday tend to land best for Durango-area engagement (Friday gets buried in weekend planning).
 
+**Before posting, re-check the restaurant count.** Every post below says 10, which is what `https://api.bite-worthy.com/api/v1/restaurants` listed for Durango on 2026-12-02. X allows 280 characters and Bluesky 300; both posts below fit with a two-digit count.
+
 ## Twitter / X
 
 > BiteWorthy is live in Durango.
 >
 > Free dietary filter for restaurant menus — celiac, allergies, vegan, build-your-own. Scan any menu, see only what you can eat. Hidden dishes each say *why*.
 >
-> 30 local restaurants seeded. No ads.
+> 10 Durango restaurants. No ads.
 >
-> 🔗 https://bite-worthy.com
+> https://bite-worthy.com
 >
-> #Durango #GlutenFree #Allergies #Vegan
+> #Durango #GlutenFree #Vegan
 
 **Image:** the hero screenshot from `apps/mobile/store-listing/screenshots-plan.md` #1 (filtered restaurant page with a dish hidden + the "Contains dairy (cheese)" chip).
 
@@ -20,9 +22,9 @@ Stage these the night before. Post on the morning of the launch — Tuesday or W
 
 ## Bluesky
 
-Same body as Twitter. Bluesky's character ceiling is higher (300) so add one extra line:
+Same body as Twitter, with the hashtag line swapped for one extra line (Bluesky's ceiling is 300 characters and the hashtags don't fit beside it):
 
-> Built solo, in Durango, on cheap independent infrastructure. The whole launch costs less per month than dinner for two.
+> Built solo, in Durango.
 
 ## Instagram
 
@@ -46,13 +48,13 @@ Audience here is more "founders / techies who happen to live in southwest Colora
 
 > BiteWorthy is live in Durango.
 >
-> A free dietary filter for restaurant menus — built solo, on cheap independent infrastructure (Hetzner CPX21, Neon, Cloudflare R2, Vercel for the web), open-sourced.
+> A free dietary filter for restaurant menus — built solo, on cheap independent infrastructure (Hetzner CPX21, Neon, Cloudflare R2, Vercel for the web).
 >
-> Free, no ads, opt-in analytics. The dietary filter is byte-identical between web and mobile because it's a single TypeScript package both apps import.
+> Free, no ads. Analytics stay off in the mobile app until you turn them on, and the web app honors Do Not Track. The filter runs in one place, on the server, so web and mobile can never disagree about what's safe to eat.
 >
-> If you build app-shaped products and want to see how this is wired, the repo is at https://github.com/whiteboard-works/biteworthy. The decision records (ADR 0001–0007) walk through the stack picks honestly.
+> If you build app-shaped products and want to see how this is wired, the code is public at https://github.com/whiteboard-works/biteworthy. The decision records (ADR 0001–0009) walk through the stack picks honestly.
 >
-> Launch beta covers 30 Durango restaurants. Scaling-up city-by-city if the funnel proves out.
+> Launch beta covers 10 Durango restaurants. Scaling-up city-by-city if the funnel proves out.
 
 ## Day-of timing
 
