@@ -150,6 +150,20 @@ export function RestaurantClient({
   const [selection, setSelection] = useState<readonly string[]>(startingSelection.current);
   const appliedSelection = useRef<readonly string[]>(startingSelection.current);
   const [selectionTouched, setSelectionTouched] = useState(false);
+  // The strictness tap was refused by the table on screen (it holds the
+  // strictest setting of everyone at it). Such a tap was about that table:
+  // it is not remembered, and it is dropped when the table changes, so it
+  // never turns up later as "relaxed" on the reader's own menu.
+  const strictnessRefused = useRef(
+    initialStrictness !== null &&
+      !sameSelection(startingSelection.current, DEFAULT_SELECTION) &&
+      initialItems.filter.strictness !== initialStrictness,
+  );
+  const dropRefusedStrictness = () => {
+    if (!strictnessRefused.current) return;
+    strictnessRefused.current = false;
+    setStrictnessOverride(null);
+  };
   const [refreshing, setRefreshing] = useState(false);
   const [switchingTable, setSwitchingTable] = useState(false);
   // The items on screen belong to a table that no longer exists (a diner
@@ -200,6 +214,7 @@ export function RestaurantClient({
         const remembered = rememberedSelection();
         if (!sameSelection(remembered, latest.current.selection)) {
           setTableNotice(null);
+          dropRefusedStrictness();
           setSelection(remembered);
           setSelectionTouched(true);
         }
@@ -220,6 +235,7 @@ export function RestaurantClient({
 
   const pickSelection = (next: readonly string[]) => {
     setTableNotice(null);
+    dropRefusedStrictness();
     setSelection(next);
     setSelectionTouched(true);
   };
@@ -296,7 +312,12 @@ export function RestaurantClient({
           appliedSelection.current = asked;
           saveSelection(asked);
           // Same for the toggle: the dish pages and a reload read it back.
-          if (strictnessOverride) saveStrictness(slug, strictnessOverride);
+          strictnessRefused.current =
+            !!dinersParam &&
+            strictnessOverride !== null &&
+            res.filter.strictness !== strictnessOverride;
+          if (strictnessRefused.current) saveStrictness(slug, null);
+          else if (strictnessOverride) saveStrictness(slug, strictnessOverride);
           setFilter(res.filter);
           setRawItems(res.items);
           setSections(groupItemsBySection(res.items));
@@ -333,6 +354,10 @@ export function RestaurantClient({
             setTableNotice('gone');
             const settle = (next: readonly string[]) => {
               if (!mounted.current) return;
+              // Any strictness tap was about the table that no longer exists.
+              strictnessRefused.current = false;
+              setStrictnessOverride(null);
+              saveStrictness(slug, null);
               saveSelection(next);
               setSelection(next);
               setSelectionTouched(true);

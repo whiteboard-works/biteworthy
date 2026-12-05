@@ -39,6 +39,13 @@ describe('diners API (mobile)', () => {
     expect(JSON.parse(init.body)).toEqual({ name: 'Max' });
   });
 
+  it('passes a share link through for the API to read', async () => {
+    const fetchImpl = fakeFetch(201, { id: 'd-1' });
+    await createDiner('Sam', 'jwt-1', { fetchImpl, shareLink: 'https://x/r/y?p=abc' });
+    const init = fetchImpl.mock.calls[0]![1] as { body: string };
+    expect(JSON.parse(init.body)).toEqual({ name: 'Sam', share_link: 'https://x/r/y?p=abc' });
+  });
+
   // The avoid lists change by add_/remove_ only: a whole list sent from
   // a screen loaded earlier would erase an allergen added elsewhere.
   it('sends an avoid change as a diff', async () => {

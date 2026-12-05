@@ -9051,7 +9051,7 @@
             }
           },
           "422": {
-            "description": "blank or duplicate name, unknown avoid id, or the account is at its cap",
+            "description": "blank or duplicate name, unknown avoid id, expired or invalid share link, or the account is at its cap",
             "content": {
               "application/json": {
                 "schema": {
@@ -9066,6 +9066,9 @@
             "application/json": {
               "schema": {
                 "type": "object",
+                "required": [
+                  "name"
+                ],
                 "properties": {
                   "name": {
                     "type": "string",
@@ -9092,11 +9095,12 @@
                       "type": "string",
                       "format": "uuid"
                     }
+                  },
+                  "share_link": {
+                    "type": "string",
+                    "description": "A BiteWorthy share link (or its `p` token) the diner sent the caller. Its avoid lists and strictness are saved for the diner, in place of any sent alongside. An expired or invalid link is a 422."
                   }
-                },
-                "required": [
-                  "name"
-                ]
+                }
               }
             }
           }

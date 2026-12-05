@@ -93,7 +93,8 @@ export default function PrivacyPage(): ReactElement {
             <li>
               <strong>People you order for:</strong> if you add family members or friends, the name
               you give each one, the ingredients and tags they avoid, and their strictness setting.
-              You enter this about them, so only add people who are happy for you to, or children
+              You enter this about them, or bring it in from a filter link they sent you, so only
+              add people who are happy for you to, or children
               you are the parent or guardian of. A first name or nickname is enough. It is stored
               against your account only: it is never public, never searchable, and never linked to
               anyone else&apos;s account. Your browser also keeps two first-party cookies so the

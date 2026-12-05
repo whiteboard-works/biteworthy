@@ -96,8 +96,18 @@ export function fetchDiners(jwt: string, opts: FetchOptions = {}): Promise<Diner
   return send<DinersResponse>('', 'GET', jwt, undefined, opts);
 }
 
-export function createDiner(name: string, jwt: string, opts: FetchOptions = {}): Promise<Diner> {
-  return send<Diner>('', 'POST', jwt, { name }, opts);
+/**
+ * `shareLink` is a filter link the person sent (or just its token). The
+ * API reads what they avoid and their strictness out of it and saves
+ * those for the new diner; nothing is decoded here.
+ */
+export function createDiner(
+  name: string,
+  jwt: string,
+  opts: FetchOptions & { shareLink?: string } = {},
+): Promise<Diner> {
+  const { shareLink, ...rest } = opts;
+  return send<Diner>('', 'POST', jwt, shareLink ? { name, share_link: shareLink } : { name }, rest);
 }
 
 export function updateDiner(

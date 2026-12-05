@@ -70,7 +70,15 @@ export function fetchDiners(opts: Opts = {}): Promise<DinersResponse> {
   return send<DinersResponse>('/api/profile/diners', 'GET', undefined, opts);
 }
 
-export function createDiner(diner: DinerPatch & { name: string }, opts: Opts = {}): Promise<Diner> {
+/**
+ * `share_link` is a filter link the person sent (or just its token). The
+ * API reads what they avoid and their strictness out of it and saves
+ * those for the new diner; nothing is decoded here.
+ */
+export function createDiner(
+  diner: DinerPatch & { name: string; share_link?: string },
+  opts: Opts = {},
+): Promise<Diner> {
   return send<Diner>('/api/profile/diners', 'POST', diner, opts);
 }
 

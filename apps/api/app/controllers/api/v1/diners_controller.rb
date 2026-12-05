@@ -7,12 +7,19 @@ module Api
     # `?diners=` on the items endpoints (`Menus::Party`); nothing here
     # filters anything.
     #
+    # POST also takes `share_link`: a link a friend sent, whose avoid
+    # lists and strictness are saved for the new diner.
+    #
     # PATCH takes the avoid lists two ways (`AvoidListDiffing`): wholesale
     # (`avoid_ingredient_ids`), or as `add_avoid_*` / `remove_avoid_*`. The
     # settings form uses the second, so a diner open in two tabs cannot
     # lose an allergen to whichever tab saves last.
     class DinersController < BaseController
       include AvoidListDiffing
+
+      rescue_from ProfileToken::InvalidTokenError do |e|
+        render json: { error: "That share link can't be used: #{e.message}" }, status: :unprocessable_entity
+      end
 
       def index
         diners = current_user.diners.order(:created_at, :id).to_a
@@ -21,8 +28,9 @@ module Api
 
       def create
         diner = nil
+        attrs = diner_params.merge(shared_profile)
         # The cap is a count, so two concurrent creates need the same lock.
-        current_user.with_lock { diner = current_user.diners.create!(diner_params) }
+        current_user.with_lock { diner = current_user.diners.create!(attrs) }
         render json: payloads([ diner ]).first, status: :created
       end
 
@@ -45,6 +53,19 @@ module Api
       end
 
       private
+
+      # A friend's share link carries what they avoid and how strict they
+      # are. Pasting it saves those for the new diner, so nobody retypes an
+      # allergy list from memory. The link says it all: lists sent alongside
+      # are not merged in. Decoded here, by the same code that filters a
+      # menu for the link, and refused whole if it is expired or stale.
+      def shared_profile
+        return {} if params[:share_link].blank?
+
+        shared = Menus::Filter.decode_token(ProfileToken.from_link(params[:share_link]))
+        { avoid_ingredient_ids: shared.avoid_ingredient_ids, avoid_tag_ids: shared.avoid_tag_ids,
+          strictness: shared.strictness }
+      end
 
       def diner_params
         params.permit(:name, :strictness, avoid_ingredient_ids: [], avoid_tag_ids: [])

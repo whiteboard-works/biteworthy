@@ -5158,6 +5158,8 @@ export interface paths {
                         strictness?: "relaxed" | "balanced" | "strict";
                         avoid_ingredient_ids?: string[];
                         avoid_tag_ids?: string[];
+                        /** @description A BiteWorthy share link (or its `p` token) the diner sent the caller. Its avoid lists and strictness are saved for the diner, in place of any sent alongside. An expired or invalid link is a 422. */
+                        share_link?: string;
                     };
                 };
             };
@@ -5192,7 +5194,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description blank or duplicate name, unknown avoid id, or the account is at its cap */
+                /** @description blank or duplicate name, unknown avoid id, expired or invalid share link, or the account is at its cap */
                 422: {
                     headers: {
                         [name: string]: unknown;

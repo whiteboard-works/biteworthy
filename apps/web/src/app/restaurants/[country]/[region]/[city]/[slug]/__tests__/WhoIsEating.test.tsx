@@ -265,6 +265,29 @@ describe('the strictness toggle', () => {
     expect(rememberedStrictness()).toBe('');
   });
 
+  // Max's table holds strict. "Relaxed" tapped there was not applied, so
+  // it must not be remembered — the dish pages and the reader's own menu
+  // would otherwise come up relaxed without anyone having chosen that.
+  it('is not remembered, or carried to the next table, when the table refused it', async () => {
+    renderMenu({ initialSelection: ['me', 'd-max'], initialItems: forMax() });
+    await screen.findByTestId('who-is-eating');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Relaxed' }));
+    await screen.findByTestId('strictness-held');
+    expect(rememberedStrictness()).toBe('');
+
+    mockFetchItems.mockResolvedValue(items());
+    fireEvent.click(screen.getByTestId('diner-chip-d-max'));
+
+    await waitFor(() =>
+      expect(mockFetchItems).toHaveBeenLastCalledWith(
+        'ninis',
+        expect.objectContaining({ diners: undefined, strictness: undefined }),
+      ),
+    );
+    expect(rememberedStrictness()).toBe('');
+  });
+
   // The server already filtered with the remembered setting.
   it('starts where the server rendered it, without refetching', async () => {
     renderMenu({
