@@ -1,5 +1,7 @@
 # AGENTS.md
 
+The portfolio-wide hard rules are in the portfolio-root `AGENTS.md`, in the private repo `whiteboard-works/whiteboard-works`; a checkout outside the portfolio folder clones that repo to read it. This file wins on anything specific to this repo.
+
 Rules for every coding agent in this repository. This file is always loaded; open a file under _Read when needed_ when its trigger matches your task.
 
 ## What this is
