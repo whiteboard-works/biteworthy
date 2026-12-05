@@ -181,11 +181,13 @@ fixes do not sit behind a review. The gate reads the file list from the
 compare diff of the exact head SHA (a rename counts its old path too) and
 waits for Codex if any file falls outside that set or the list cannot be
 read in full (300 files or more). Markdown that steers agents or ships
-code is not docs-only: `AGENTS.md` / `CLAUDE.md` at any depth,
-`agent-docs/`, any dot directory (`.github/`, `.claude/`), `apps/api/`
-(any change there deploys the API) and `_legacy/` (frozen).
+code is not docs-only: `AGENTS*.md`, `CLAUDE*.md`, `GEMINI*.md` and
+`SKILL.md` at any depth, `agent-docs/`, this playbook, any dot directory
+(`.github/`, `.claude/`), `apps/api/` (any change there deploys the API)
+and `_legacy/` (frozen). A docs-only PR can merge before Codex posts, so
+a later Codex finding on it is a follow-up PR, not a block.
 Unresolved Codex P0/P1 threads still block, including on those
-exemptions. Green CI is still required by branch protection.
+exemptions, when they exist at evaluation time. Green CI is still required by branch protection.
 
 This is not a branch-protection required-review rule (`codex-gate` is a
 required *status*, not a required GitHub review). The `auto-merge-ok` /

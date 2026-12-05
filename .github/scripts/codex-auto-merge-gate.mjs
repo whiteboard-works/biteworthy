@@ -31,11 +31,18 @@ export const EXEMPT_DEPENDABOT_UPDATE_TYPES = new Set([
 
 // Docs-only PRs skip the Codex wait. Every changed path (and a rename's old
 // path) must be a Markdown file outside the paths below. Agent rules
-// (AGENTS.md, CLAUDE.md, agent-docs/, any dot directory such as .github/ or
-// .claude/) still need Codex because they steer agents and review; apps/api/
-// because any change there deploys the API; _legacy/ because it is frozen.
-export const DOCS_EXCLUDED_PREFIXES = ['apps/api/', 'agent-docs/', '_legacy/'];
-const AGENT_RULES_FILE = /^(agents|claude)(\.[^/]*)?\.md$/i;
+// (AGENTS*.md, CLAUDE*.md, GEMINI*.md, SKILL.md, agent-docs/, any dot
+// directory such as .github/ or .claude/) and the delivery playbook (the
+// merge and ask-first policy) still need Codex because they steer agents and
+// review; apps/api/ because any change there deploys the API; _legacy/
+// because it is frozen.
+export const DOCS_EXCLUDED_PREFIXES = [
+  'apps/api/',
+  'agent-docs/',
+  '_legacy/',
+  'docs/delivery-playbook.md',
+];
+const AGENT_RULES_FILE = /^((agents|claude|gemini)([._-][^/]*)?|skill)\.md$/i;
 const DOCS_EXEMPT_CHANGE_TYPES = new Set(['added', 'modified', 'removed', 'renamed']);
 // The compare API lists at most 300 files; a list that long may be cut short.
 export const COMPARE_FILE_LIMIT = 300;
@@ -350,10 +357,16 @@ export async function loadChangedFiles({ token, owner, repo, base, headSha }, fe
         },
       },
     );
-    if (!response.ok) return null;
+    if (!response.ok) {
+      console.warn(`docs-only check unavailable: compare returned ${response.status}`);
+      return null;
+    }
     const payload = await response.json();
     const files = payload?.files;
     if (!Array.isArray(files) || files.length === 0 || files.length >= COMPARE_FILE_LIMIT) {
+      console.warn(
+        `docs-only check unavailable: compare listed ${Array.isArray(files) ? files.length : 'no'} files`,
+      );
       return null;
     }
     return files.map((file) => ({
@@ -361,7 +374,8 @@ export async function loadChangedFiles({ token, owner, repo, base, headSha }, fe
       previousPath: file.previous_filename || '',
       status: file.status || '',
     }));
-  } catch {
+  } catch (error) {
+    console.warn(`docs-only check unavailable: ${error?.message || error}`);
     return null;
   }
 }

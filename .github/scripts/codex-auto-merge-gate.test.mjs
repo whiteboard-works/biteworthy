@@ -239,6 +239,8 @@ test('isExemptDocPath allows Markdown outside agent-rule, API, legacy, and dot p
     'apps/mobile/store-listing/app-store.md',
     'apps/web/README.md',
     'docs/NOTES.MD',
+    'docs/agent-notes.md',
+    'docs/plans/delivery-playbook-notes.md',
   ]) {
     assert.equal(isExemptDocPath(path), true, path);
   }
@@ -248,6 +250,10 @@ test('isExemptDocPath allows Markdown outside agent-rule, API, legacy, and dot p
     'CLAUDE.md',
     'CLAUDE.local.md',
     'agents.override.md',
+    'AGENTS-REVIEW-ROLLOUT.md',
+    'GEMINI.md',
+    'docs/skills/SKILL.md',
+    'docs/delivery-playbook.md',
     'agent-docs/working-rules.md',
     '.github/README.md',
     '.github/PULL_REQUEST_TEMPLATE.md',
