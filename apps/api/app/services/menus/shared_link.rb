@@ -17,7 +17,9 @@ module Menus
   class SharedLink
     TOKEN = /[?&](?:p|profile_token)=([A-Za-z0-9_-]+)/
     PRESET = /[?&]profile=([A-Za-z0-9_-]+)/
-    NOT_TOKEN_EDGES = /\A[^A-Za-z0-9_-]+|[^A-Za-z0-9_-]+\z/
+    FIRST_TOKEN_RUN = /[A-Za-z0-9_-]+/
+    # Longer than any link the app makes; nothing past this is read.
+    MAX_LENGTH = 16_384
 
     # `message` is written for the person who pasted the link.
     class Unusable < StandardError; end
@@ -29,6 +31,8 @@ module Menus
     class << self
       def read(text)
         text = text.to_s.strip
+        raise Unusable, not_a_link if text.length > MAX_LENGTH
+
         if (token = text[TOKEN, 1])
           from_token(token)
         elsif (slug = text[PRESET, 1])
@@ -38,7 +42,7 @@ module Menus
         else
           # A token on its own, perhaps with the quote marks or full stop
           # it was sent with.
-          from_token(text.gsub(NOT_TOKEN_EDGES, ""))
+          from_token(text[FIRST_TOKEN_RUN].to_s)
         end
       end
 
