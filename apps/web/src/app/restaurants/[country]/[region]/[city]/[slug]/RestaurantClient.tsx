@@ -1,15 +1,31 @@
 'use client';
 
-import { useEffect, useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import {
   applyOverrides,
+  DINER_ME,
   groupItemsBySection,
   type ItemSection,
   type Strictness,
 } from '@biteworthy/filter-engine';
 import {
+  DEFAULT_SELECTION,
+  fetchDiners,
+  isDefaultSelection,
+  pruneSelection,
+  rememberedSelection,
+  rememberedStrictness,
+  sameSelection,
+  saveSelection,
+  saveStrictness,
+  selectionParam,
+  toggleSelection,
+  type Diner,
+} from '../../../../../../lib/diners';
+import {
   clearNeverHide,
   fetchRestaurantItemsClient,
+  ItemsRequestError,
   setNeverHide,
   setRestaurantFavorite,
   type FilterSummary,
@@ -23,6 +39,7 @@ import { FilterControls, ShareTokenNotice } from './FilterControls';
 import { PageHeader } from './PageHeader';
 import { SectionList } from './SectionList';
 import { TopPicksRow } from './TopPicksRow';
+import { WhoIsEating } from './WhoIsEating';
 import { useTracker } from '../../../../../_PostHogProvider';
 
 /**
@@ -53,6 +70,9 @@ export function RestaurantClient({
   shareTokenInvalid = false,
   signedIn = false,
   viewerId = null,
+  initialSelection = null,
+  initialStrictness = null,
+  dinersDropped = false,
 }: {
   slug: string;
   /**
@@ -81,6 +101,15 @@ export function RestaurantClient({
    * API gates the upload itself.
    */
   viewerId?: string | null;
+  /**
+   * The "who's eating" table `initialItems` was filtered for (diner ids,
+   * `me` for the reader), or null for the reader alone.
+   */
+  initialSelection?: readonly string[] | null;
+  /** The strictness this menu was toggled to earlier, already applied to `initialItems`. */
+  initialStrictness?: Strictness | null;
+  /** The remembered or linked table named a diner who no longer exists. */
+  dinersDropped?: boolean;
 }) {
   const tracker = useTracker();
   // The owner can change the logo/banner in place; the header re-renders
@@ -97,11 +126,103 @@ export function RestaurantClient({
   const [sections, setSections] = useState<ItemSection<RestaurantItem>[]>(() =>
     groupItemsBySection(initialItems.items),
   );
-  const [strictnessOverride, setStrictnessOverride] = useState<Strictness | null>(null);
+  // Starts from the cookie when the reader had toggled this menu before
+  // (coming back from a dish page, or a reload); the server already
+  // filtered with it.
+  const [strictnessOverride, setStrictnessOverride] = useState<Strictness | null>(
+    initialStrictness,
+  );
+  const [strictnessTouched, setStrictnessTouched] = useState(false);
   const [shownAnyway, setShownAnyway] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  const isInitialRender = strictnessOverride === null;
+  // Who's eating. The server rendered this menu for `initialSelection`
+  // (the table in the link or the one picked last), so the chips start
+  // there too.
+  //
+  // `selection` is what the chips show and what the next fetch asks for;
+  // `appliedSelection` is the table the menu on screen was actually
+  // filtered for. They differ only while a fetch is in flight, and the
+  // item list is taken down for that stretch — so the chips never sit
+  // over items filtered for someone else.
+  const startingSelection = useRef<readonly string[]>(initialSelection ?? DEFAULT_SELECTION);
+  const [diners, setDiners] = useState<Diner[] | null>(null);
+  const [selection, setSelection] = useState<readonly string[]>(startingSelection.current);
+  const appliedSelection = useRef<readonly string[]>(startingSelection.current);
+  const [selectionTouched, setSelectionTouched] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [switchingTable, setSwitchingTable] = useState(false);
+  // The items on screen belong to a table that no longer exists (a diner
+  // in it was deleted). Hidden until a menu for the reader comes back.
+  const [staleMenu, setStaleMenu] = useState(false);
+  const menuHidden = switchingTable || staleMenu;
+  // Its own state, not `error`: the refetch that follows a fallback
+  // succeeds, and would clear an error before anyone read it.
+  const [tableNotice, setTableNotice] = useState<'gone' | 'failed' | null>(
+    dinersDropped ? 'gone' : null,
+  );
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const dinersParam = selectionParam(selection);
+  const isInitialRender = !strictnessTouched && !selectionTouched;
+
+  useEffect(() => {
+    if (!signedIn) return;
+    // Keep the cookie equal to the table the server just rendered: it may
+    // have lost a diner who was deleted.
+    saveSelection(startingSelection.current);
+    fetchDiners()
+      .then((res) => mounted.current && setDiners(res.diners))
+      .catch(() => {
+        // No chips to switch with. The menu is still the one the server
+        // filtered, and the badge names who it is for.
+      });
+  }, [signedIn]);
+
+  // The table and the toggle are shared by every tab (the cookies), and a
+  // dish page answers for whatever they say now. So a menu left open in
+  // another tab can fall behind: its chips and dishes are for the old
+  // table while a dish opened from it is checked for the new one. When
+  // this tab comes back into view it catches up before anything in it
+  // can be clicked — the item list comes down while it refetches.
+  const latest = useRef({ selection, strictnessOverride, refreshing });
+  latest.current = { selection, strictnessOverride, refreshing };
+  useEffect(() => {
+    const catchUp = () => {
+      // A switch already under way in this tab is newer than the cookie.
+      if (document.visibilityState !== 'visible' || latest.current.refreshing) return;
+      if (signedIn) {
+        const remembered = rememberedSelection();
+        if (!sameSelection(remembered, latest.current.selection)) {
+          setTableNotice(null);
+          setSelection(remembered);
+          setSelectionTouched(true);
+        }
+      }
+      const level = rememberedStrictness(slug);
+      if (level && level !== latest.current.strictnessOverride) {
+        setStrictnessOverride(level);
+        setStrictnessTouched(true);
+      }
+    };
+    document.addEventListener('visibilitychange', catchUp);
+    window.addEventListener('focus', catchUp);
+    return () => {
+      document.removeEventListener('visibilitychange', catchUp);
+      window.removeEventListener('focus', catchUp);
+    };
+  }, [signedIn, slug]);
+
+  const pickSelection = (next: readonly string[]) => {
+    setTableNotice(null);
+    setSelection(next);
+    setSelectionTouched(true);
+  };
 
   // A refused token shouldn't survive in the address bar: reloads re-pay
   // the failed fetch, and anyone re-sharing from the URL propagates a
@@ -144,6 +265,12 @@ export function RestaurantClient({
   useEffect(() => {
     if (isInitialRender) return;
     let cancelled = false;
+    const asked = selection;
+    setRefreshing(true);
+    // From here until the answer, the chips name a table the items on
+    // screen were not filtered for. The list is taken down for that
+    // stretch (below) rather than left up under the new names.
+    setSwitchingTable(asked !== appliedSelection.current);
     startTransition(() => {
       // `signedIn` picks the route: a cross-origin fetch carries no
       // `bw_session`, so a signed-in reader has to go through the proxy
@@ -157,9 +284,19 @@ export function RestaurantClient({
         strictness: strictnessOverride ?? undefined,
         profileToken: profileToken ?? undefined,
         presetSlug: presetSlug ?? undefined,
+        diners: dinersParam,
       })
         .then((res) => {
           if (cancelled) return;
+          setRefreshing(false);
+          setSwitchingTable(false);
+          setStaleMenu(false);
+          setError(null);
+          // Remembered only once a menu has actually come back for it.
+          appliedSelection.current = asked;
+          saveSelection(asked);
+          // Same for the toggle: the dish pages and a reload read it back.
+          if (strictnessOverride) saveStrictness(slug, strictnessOverride);
           setFilter(res.filter);
           setRawItems(res.items);
           setSections(groupItemsBySection(res.items));
@@ -173,13 +310,61 @@ export function RestaurantClient({
           });
         })
         .catch((e) => {
-          if (!cancelled) setError((e as Error).message);
+          if (cancelled) return;
+          setRefreshing(false);
+          setSwitchingTable(false);
+          const tableChanged = asked !== appliedSelection.current;
+          // A picked diner was deleted elsewhere. The API refuses rather
+          // than filter without them, so go back to the reader's own menu
+          // and say so. (The same endpoint 404s for an unknown restaurant
+          // or preset; only its diner message means this.)
+          if (
+            dinersParam &&
+            e instanceof ItemsRequestError &&
+            e.status === 404 &&
+            /Diner/.test(e.message)
+          ) {
+            // What is on screen was filtered for a table that no longer
+            // exists. It stays down until a menu arrives for the people
+            // who are still saved — not for the reader alone, which would
+            // drop a surviving diner's avoids along with the deleted one's.
+            appliedSelection.current = DEFAULT_SELECTION;
+            setStaleMenu(true);
+            setTableNotice('gone');
+            const settle = (next: readonly string[]) => {
+              if (!mounted.current) return;
+              saveSelection(next);
+              setSelection(next);
+              setSelectionTouched(true);
+            };
+            fetchDiners()
+              .then((res) => {
+                if (!mounted.current) return;
+                setDiners(res.diners);
+                const kept = pruneSelection(asked, res.diners);
+                // Nobody missing from the list after all: do not ask for
+                // the same refused table again.
+                settle(sameSelection(kept, asked) ? DEFAULT_SELECTION : kept);
+              })
+              .catch(() => settle(DEFAULT_SELECTION));
+            return;
+          }
+          // The menu below is still the previous table's. Put the chips
+          // back to match it rather than show a table nothing was
+          // filtered for.
+          if (tableChanged) {
+            setSelection(appliedSelection.current);
+            setTableNotice('failed');
+            return;
+          }
+          setError((e as Error).message);
         });
     });
     return () => {
       cancelled = true;
     };
-  }, [slug, strictnessOverride, isInitialRender, profileToken, presetSlug]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug, strictnessOverride, isInitialRender, profileToken, presetSlug, dinersParam]);
 
   const overriddenSections = useMemo(
     () => applyOverrides(sections, shownAnyway),
@@ -230,7 +415,9 @@ export function RestaurantClient({
         onToggleFavorite={(next) => setRestaurantFavorite(slug, next)}
       />
       <p className="mt-bw-2 text-bw-base text-zinc-700">
-        {filter.source === 'none' && filter.strictness !== 'strict' ? (
+        {menuHidden ? (
+          <>Checking the menu for the people you picked…</>
+        ) : filter.source === 'none' && filter.strictness !== 'strict' ? (
           <>
             Showing <span className="font-bold">{totalVisible}</span> item
             {totalVisible === 1 ? '' : 's'}. No filter applied.
@@ -247,7 +434,7 @@ export function RestaurantClient({
       <FilterControls
         filter={filter}
         strictnessOverride={strictnessOverride}
-        isPending={isPending}
+        isPending={isPending || refreshing}
         slug={slug}
         basePath={basePath}
         unconfirmedStrictCount={unconfirmedStrictCount}
@@ -258,8 +445,47 @@ export function RestaurantClient({
             to: next,
           });
           setStrictnessOverride(next);
+          setStrictnessTouched(true);
         }}
       />
+
+      {signedIn && diners && (
+        <WhoIsEating
+          diners={diners}
+          selection={selection}
+          loading={refreshing}
+          onToggle={(id) => pickSelection(toggleSelection(selection, id))}
+        />
+      )}
+      {tableNotice && (
+        <p
+          role="note"
+          data-testid={`table-notice-${tableNotice}`}
+          className="mt-bw-3 rounded-bw-md bg-bite-light px-bw-3 py-bw-2 text-bw-sm text-bite-dark"
+        >
+          {tableNotice === 'gone' && (
+            <>
+              Someone you picked is no longer saved
+              {isDefaultSelection(selection) ? (
+                <>
+                  , so this is <strong>your own menu</strong> again.
+                </>
+              ) : (
+                <>
+                  {' '}
+                  and has been left out. This menu is for <strong>everyone else you picked</strong>.
+                </>
+              )}
+            </>
+          )}
+          {tableNotice === 'failed' && (
+            <>
+              Couldn&rsquo;t load the menu for that table, so it <strong>has not changed</strong>.
+              Try again.
+            </>
+          )}
+        </p>
+      )}
 
       <ClaimSection slug={slug} restaurant={restaurant} />
 
@@ -301,22 +527,39 @@ export function RestaurantClient({
 
       <AllergenNotice />
 
-      <TopPicksRow
-        items={rawItems}
-        basePath={basePath}
-        presetSlug={presetSlug}
-        profileToken={profileToken}
-        signedIn={signedIn}
-      />
+      {menuHidden && (
+        <p
+          role="status"
+          data-testid="table-switching"
+          className="mt-bw-6 text-center text-bw-base text-zinc-500"
+        >
+          Updating the menu…
+        </p>
+      )}
 
-      <SectionList
-        sections={overriddenSections}
-        basePath={basePath}
-        presetSlug={presetSlug}
-        shownAnyway={shownAnyway}
-        onToggleOverride={toggleOverride}
-        onSetPersistentOverride={setPersistentOverride}
-      />
+      {/* Picks are ranked by the reader's own taste, so they only belong
+          on a menu the reader is eating from. */}
+      {!menuHidden && selection.includes(DINER_ME) && (
+        <TopPicksRow
+          items={rawItems}
+          basePath={basePath}
+          presetSlug={presetSlug}
+          profileToken={profileToken}
+          signedIn={signedIn}
+        />
+      )}
+
+      {!menuHidden && (
+        <SectionList
+          sections={overriddenSections}
+          basePath={basePath}
+          presetSlug={presetSlug}
+          sharedTable={Boolean(dinersParam)}
+          shownAnyway={shownAnyway}
+          onToggleOverride={toggleOverride}
+          onSetPersistentOverride={setPersistentOverride}
+        />
+      )}
     </main>
   );
 }

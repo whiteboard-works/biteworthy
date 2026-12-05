@@ -5257,7 +5257,10 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        /** Edit a diner (avoid lists are replaced wholesale) */
+        /**
+         * Edit a diner (avoid lists are replaced wholesale)
+         * @description Avoid lists can be sent wholesale, or changed with `add_avoid_*` / `remove_avoid_*`, which apply to the list as stored now. An editor holding a copy loaded earlier should use the second. Sending one list both ways is a 422.
+         */
         patch: {
             parameters: {
                 query?: never;
@@ -5278,6 +5281,10 @@ export interface paths {
                         strictness?: "relaxed" | "balanced" | "strict";
                         avoid_ingredient_ids?: string[];
                         avoid_tag_ids?: string[];
+                        add_avoid_ingredient_ids?: string[];
+                        remove_avoid_ingredient_ids?: string[];
+                        add_avoid_tag_ids?: string[];
+                        remove_avoid_tag_ids?: string[];
                     };
                 };
             };
@@ -5314,6 +5321,15 @@ export interface paths {
                 };
                 /** @description not one of the caller's diners */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description a list sent both wholesale and as add_/remove_, or an unknown id */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };

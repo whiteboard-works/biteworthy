@@ -60,6 +60,46 @@ RSpec.describe "/api/v1/profile/diners", type: :request do
     expect(diner.reload).to have_attributes(name: "Maxine", avoid_ingredient_ids: [])
   end
 
+  # The settings form holds a copy loaded earlier. Sent wholesale, a save
+  # from a stale tab would erase an allergen added in another one.
+  describe "add_/remove_ on the avoid lists" do
+    let(:egg)   { create(:ingredient, name: "Egg", slug: "egg", path: "egg") }
+    let(:diner) { create(:diner, user: user, name: "Max", avoid_ingredient_ids: [ peanut.id ]) }
+
+    it "adds to the list as it is now, not as the client last saw it" do
+      patch "/api/v1/profile/diners/#{diner.id}", headers: headers, as: :json,
+            params: { add_avoid_ingredient_ids: [ egg.id ] }
+
+      expect(response).to have_http_status(:ok)
+      expect(diner.reload.avoid_ingredient_ids).to contain_exactly(peanut.id, egg.id)
+    end
+
+    it "removes only what was named" do
+      diner.update!(avoid_ingredient_ids: [ peanut.id, egg.id ])
+
+      patch "/api/v1/profile/diners/#{diner.id}", headers: headers, as: :json,
+            params: { remove_avoid_ingredient_ids: [ egg.id ] }
+
+      expect(diner.reload.avoid_ingredient_ids).to eq([ peanut.id ])
+    end
+
+    it "still refuses an added id that names nothing" do
+      patch "/api/v1/profile/diners/#{diner.id}", headers: headers, as: :json,
+            params: { add_avoid_ingredient_ids: [ SecureRandom.uuid ] }
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(diner.reload.avoid_ingredient_ids).to eq([ peanut.id ])
+    end
+
+    it "422s when a list is sent both ways rather than guess which was meant" do
+      patch "/api/v1/profile/diners/#{diner.id}", headers: headers, as: :json,
+            params: { avoid_ingredient_ids: [], add_avoid_ingredient_ids: [ egg.id ] }
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(diner.reload.avoid_ingredient_ids).to eq([ peanut.id ])
+    end
+  end
+
   it "404s on someone else's diner, for update and delete alike" do
     theirs = create(:diner, user: create(:user))
 
