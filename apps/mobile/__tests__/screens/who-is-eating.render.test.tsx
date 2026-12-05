@@ -103,7 +103,8 @@ const menu = (filter: Record<string, unknown> = {}, items: unknown[] = [padThai]
   },
   items,
 });
-const forMax = () => menu({ source: 'diners', diners: [{ id: MAX, name: 'Max' }] }, []);
+const forMax = (items: unknown[] = []) =>
+  menu({ source: 'diners', diners: [{ id: MAX, name: 'Max' }] }, items);
 
 beforeEach(() => {
   mockParams = { id: 'rest-1' };
@@ -256,11 +257,81 @@ describe('Who’s eating on the menu (mobile)', () => {
     act(() => mockOnFocus());
 
     await waitFor(() => expect(screen.getByTestId('table-switching')).toBeOnTheScreen());
+    await waitFor(() => expect(mockFetchItems).toHaveBeenCalledTimes(2));
     expect(mockFetchDiners).toHaveBeenCalledTimes(2);
-    expect(mockFetchItems).toHaveBeenCalledTimes(2);
 
     await act(async () => arrive(forMax()));
     expect(screen.queryByTestId('table-switching')).toBeNull();
+  });
+
+  // If the new lists cannot be fetched, the dishes on screen may show a
+  // newly avoided allergen as fine. They stay down until a retry works.
+  it('keeps the menu down, with a retry, when the edited diners cannot be loaded', async () => {
+    mockLoadSelection.mockResolvedValue([MAX]);
+    mockFetchItems.mockResolvedValue(forMax([padThai]));
+    render(<RestaurantScreen />);
+    await ready();
+    expect(screen.getByTestId('item-i-1')).toBeOnTheScreen();
+    mockFetchDiners.mockRejectedValueOnce(new Error('fetchDiners failed: 500'));
+
+    mockDinersChanged += 1;
+    act(() => mockOnFocus());
+    expect(screen.queryByTestId('item-i-1')).toBeNull();
+
+    await waitFor(() => expect(screen.getByTestId('table-stale')).toBeOnTheScreen());
+    expect(screen.queryByTestId('item-i-1')).toBeNull();
+    expect(mockFetchItems).toHaveBeenCalledTimes(1);
+
+    fireEvent.press(screen.getByTestId('table-stale-retry'));
+
+    await waitFor(() => expect(screen.getByTestId('item-i-1')).toBeOnTheScreen());
+    expect(mockFetchItems).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId('table-stale')).toBeNull();
+  });
+
+  // Max was deleted on another device; tapping his chip 404s and the
+  // table falls back to the reader alone — the menu already on screen.
+  it('comes back to the menu on screen when the picked diner turns out deleted', async () => {
+    render(<RestaurantScreen />);
+    await ready();
+    mockFetchItems.mockRejectedValue(new RestaurantFetchError(404, 'failed: 404'));
+    mockFetchDiners.mockResolvedValue({ diners: [], max: 10 });
+
+    fireEvent.press(screen.getByTestId(`diner-chip-${MAX}`));
+
+    await waitFor(() => expect(screen.getByTestId('table-notice-gone')).toBeOnTheScreen());
+    await waitFor(() => expect(screen.getByTestId('item-i-1')).toBeOnTheScreen());
+    expect(screen.queryByTestId('table-switching')).toBeNull();
+    expect(screen.getByTestId('diner-chip-me').props.accessibilityState.selected).toBe(true);
+  });
+
+  // A "relaxed" tap the shared table refused must not relax the reader's
+  // own menu when the other diner is deleted from under the table.
+  it('drops a refused strictness tap when the table shrinks on its own', async () => {
+    mockLoadSelection.mockResolvedValue(['me', MAX]);
+    mockFetchItems.mockResolvedValue(
+      menu({ source: 'diners', strictness: 'strict', diners: [{ id: MAX, name: 'Max' }] }),
+    );
+    render(<RestaurantScreen />);
+    await ready();
+    fireEvent.press(screen.getByTestId('strictness-relaxed'));
+    await waitFor(() => expect(screen.getByTestId('strictness-held')).toBeOnTheScreen());
+    mockFetchDiners.mockResolvedValue({ diners: [], max: 10 });
+    mockFetchItems.mockResolvedValue(menu());
+
+    mockDinersChanged += 1;
+    act(() => mockOnFocus());
+
+    await waitFor(() =>
+      expect(mockFetchItems).toHaveBeenLastCalledWith(
+        'rest-1',
+        expect.objectContaining({ diners: undefined, strictness: undefined }),
+      ),
+    );
+    expect(mockFetchItems).not.toHaveBeenCalledWith(
+      'rest-1',
+      expect.objectContaining({ diners: undefined, strictness: 'relaxed' }),
+    );
   });
 
   it('does not refetch on focus when no diner changed', async () => {

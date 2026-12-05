@@ -131,18 +131,26 @@ export default function RestaurantScreen() {
   const hideForRefresh = useRef(false);
   const [dinersRefresh, setDinersRefresh] = useState(0);
   const seenDinersVersion = useRef(dinersChangedCount());
+  // Diners were edited since this menu was filtered: it stays down until
+  // it has been asked for again ('failed' = the refresh did not get through).
+  const [dinersStale, setDinersStale] = useState<'checking' | 'failed' | null>(null);
 
   // Coming back from Settings → People you order for: the diners on
   // screen, and the menu filtered with their old lists, are out of date.
   useFocusEffect(
     useCallback(() => {
-      if (dinersChangedCount() !== seenDinersVersion.current) setDinersRefresh((n) => n + 1);
+      if (dinersChangedCount() === seenDinersVersion.current) return;
+      // Down at once: a dish with an allergen just added to someone's
+      // list must not sit there as fine while the new lists load.
+      setDinersStale('checking');
+      setDinersRefresh((n) => n + 1);
     }, []),
   );
 
   useEffect(() => {
     if (jwt === undefined) return;
     if (!jwt) {
+      setDinersStale(null);
       setSelection(DEFAULT_SELECTION);
       return;
     }
@@ -158,16 +166,29 @@ export default function RestaurantScreen() {
         setDiners(res.diners);
         // A diner deleted since simply drops out here.
         const kept = pruneSelection(wanted, res.diners);
-        if (!sameSelection(kept, wanted)) void saveSelection(kept);
+        if (!sameSelection(kept, wanted)) {
+          void saveSelection(kept);
+          // A strictness tap made at the table that just lost someone was
+          // about that table; it must not carry to a smaller one (least of
+          // all as "relaxed" on the reader's own menu).
+          if (onScreen) setStrictnessOverride(null);
+        }
         if (onScreen) {
           // Same table or not, its lists may have changed: take the old
           // dishes down and ask again.
           hideForRefresh.current = true;
+          setSwitchingTable(true);
+          setDinersStale(null);
           setMenuVersion((v) => v + 1);
         }
         setSelection(kept);
       } catch {
-        if (cancelled || onScreen) return;
+        if (cancelled) return;
+        if (onScreen) {
+          // The menu on screen is out of date and stays down; offer a retry.
+          setDinersStale('failed');
+          return;
+        }
         // No switcher without the list. The reader's own menu is the safe
         // one to show; asking for a table that may not exist is not. But
         // say so if they had left it on someone else, and do not forget
@@ -219,6 +240,8 @@ export default function RestaurantScreen() {
     // switch failed). That menu is still right; asking again could fail
     // too and take the whole screen down with it.
     if (previous !== null && sameSelection(asked, previous) && shownRequest.current === request) {
+      setLoadingItems(false);
+      setSwitchingTable(false);
       return;
     }
     let retrying = false;
@@ -271,6 +294,8 @@ export default function RestaurantScreen() {
           if (current && kept && !sameSelection(kept, asked)) {
             // Still loading: the retry for whoever is left starts next.
             retrying = true;
+            // Any strictness tap was about the table that no longer exists.
+            setStrictnessOverride(null);
             setDiners(current.diners);
             setSwitchingTable(true);
             setTableNotice('gone');
@@ -395,7 +420,7 @@ export default function RestaurantScreen() {
         <Text style={styles.headline}>{restaurant.name}</Text>
       </View>
       <Text style={styles.summary}>
-        {switchingTable ? (
+        {switchingTable || dinersStale ? (
           <>Checking the menu for the people you picked…</>
         ) : filter.source === 'none' && filter.strictness !== 'strict' ? (
           <>
@@ -419,7 +444,7 @@ export default function RestaurantScreen() {
             ? filter.strictness
             : (strictnessOverride ?? filter.strictness)
         }
-        loading={loadingItems}
+        loading={loadingItems || dinersStale !== null}
         onChange={(next) => {
           tracker.track('filter_changed', {
             kind: 'strictness',
@@ -443,7 +468,7 @@ export default function RestaurantScreen() {
         <WhoIsEating
           diners={diners}
           selection={selection}
-          loading={loadingItems}
+          loading={loadingItems || dinersStale !== null}
           onToggle={(dinerId) => {
             setTableNotice(null);
             // A strictness tap this table refused was about this table.
@@ -470,7 +495,24 @@ export default function RestaurantScreen() {
 
       <AllergenNotice />
 
-      {switchingTable ? (
+      {dinersStale === 'failed' ? (
+        <View style={styles.tableNotice} testID="table-stale">
+          <Text style={styles.tableNoticeText}>
+            The people you order for were changed, and the menu couldn’t be updated to match. It is
+            hidden until it can be.
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            testID="table-stale-retry"
+            onPress={() => {
+              setDinersStale('checking');
+              setDinersRefresh((n) => n + 1);
+            }}
+          >
+            <Text style={styles.tableNoticeText}>Try again</Text>
+          </Pressable>
+        </View>
+      ) : switchingTable || dinersStale ? (
         <Text style={styles.empty} testID="table-switching">
           Updating the menu…
         </Text>
