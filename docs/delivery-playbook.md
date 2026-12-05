@@ -175,6 +175,15 @@ auto-merge without waiting for a Codex review. Majors still need Codex.
 and review events the gate loads the PR by number and reads the same
 `update-type` from the Dependabot commit trailer so a comment cannot
 strip the exemption.
+**Docs-only exemption:** a PR whose every changed file is Markdown
+(`*.md`) may also auto-merge without waiting for Codex, so small doc
+fixes do not sit behind a review. The gate reads the file list from the
+compare diff of the exact head SHA (a rename counts its old path too) and
+waits for Codex if any file falls outside that set or the list cannot be
+read in full (300 files or more). Markdown that steers agents or ships
+code is not docs-only: `AGENTS.md` / `CLAUDE.md` at any depth,
+`agent-docs/`, any dot directory (`.github/`, `.claude/`), `apps/api/`
+(any change there deploys the API) and `_legacy/` (frozen).
 Unresolved Codex P0/P1 threads still block, including on those
 exemptions. Green CI is still required by branch protection.
 

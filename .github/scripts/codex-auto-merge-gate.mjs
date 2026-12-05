@@ -6,7 +6,8 @@
  *
  * Enable only when Codex (chatgpt-codex-connector) has reviewed the current
  * head SHA and no unresolved P0/P1 Codex threads remain — except Dependabot
- * patch/minor bumps, which may skip the Codex wait.
+ * patch/minor bumps and docs-only PRs (see isExemptDocPath), which may skip
+ * the Codex wait.
  *
  * This file is fetched from the default branch on pull_request_target (the
  * workflow checks out github.sha, not the PR head).
@@ -27,6 +28,18 @@ export const EXEMPT_DEPENDABOT_UPDATE_TYPES = new Set([
   'version-update:semver-patch',
   'version-update:semver-minor',
 ]);
+
+// Docs-only PRs skip the Codex wait. Every changed path (and a rename's old
+// path) must be a Markdown file outside the paths below. Agent rules
+// (AGENTS.md, CLAUDE.md, agent-docs/, any dot directory such as .github/ or
+// .claude/) still need Codex because they steer agents and review; apps/api/
+// because any change there deploys the API; _legacy/ because it is frozen.
+export const DOCS_EXCLUDED_PREFIXES = ['apps/api/', 'agent-docs/', '_legacy/'];
+const AGENT_RULES_FILE = /^(agents|claude)(\.[^/]*)?\.md$/i;
+const DOCS_EXEMPT_CHANGE_TYPES = new Set(['added', 'modified', 'removed', 'renamed']);
+// The compare API lists at most 300 files; a list that long may be cut short.
+export const COMPARE_FILE_LIMIT = 300;
+export const DOCS_ONLY_REASON = 'docs-only change (Markdown outside agent-rule and API paths)';
 
 const P0_P1_BADGE = /!\[P[01] Badge\]/i;
 const REVIEWED_COMMIT = /\*\*Reviewed commit:\*\*\s*`([0-9a-f]{7,40})`/i;
@@ -122,6 +135,32 @@ export function inferDependabotUpdateType(title, body, commitMessages = []) {
   return highestUpdateType(kinds);
 }
 
+export function isExemptDocPath(path) {
+  const value = String(path || '');
+  if (!value || value.startsWith('/')) return false;
+  const segments = value.split('/');
+  if (segments.some((segment) => segment === '' || segment === '..' || segment.startsWith('.'))) {
+    return false;
+  }
+  if (!/\.md$/i.test(value)) return false;
+  if (DOCS_EXCLUDED_PREFIXES.some((prefix) => value.startsWith(prefix))) return false;
+  return !AGENT_RULES_FILE.test(segments[segments.length - 1]);
+}
+
+/**
+ * @param {Array<{ path: string, previousPath?: string, status: string }> | null | undefined} changedFiles
+ *   The head SHA's full file list, or null when it could not be read in full.
+ */
+export function isDocsOnlyChange(changedFiles) {
+  if (!Array.isArray(changedFiles) || changedFiles.length === 0) return false;
+  return changedFiles.every((file) => {
+    if (!file || !DOCS_EXEMPT_CHANGE_TYPES.has(file.status)) return false;
+    if (!isExemptDocPath(file.path)) return false;
+    if (file.status === 'renamed') return isExemptDocPath(file.previousPath);
+    return true;
+  });
+}
+
 function hasCodexReviewOnHead(headSha, reviews) {
   return (reviews || []).some(
     (review) =>
@@ -179,6 +218,10 @@ export function decideAutoMerge(input) {
     EXEMPT_DEPENDABOT_UPDATE_TYPES.has(updateType)
   ) {
     return { enable: true, reason: `Dependabot ${updateType} exemption` };
+  }
+
+  if (isDocsOnlyChange(input.changedFiles)) {
+    return { enable: true, reason: DOCS_ONLY_REASON };
   }
 
   const reviewedHead =
@@ -285,6 +328,42 @@ export async function postCommitStatus(
     throw new Error(`failed to post ${CODEX_GATE_CONTEXT} on ${sha}: ${response.status} ${detail}`);
   }
   return response;
+}
+
+/**
+ * Files changed between the base branch and exactly `headSha` (the same
+ * three-dot diff the PR shows), so the docs-only decision is tied to the SHA
+ * the status is posted on. Returns null when the list may be incomplete or
+ * cannot be read; the gate then waits for Codex (fail closed).
+ */
+export async function loadChangedFiles({ token, owner, repo, base, headSha }, fetchImpl = fetch) {
+  if (!base || !headSha) return null;
+  try {
+    const response = await fetchImpl(
+      `https://api.github.com/repos/${owner}/${repo}/compare/${encodeURIComponent(base)}...${headSha}`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+          'User-Agent': 'biteworthy-codex-auto-merge-gate',
+        },
+      },
+    );
+    if (!response.ok) return null;
+    const payload = await response.json();
+    const files = payload?.files;
+    if (!Array.isArray(files) || files.length === 0 || files.length >= COMPARE_FILE_LIMIT) {
+      return null;
+    }
+    return files.map((file) => ({
+      path: file.filename || '',
+      previousPath: file.previous_filename || '',
+      status: file.status || '',
+    }));
+  } catch {
+    return null;
+  }
 }
 
 async function githubGraphql(token, query, variables) {
@@ -425,6 +504,14 @@ export async function loadPullRequestState({ token, owner, repo, number }) {
     after = connection.pageInfo.endCursor;
   }
 
+  const changedFiles = await loadChangedFiles({
+    token,
+    owner,
+    repo,
+    base: pull.baseRefName,
+    headSha: pull.headRefOid,
+  });
+
   return {
     id: pull.id,
     number: pull.number,
@@ -435,6 +522,7 @@ export async function loadPullRequestState({ token, owner, repo, number }) {
     body: pull.body || '',
     authorLogin: pull.author?.login || '',
     commitMessages: (pull.commits?.nodes || []).map((node) => node.commit?.message || ''),
+    changedFiles,
     reviews: reviews.map((review) => ({
       authorLogin: review.author?.login || '',
       commitOid: review.commit?.oid || '',

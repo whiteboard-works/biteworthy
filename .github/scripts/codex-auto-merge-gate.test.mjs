@@ -10,6 +10,9 @@ import {
   freshHeadPendingStatus,
   hasP0OrP1Badge,
   inferDependabotUpdateType,
+  isDocsOnlyChange,
+  isExemptDocPath,
+  loadChangedFiles,
   postCommitStatus,
   shaMatches,
   statusDescription,
@@ -222,6 +225,162 @@ test('(c) Dependabot major still needs Codex on head', () => {
 test('Dependabot without an update-type does not get the exemption', () => {
   const decision = decideAutoMerge(base({ authorLogin: 'dependabot[bot]' }));
   assert.equal(decision.enable, false);
+});
+
+function docFile(path, status = 'modified', previousPath = '') {
+  return { path, status, previousPath };
+}
+
+test('isExemptDocPath allows Markdown outside agent-rule, API, legacy, and dot paths', () => {
+  for (const path of [
+    'README.md',
+    'docs/status.md',
+    'docs/outreach/launch-day.md',
+    'apps/mobile/store-listing/app-store.md',
+    'apps/web/README.md',
+    'docs/NOTES.MD',
+  ]) {
+    assert.equal(isExemptDocPath(path), true, path);
+  }
+  for (const path of [
+    'AGENTS.md',
+    'apps/web/AGENTS.md',
+    'CLAUDE.md',
+    'CLAUDE.local.md',
+    'agents.override.md',
+    'agent-docs/working-rules.md',
+    '.github/README.md',
+    '.github/PULL_REQUEST_TEMPLATE.md',
+    '.claude/skills/steward/SKILL.md',
+    'docs/.hidden.md',
+    'apps/api/README.md',
+    '_legacy/README.md',
+    'docs/openapi.json',
+    'docs/adr/diagram.png',
+    'apps/web/src/app/press/page.tsx',
+    'docs/../AGENTS.md',
+    '/docs/status.md',
+    '',
+  ]) {
+    assert.equal(isExemptDocPath(path), false, path);
+  }
+});
+
+test('isDocsOnlyChange needs a full list of exempt Markdown changes', () => {
+  assert.equal(isDocsOnlyChange([docFile('docs/status.md'), docFile('README.md', 'added')]), true);
+  assert.equal(isDocsOnlyChange([docFile('docs/old.md', 'removed')]), true);
+  assert.equal(
+    isDocsOnlyChange([docFile('docs/archive/plan.md', 'renamed', 'docs/plans/plan.md')]),
+    true,
+  );
+  // a rename out of code, or out of an agent-rule file, is not docs-only
+  assert.equal(
+    isDocsOnlyChange([docFile('docs/notes.md', 'renamed', 'apps/web/src/lib/server-log.ts')]),
+    false,
+  );
+  assert.equal(isDocsOnlyChange([docFile('docs/rules.md', 'renamed', 'AGENTS.md')]), false);
+  assert.equal(isDocsOnlyChange([docFile('docs/copy.md', 'copied', 'docs/a.md')]), false);
+  assert.equal(isDocsOnlyChange([docFile('docs/link.md', 'changed')]), false);
+  assert.equal(
+    isDocsOnlyChange([docFile('docs/status.md'), docFile('apps/web/package.json')]),
+    false,
+  );
+  assert.equal(isDocsOnlyChange([docFile('docs/status.md'), docFile('AGENTS.md')]), false);
+  // unknown or unreadable file list fails closed
+  assert.equal(isDocsOnlyChange(null), false);
+  assert.equal(isDocsOnlyChange(undefined), false);
+  assert.equal(isDocsOnlyChange([]), false);
+});
+
+test('docs-only PR skips the Codex wait', () => {
+  const decision = decideAutoMerge(base({ changedFiles: [docFile('docs/status.md')] }));
+  assert.equal(decision.enable, true);
+  assert.match(decision.reason, /docs-only/);
+  assert.equal(commitStatusForDecision(decision).state, 'success');
+});
+
+test('docs-only PR with code, agent rules, or no file list still needs Codex', () => {
+  for (const changedFiles of [
+    [docFile('docs/status.md'), docFile('apps/web/src/app/page.tsx')],
+    [docFile('AGENTS.md')],
+    [docFile('apps/api/README.md')],
+    null,
+  ]) {
+    const decision = decideAutoMerge(base({ changedFiles }));
+    assert.equal(decision.enable, false);
+    assert.match(decision.reason, /no Codex review on current head/);
+  }
+});
+
+test('docs-only PR still blocks on drafts, wrong base, and unresolved Codex P0/P1', () => {
+  const changedFiles = [docFile('docs/status.md')];
+  assert.equal(decideAutoMerge(base({ changedFiles, isDraft: true })).enable, false);
+  assert.equal(decideAutoMerge(base({ changedFiles, baseRefName: 'main' })).enable, false);
+  const blocked = decideAutoMerge(
+    base({
+      changedFiles,
+      reviewThreads: [
+        {
+          isResolved: false,
+          comments: [
+            {
+              authorLogin: 'chatgpt-codex-connector',
+              body: '![P1 Badge](https://img.shields.io/badge/P1-orange?style=flat)',
+            },
+          ],
+        },
+      ],
+    }),
+  );
+  assert.equal(blocked.enable, false);
+  assert.match(blocked.reason, /unresolved Codex P0\/P1/);
+});
+
+test('loadChangedFiles reads the compare diff for the exact head SHA', async () => {
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, init });
+    return {
+      ok: true,
+      json: async () => ({
+        files: [
+          { filename: 'docs/status.md', status: 'modified' },
+          { filename: 'docs/archive/a.md', previous_filename: 'docs/a.md', status: 'renamed' },
+        ],
+      }),
+    };
+  };
+  const files = await loadChangedFiles(
+    { token: 't', owner: 'whiteboard-works', repo: 'biteworthy', base: 'master', headSha: HEAD },
+    fetchImpl,
+  );
+  assert.equal(
+    calls[0].url,
+    `https://api.github.com/repos/whiteboard-works/biteworthy/compare/master...${HEAD}`,
+  );
+  assert.deepEqual(files, [
+    { path: 'docs/status.md', previousPath: '', status: 'modified' },
+    { path: 'docs/archive/a.md', previousPath: 'docs/a.md', status: 'renamed' },
+  ]);
+});
+
+test('loadChangedFiles fails closed on errors and possibly cut-short lists', async () => {
+  const args = { token: 't', owner: 'o', repo: 'r', base: 'master', headSha: HEAD };
+  const respond =
+    (payload, ok = true) =>
+    async () => ({ ok, json: async () => payload });
+  assert.equal(await loadChangedFiles(args, respond({}, false)), null);
+  assert.equal(await loadChangedFiles(args, respond({ files: [] })), null);
+  const many = Array.from({ length: 300 }, (_, i) => ({
+    filename: `docs/${i}.md`,
+    status: 'added',
+  }));
+  assert.equal(await loadChangedFiles(args, respond({ files: many })), null);
+  const throws = async () => {
+    throw new Error('network');
+  };
+  assert.equal(await loadChangedFiles(args, throws), null);
+  assert.equal(await loadChangedFiles({ ...args, headSha: '' }, respond({ files: many })), null);
 });
 
 test('issue_comment: empty fetch-metadata still reads Dependabot commit update-type', () => {
