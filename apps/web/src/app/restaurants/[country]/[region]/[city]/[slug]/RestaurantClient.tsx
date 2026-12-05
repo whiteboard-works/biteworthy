@@ -13,6 +13,8 @@ import {
   fetchDiners,
   isDefaultSelection,
   pruneSelection,
+  rememberedSelection,
+  rememberedStrictness,
   sameSelection,
   saveSelection,
   saveStrictness,
@@ -181,6 +183,40 @@ export function RestaurantClient({
         // filtered, and the badge names who it is for.
       });
   }, [signedIn]);
+
+  // The table and the toggle are shared by every tab (the cookies), and a
+  // dish page answers for whatever they say now. So a menu left open in
+  // another tab can fall behind: its chips and dishes are for the old
+  // table while a dish opened from it is checked for the new one. When
+  // this tab comes back into view it catches up before anything in it
+  // can be clicked — the item list comes down while it refetches.
+  const latest = useRef({ selection, strictnessOverride, refreshing });
+  latest.current = { selection, strictnessOverride, refreshing };
+  useEffect(() => {
+    const catchUp = () => {
+      // A switch already under way in this tab is newer than the cookie.
+      if (document.visibilityState !== 'visible' || latest.current.refreshing) return;
+      if (signedIn) {
+        const remembered = rememberedSelection();
+        if (!sameSelection(remembered, latest.current.selection)) {
+          setTableNotice(null);
+          setSelection(remembered);
+          setSelectionTouched(true);
+        }
+      }
+      const level = rememberedStrictness(slug);
+      if (level && level !== latest.current.strictnessOverride) {
+        setStrictnessOverride(level);
+        setStrictnessTouched(true);
+      }
+    };
+    document.addEventListener('visibilitychange', catchUp);
+    window.addEventListener('focus', catchUp);
+    return () => {
+      document.removeEventListener('visibilitychange', catchUp);
+      window.removeEventListener('focus', catchUp);
+    };
+  }, [signedIn, slug]);
 
   const pickSelection = (next: readonly string[]) => {
     setTableNotice(null);

@@ -139,6 +139,24 @@ export function toggleSelection(selection: readonly string[], id: string): strin
   return next.length === 0 ? [...selection] : next;
 }
 
+function documentCookie(name: string): string | null {
+  const raw = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`))?.[1];
+  return raw ? decodeURIComponent(raw) : null;
+}
+
+/**
+ * The table this browser remembers right now (browser only). Another tab
+ * may have changed it since this page rendered.
+ */
+export function rememberedSelection(): readonly string[] {
+  return parseSelection(documentCookie(DINER_SELECTION_COOKIE)) ?? DEFAULT_SELECTION;
+}
+
+/** The strictness this restaurant's menu is remembered at right now (browser only). */
+export function rememberedStrictness(slug: string): Strictness | null {
+  return parseStrictnessCookie(documentCookie(STRICTNESS_COOKIE), slug);
+}
+
 /** Remember the table (browser only). The default clears the cookie. */
 export function saveSelection(selection: readonly string[]): void {
   const base = `${DINER_SELECTION_COOKIE}=`;
@@ -190,10 +208,7 @@ export function parseStrictnessCookie(
  * must not make the other's dish pages forget what it was raised to.
  */
 export function saveStrictness(slug: string, strictness: Strictness | null): void {
-  const stored = document.cookie.match(new RegExp(`(?:^|; )${STRICTNESS_COOKIE}=([^;]*)`))?.[1];
-  const others = strictnessEntries(stored ? decodeURIComponent(stored) : '').filter(
-    ([s]) => s !== slug,
-  );
+  const others = strictnessEntries(documentCookie(STRICTNESS_COOKIE)).filter(([s]) => s !== slug);
   const entries = (strictness ? [...others, [slug, strictness] as const] : others).slice(
     -STRICTNESS_MAX_MENUS,
   );

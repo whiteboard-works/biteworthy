@@ -294,6 +294,65 @@ describe('dish links', () => {
   });
 });
 
+describe('a menu left open while another tab changes the table', () => {
+  const MAX_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const realMax: Diner = { ...max, id: MAX_ID };
+  const comeBack = () => act(async () => void window.dispatchEvent(new Event('focus')));
+
+  // The table is shared by every tab, and a dish page answers for
+  // whatever it is now. A menu that stayed on the old table would show
+  // Max's peanut dishes as hidden for him, then open them — checked for
+  // the reader alone — with no warning.
+  it('catches up to the remembered table when it comes back into view', async () => {
+    mockFetchDiners.mockResolvedValue({ diners: [realMax], max: 10 });
+    mockFetchItems.mockResolvedValue(items());
+    renderMenu({
+      initialSelection: [MAX_ID],
+      initialItems: { ...forMax(), items: [pad_thai] },
+    });
+    await screen.findByTestId(`diner-chip-${MAX_ID}`);
+
+    // Another tab goes back to the reader alone.
+    saveSelection(DEFAULT_SELECTION);
+    await comeBack();
+
+    await waitFor(() =>
+      expect(mockFetchItems).toHaveBeenCalledWith(
+        'ninis',
+        expect.objectContaining({ diners: undefined }),
+      ),
+    );
+    expect(screen.getByTestId('diner-chip-me')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId(`diner-chip-${MAX_ID}`)).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('catches up to a strictness another tab toggled this menu to', async () => {
+    mockFetchItems.mockResolvedValue(items({ strictness: 'strict' }));
+    renderMenu();
+    await screen.findByTestId('who-is-eating');
+
+    saveStrictness('ninis', 'strict');
+    await comeBack();
+
+    await waitFor(() =>
+      expect(mockFetchItems).toHaveBeenCalledWith(
+        'ninis',
+        expect.objectContaining({ strictness: 'strict' }),
+      ),
+    );
+    saveStrictness('ninis', null);
+  });
+
+  it('does nothing when nothing changed', async () => {
+    renderMenu();
+    await screen.findByTestId('who-is-eating');
+
+    await comeBack();
+
+    expect(mockFetchItems).not.toHaveBeenCalled();
+  });
+});
+
 describe('when a picked diner is deleted while the menu is open', () => {
   // The API refuses rather than filter without them.
   it("falls back to the reader's own menu and says so", async () => {
