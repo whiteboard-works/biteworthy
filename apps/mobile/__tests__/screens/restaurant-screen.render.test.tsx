@@ -10,6 +10,7 @@ jest.mock('expo-router', () => ({
     back: jest.fn(),
   },
   useLocalSearchParams: () => mockParams,
+  useFocusEffect: () => {},
   Link: 'Link',
 }));
 

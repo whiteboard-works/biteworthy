@@ -7,6 +7,7 @@
  */
 
 import type {
+  DinerLabel,
   FilterableItem,
   FilteredItem,
   FilterSource,
@@ -87,6 +88,8 @@ export interface FilterSummary {
   strictness: Strictness;
   avoid_ingredient_ids: string[];
   avoid_tag_ids: string[];
+  /** Who the menu was filtered for; empty unless `diners` was sent. */
+  diners?: DinerLabel[];
 }
 
 export interface RestaurantItemsResponse {
@@ -117,16 +120,24 @@ export interface FetchItemsOptions extends FetchOptions {
   jwt?: string;
   presetSlug?: string;
   strictness?: Strictness;
+  /**
+   * Who's eating: comma-separated diner ids, `me` for the caller (see
+   * lib/diner-selection `selectionParam`). Signed-in only — the API 401s
+   * otherwise, and 404s when an id is not one of the caller's diners.
+   */
+  diners?: string;
 }
 
 export async function fetchRestaurantItems(
   id: string,
   opts: FetchItemsOptions = {},
 ): Promise<RestaurantItemsResponse> {
-  const { fetchImpl = fetch, jwt, presetSlug, strictness } = opts;
+  const { fetchImpl = fetch, jwt, presetSlug, strictness, diners } = opts;
   const url = new URL(`${API_BASE}/api/v1/restaurants/${id}/items`);
   if (presetSlug) url.searchParams.set('profile', presetSlug);
   if (strictness) url.searchParams.set('strictness', strictness);
+  // Diners belong to an account; never send them anonymously.
+  if (diners && jwt) url.searchParams.set('diners', diners);
 
   const headers: Record<string, string> = {};
   if (jwt) headers.Authorization = `Bearer ${jwt}`;
