@@ -1,5 +1,7 @@
 const mockPush = jest.fn();
 let mockParams: Record<string, string> = {};
+let mockOnFocus: () => void = () => {};
+let mockDinersChanged = 0;
 jest.mock('expo-router', () => ({
   router: {
     push: (...args: unknown[]) => mockPush(...args),
@@ -7,6 +9,9 @@ jest.mock('expo-router', () => ({
     back: jest.fn(),
   },
   useLocalSearchParams: () => mockParams,
+  useFocusEffect: (onFocus: () => void) => {
+    mockOnFocus = onFocus;
+  },
   Link: 'Link',
 }));
 
@@ -27,6 +32,7 @@ jest.mock('../../lib/api/restaurants', () => ({
 const mockFetchDiners = jest.fn();
 jest.mock('../../lib/api/diners', () => ({
   fetchDiners: (...args: unknown[]) => mockFetchDiners(...args),
+  dinersChangedCount: () => mockDinersChanged,
 }));
 
 const mockLoadSelection = jest.fn();
@@ -200,6 +206,96 @@ describe('Who’s eating on the menu (mobile)', () => {
     await waitFor(() => expect(screen.getByTestId('table-notice-failed')).toBeOnTheScreen());
     expect(screen.getByTestId(`diner-chip-${MAX}`).props.accessibilityState.selected).toBe(false);
     expect(mockSaveSelection).not.toHaveBeenCalledWith(['me', MAX]);
+  });
+
+  // Putting the chips back must not ask for the reader's menu again: it is
+  // already on screen, and a second failure would replace the whole
+  // screen with an error.
+  it('keeps the menu on screen after a failed switch without asking again', async () => {
+    render(<RestaurantScreen />);
+    await ready();
+    mockFetchItems.mockRejectedValue(new RestaurantFetchError(502, 'failed: 502'));
+
+    fireEvent.press(screen.getByTestId(`diner-chip-${MAX}`));
+
+    await waitFor(() => expect(screen.getByTestId('table-notice-failed')).toBeOnTheScreen());
+    await act(async () => {});
+    expect(mockFetchItems).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('item-i-1')).toBeOnTheScreen();
+  });
+
+  // Without the list there is no switcher and no way to know the table
+  // still exists, so the reader's own menu is shown. They must be told it
+  // is not Max's — and Max must still be picked next time.
+  it('says so, and keeps the remembered table, when the diners cannot be loaded', async () => {
+    mockLoadSelection.mockResolvedValue([MAX]);
+    mockFetchDiners.mockRejectedValue(new Error('fetchDiners failed: 500'));
+
+    render(<RestaurantScreen />);
+
+    await waitFor(() => expect(screen.getByTestId('table-notice-unloaded')).toBeOnTheScreen());
+    await waitFor(() => expect(screen.getByTestId('item-i-1')).toBeOnTheScreen());
+    expect(mockFetchItems).toHaveBeenLastCalledWith(
+      'rest-1',
+      expect.objectContaining({ diners: undefined }),
+    );
+    expect(mockSaveSelection).not.toHaveBeenCalled();
+  });
+
+  // Back from Settings → People you order for with Max's list edited: the
+  // dishes on screen were filtered with the old one.
+  it('takes the menu down and asks again when the diners were edited elsewhere', async () => {
+    mockLoadSelection.mockResolvedValue([MAX]);
+    mockFetchItems.mockResolvedValue(forMax());
+    render(<RestaurantScreen />);
+    await ready();
+    let arrive: (value: unknown) => void = () => {};
+    mockFetchItems.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+
+    mockDinersChanged += 1;
+    act(() => mockOnFocus());
+
+    await waitFor(() => expect(screen.getByTestId('table-switching')).toBeOnTheScreen());
+    expect(mockFetchDiners).toHaveBeenCalledTimes(2);
+    expect(mockFetchItems).toHaveBeenCalledTimes(2);
+
+    await act(async () => arrive(forMax()));
+    expect(screen.queryByTestId('table-switching')).toBeNull();
+  });
+
+  it('does not refetch on focus when no diner changed', async () => {
+    render(<RestaurantScreen />);
+    await ready();
+
+    act(() => mockOnFocus());
+    await act(async () => {});
+
+    expect(mockFetchDiners).toHaveBeenCalledTimes(1);
+    expect(mockFetchItems).toHaveBeenCalledTimes(1);
+  });
+
+  // "Relaxed" tapped at Max's table is held at his strict. Left in place,
+  // it would silently relax the reader's own menu once Max is unpicked.
+  it('drops a strictness tap the table refused when the table changes', async () => {
+    mockLoadSelection.mockResolvedValue(['me', MAX]);
+    const strictForMax = () =>
+      menu({ source: 'diners', strictness: 'strict', diners: [{ id: MAX, name: 'Max' }] });
+    mockFetchItems.mockResolvedValue(strictForMax());
+    render(<RestaurantScreen />);
+    await ready();
+
+    fireEvent.press(screen.getByTestId('strictness-relaxed'));
+    await waitFor(() => expect(screen.getByTestId('strictness-held')).toBeOnTheScreen());
+    mockFetchItems.mockResolvedValue(menu());
+
+    fireEvent.press(screen.getByTestId(`diner-chip-${MAX}`));
+
+    await waitFor(() =>
+      expect(mockFetchItems).toHaveBeenLastCalledWith(
+        'rest-1',
+        expect.objectContaining({ diners: undefined, strictness: undefined }),
+      ),
+    );
   });
 
   // The API 404s rather than filter without a deleted diner. Max is still

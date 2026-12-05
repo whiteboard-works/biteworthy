@@ -2,6 +2,7 @@ import {
   createDiner,
   deleteDiner,
   DinerError,
+  dinersChangedCount,
   fetchDiners,
   updateDiner,
 } from '../../lib/api/diners';
@@ -60,8 +61,24 @@ describe('diners API (mobile)', () => {
     );
   });
 
+  // The menu screen compares this on focus to know its dishes were
+  // filtered with a list that has since been edited.
+  it('counts writes that went through, and nothing else', async () => {
+    const before = dinersChangedCount();
+    await fetchDiners('jwt-1', { fetchImpl: fakeFetch(200, { diners: [], max: 10 }) });
+    await expect(
+      updateDiner('d-1', { name: 'Max' }, 'jwt-1', { fetchImpl: fakeFetch(422, { error: 'no' }) }),
+    ).rejects.toBeInstanceOf(DinerError);
+    expect(dinersChangedCount()).toBe(before);
+
+    await deleteDiner('d-1', 'jwt-1', { fetchImpl: fakeFetch(204) });
+    expect(dinersChangedCount()).toBe(before + 1);
+  });
+
   it('treats a 204 delete as done without parsing a body', async () => {
-    await expect(deleteDiner('d-1', 'jwt-1', { fetchImpl: fakeFetch(204) })).resolves.toBeUndefined();
+    await expect(
+      deleteDiner('d-1', 'jwt-1', { fetchImpl: fakeFetch(204) }),
+    ).resolves.toBeUndefined();
   });
 });
 

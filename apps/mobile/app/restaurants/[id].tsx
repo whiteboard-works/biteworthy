@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
 import { colors, fontSize, radius, space } from '@biteworthy/ui-tokens';
 import {
@@ -33,7 +33,7 @@ import {
   type Restaurant,
   type RestaurantItem,
 } from '../../lib/api/restaurants';
-import { fetchDiners, type Diner } from '../../lib/api/diners';
+import { dinersChangedCount, fetchDiners, type Diner } from '../../lib/api/diners';
 import {
   DEFAULT_SELECTION,
   loadSelection,
@@ -114,9 +114,31 @@ export default function RestaurantScreen() {
   const [diners, setDiners] = useState<Diner[] | null>(null);
   const [selection, setSelection] = useState<readonly string[] | undefined>(undefined);
   const appliedSelection = useRef<readonly string[] | null>(null);
+  /** The request (restaurant, strictness, version) the menu on screen answered. */
+  const shownRequest = useRef<string | null>(null);
   const [switchingTable, setSwitchingTable] = useState(false);
-  const [tableNotice, setTableNotice] = useState<'gone' | 'failed' | null>(null);
+  const [tableNotice, setTableNotice] = useState<'gone' | 'failed' | 'unloaded' | null>(null);
   const dinersParam = selection ? selectionParam(selection) : undefined;
+
+  const latestSelection = useRef(selection);
+  latestSelection.current = selection;
+  // False when the remembered table could not be honoured (the diners
+  // list would not load): the reader's own menu is shown for now, and
+  // that must not overwrite the table they left set.
+  const rememberTable = useRef(true);
+  // Bumped to refetch the menu for the same table (its diners were edited).
+  const [menuVersion, setMenuVersion] = useState(0);
+  const hideForRefresh = useRef(false);
+  const [dinersRefresh, setDinersRefresh] = useState(0);
+  const seenDinersVersion = useRef(dinersChangedCount());
+
+  // Coming back from Settings → People you order for: the diners on
+  // screen, and the menu filtered with their old lists, are out of date.
+  useFocusEffect(
+    useCallback(() => {
+      if (dinersChangedCount() !== seenDinersVersion.current) setDinersRefresh((n) => n + 1);
+    }, []),
+  );
 
   useEffect(() => {
     if (jwt === undefined) return;
@@ -125,24 +147,42 @@ export default function RestaurantScreen() {
       return;
     }
     let cancelled = false;
-    Promise.all([fetchDiners(jwt), loadSelection()])
-      .then(([res, remembered]) => {
+    void (async () => {
+      // On a refresh, the table on screen; on first load, the remembered one.
+      const onScreen = latestSelection.current;
+      const wanted = onScreen ?? (await loadSelection());
+      try {
+        const res = await fetchDiners(jwt);
         if (cancelled) return;
+        seenDinersVersion.current = dinersChangedCount();
         setDiners(res.diners);
-        // A diner deleted on another device simply drops out here.
-        const kept = pruneSelection(remembered, res.diners);
-        if (!sameSelection(kept, remembered)) void saveSelection(kept);
+        // A diner deleted since simply drops out here.
+        const kept = pruneSelection(wanted, res.diners);
+        if (!sameSelection(kept, wanted)) void saveSelection(kept);
+        if (onScreen) {
+          // Same table or not, its lists may have changed: take the old
+          // dishes down and ask again.
+          hideForRefresh.current = true;
+          setMenuVersion((v) => v + 1);
+        }
         setSelection(kept);
-      })
-      .catch(() => {
-        // No switcher without the list. The reader's own menu is the
-        // safe one to show; asking for a table that may not exist is not.
-        if (!cancelled) setSelection(DEFAULT_SELECTION);
-      });
+      } catch {
+        if (cancelled || onScreen) return;
+        // No switcher without the list. The reader's own menu is the safe
+        // one to show; asking for a table that may not exist is not. But
+        // say so if they had left it on someone else, and do not forget
+        // that table on their behalf.
+        if (!sameSelection(wanted, DEFAULT_SELECTION)) {
+          rememberTable.current = false;
+          setTableNotice('unloaded');
+        }
+        setSelection(DEFAULT_SELECTION);
+      }
+    })();
     return () => {
       cancelled = true;
     };
-  }, [jwt]);
+  }, [jwt, dinersRefresh]);
 
   // Load the restaurant header once per id. Toggling strictness later
   // shouldn't re-fetch this — the header doesn't depend on it.
@@ -174,11 +214,22 @@ export default function RestaurantScreen() {
     let cancelled = false;
     const asked = selection;
     const previous = appliedSelection.current;
+    const request = `${id}|${strictnessOverride ?? ''}|${menuVersion}`;
+    // The chips were just put back to the table already on screen (a
+    // switch failed). That menu is still right; asking again could fail
+    // too and take the whole screen down with it.
+    if (previous !== null && sameSelection(asked, previous) && shownRequest.current === request) {
+      return;
+    }
+    let retrying = false;
     setLoadingItems(true);
     setShownAnyway(new Set());
     // From here until the answer, the chips name a table the dishes on
-    // screen were not filtered for.
-    setSwitchingTable(previous !== null && !sameSelection(asked, previous));
+    // screen were not filtered for (or its lists were just edited).
+    setSwitchingTable(
+      (previous !== null && !sameSelection(asked, previous)) || hideForRefresh.current,
+    );
+    hideForRefresh.current = false;
 
     fetchRestaurantItems(id, {
       jwt: jwt ?? undefined,
@@ -189,7 +240,8 @@ export default function RestaurantScreen() {
         if (cancelled) return;
         // Remembered only once a menu has actually come back for it.
         appliedSelection.current = asked;
-        if (jwt) void saveSelection(asked);
+        shownRequest.current = request;
+        if (jwt && rememberTable.current) void saveSelection(asked);
         setSwitchingTable(false);
         setFilter(res.filter);
         setRawItems(res.items);
@@ -217,6 +269,8 @@ export default function RestaurantScreen() {
           if (cancelled) return;
           const kept = current ? pruneSelection(asked, current.diners) : null;
           if (current && kept && !sameSelection(kept, asked)) {
+            // Still loading: the retry for whoever is left starts next.
+            retrying = true;
             setDiners(current.diners);
             setSwitchingTable(true);
             setTableNotice('gone');
@@ -236,14 +290,14 @@ export default function RestaurantScreen() {
         setError((e as Error).message);
       })
       .finally(() => {
-        if (!cancelled) setLoadingItems(false);
+        if (!cancelled && !retrying) setLoadingItems(false);
       });
 
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, jwt, strictnessOverride, dinersParam, selection === undefined]);
+  }, [id, jwt, strictnessOverride, dinersParam, selection === undefined, menuVersion]);
 
   const toggleOverride = (itemId: string) => {
     setShownAnyway((prev) => {
@@ -392,6 +446,10 @@ export default function RestaurantScreen() {
           loading={loadingItems}
           onToggle={(dinerId) => {
             setTableNotice(null);
+            // A strictness tap this table refused was about this table.
+            // It must not come back to life on the next one — least of
+            // all as a "relaxed" on the reader's own menu.
+            if (heldStrict) setStrictnessOverride(null);
             setSelection(toggleSelection(selection, dinerId));
           }}
         />
@@ -401,7 +459,9 @@ export default function RestaurantScreen() {
           <Text style={styles.tableNoticeText}>
             {tableNotice === 'failed'
               ? 'Couldn\u2019t load the menu for that table, so it has not changed. Try again.'
-              : dinersParam
+              : tableNotice === 'unloaded'
+                ? 'Couldn\u2019t load the people you order for, so this is your own menu. Reopen this menu to try again.'
+                : dinersParam
                 ? 'Someone you picked is no longer saved and has been left out. This menu is for everyone else you picked.'
                 : 'Someone you picked is no longer saved, so this is your own menu again.'}
           </Text>

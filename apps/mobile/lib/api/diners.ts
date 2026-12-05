@@ -51,6 +51,14 @@ export interface FetchOptions {
   fetchImpl?: typeof fetch;
 }
 
+// Bumped by every successful write, so a screen that was showing a menu
+// for these diners can tell, when it comes back into view, that what it
+// has on screen was filtered with an older version of their lists.
+let changes = 0;
+export function dinersChangedCount(): number {
+  return changes;
+}
+
 async function send<T>(
   path: string,
   method: string,
@@ -80,6 +88,7 @@ async function send<T>(
     }
     throw new DinerError(res.status, message);
   }
+  if (method !== 'GET') changes += 1;
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 

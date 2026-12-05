@@ -219,6 +219,10 @@ describe('DinersSettingsScreen', () => {
     await waitFor(() =>
       expect(screen.getByTestId('diners-error')).toHaveTextContent('Name has already been taken'),
     );
+    // Also in the open card, where the tap was made.
+    expect(screen.getByTestId('diner-d-max-error')).toHaveTextContent(
+      'Name has already been taken',
+    );
   });
 
   it('stops offering "add" at the cap', async () => {

@@ -58,7 +58,9 @@ export function WhoIsEating({
           accessibilityRole="button"
           onPress={() => router.push('/settings/diners')}
         >
-          <Text style={styles.link}>{diners.length === 0 ? '+ Add family or a friend' : 'Edit'}</Text>
+          <Text style={styles.link}>
+            {diners.length === 0 ? '+ Add family or a friend' : 'Edit'}
+          </Text>
         </Pressable>
       </View>
       {selection.length > 1 && !loading ? (

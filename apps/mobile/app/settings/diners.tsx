@@ -180,6 +180,7 @@ export default function DinersSettingsScreen() {
               presets={presets}
               open={openId === diner.id}
               disabled={busy}
+              error={openId === diner.id ? error : null}
               onToggle={() => setOpenId(openId === diner.id ? null : diner.id)}
               onSave={(patch) => void save(diner.id, patch)}
               onRemove={() => remove(diner)}
@@ -230,6 +231,7 @@ function DinerCard({
   presets,
   open,
   disabled,
+  error,
   onToggle,
   onSave,
   onRemove,
@@ -238,6 +240,8 @@ function DinerCard({
   presets: DietaryPreset[];
   open: boolean;
   disabled: boolean;
+  /** Why the last save on this card was refused; shown here, where it was made. */
+  error: string | null;
   onToggle: () => void;
   onSave: (patch: DinerPatch) => void;
   onRemove: () => void;
@@ -279,6 +283,11 @@ function DinerCard({
 
       {open ? (
         <View style={styles.cardBody}>
+          {error ? (
+            <Text style={styles.error} testID={`diner-${diner.id}-error`}>
+              {error}
+            </Text>
+          ) : null}
           <View style={styles.addRow}>
             <TextInput
               testID={`diner-${diner.id}-name`}
