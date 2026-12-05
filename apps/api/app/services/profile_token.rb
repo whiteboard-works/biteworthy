@@ -50,13 +50,6 @@ class ProfileToken
       Base64.urlsafe_encode64(JSON.generate(payload), padding: false)
     end
 
-    # The token inside what someone pasted: a whole share link
-    # (`/r/<slug>?p=<token>`), or the token on its own.
-    def from_link(text)
-      text = text.to_s.strip
-      text[/[?&](?:p|profile_token)=([A-Za-z0-9_-]+)/, 1] || text
-    end
-
     def decode(token, now: Time.now.to_i)
       raise InvalidTokenError, "empty" if token.to_s.empty?
 

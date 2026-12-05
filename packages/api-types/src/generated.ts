@@ -5158,7 +5158,7 @@ export interface paths {
                         strictness?: "relaxed" | "balanced" | "strict";
                         avoid_ingredient_ids?: string[];
                         avoid_tag_ids?: string[];
-                        /** @description A BiteWorthy share link (or its `p` token) the diner sent the caller. Its avoid lists and strictness are saved for the diner, in place of any sent alongside. An expired or invalid link is a 422. */
+                        /** @description A BiteWorthy share link the diner sent the caller: a filter link (`?p=`, or the token alone) or a diet link (`?profile=`). What it avoids, folded back to the nodes that cover it, and its strictness are saved for the diner in place of any sent alongside. An expired, out-of-date or filterless link is a 422 whose `error` is written for the person. */
                         share_link?: string;
                     };
                 };

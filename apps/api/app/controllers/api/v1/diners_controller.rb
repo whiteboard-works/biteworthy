@@ -17,8 +17,8 @@ module Api
     class DinersController < BaseController
       include AvoidListDiffing
 
-      rescue_from ProfileToken::InvalidTokenError do |e|
-        render json: { error: "That share link can't be used: #{e.message}" }, status: :unprocessable_entity
+      rescue_from Menus::SharedLink::Unusable do |e|
+        render json: { error: e.message }, status: :unprocessable_entity
       end
 
       def index
@@ -57,14 +57,12 @@ module Api
       # A friend's share link carries what they avoid and how strict they
       # are. Pasting it saves those for the new diner, so nobody retypes an
       # allergy list from memory. The link says it all: lists sent alongside
-      # are not merged in. Decoded here, by the same code that filters a
-      # menu for the link, and refused whole if it is expired or stale.
+      # are not merged in. Read by `Menus::SharedLink`, which refuses an
+      # expired or out-of-date link rather than save part of one.
       def shared_profile
         return {} if params[:share_link].blank?
 
-        shared = Menus::Filter.decode_token(ProfileToken.from_link(params[:share_link]))
-        { avoid_ingredient_ids: shared.avoid_ingredient_ids, avoid_tag_ids: shared.avoid_tag_ids,
-          strictness: shared.strictness }
+        Menus::SharedLink.read(params[:share_link]).to_diner_attributes
       end
 
       def diner_params

@@ -120,6 +120,13 @@ export default function RestaurantScreen() {
   const [tableNotice, setTableNotice] = useState<'gone' | 'failed' | 'unloaded' | null>(null);
   const dinersParam = selection ? selectionParam(selection) : undefined;
 
+  // A strictness tap is about the table it was made at. When the table
+  // changes, "relaxed" or "balanced" goes with it: carried over, it could
+  // relax a menu for someone who never chose that (the reader's own
+  // included). "Strict" only ever hides more, so it stays.
+  const resetStrictnessForNewTable = () =>
+    setStrictnessOverride((current) => (current === 'strict' ? current : null));
+
   const latestSelection = useRef(selection);
   latestSelection.current = selection;
   // False when the remembered table could not be honoured (the diners
@@ -168,10 +175,7 @@ export default function RestaurantScreen() {
         const kept = pruneSelection(wanted, res.diners);
         if (!sameSelection(kept, wanted)) {
           void saveSelection(kept);
-          // A strictness tap made at the table that just lost someone was
-          // about that table; it must not carry to a smaller one (least of
-          // all as "relaxed" on the reader's own menu).
-          if (onScreen) setStrictnessOverride(null);
+          if (onScreen) resetStrictnessForNewTable();
         }
         if (onScreen) {
           // Same table or not, its lists may have changed: take the old
@@ -294,8 +298,7 @@ export default function RestaurantScreen() {
           if (current && kept && !sameSelection(kept, asked)) {
             // Still loading: the retry for whoever is left starts next.
             retrying = true;
-            // Any strictness tap was about the table that no longer exists.
-            setStrictnessOverride(null);
+            resetStrictnessForNewTable();
             setDiners(current.diners);
             setSwitchingTable(true);
             setTableNotice('gone');
@@ -471,10 +474,7 @@ export default function RestaurantScreen() {
           loading={loadingItems || dinersStale !== null}
           onToggle={(dinerId) => {
             setTableNotice(null);
-            // A strictness tap this table refused was about this table.
-            // It must not come back to life on the next one — least of
-            // all as a "relaxed" on the reader's own menu.
-            if (heldStrict) setStrictnessOverride(null);
+            resetStrictnessForNewTable();
             setSelection(toggleSelection(selection, dinerId));
           }}
         />

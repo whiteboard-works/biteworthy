@@ -288,6 +288,57 @@ describe('the strictness toggle', () => {
     expect(rememberedStrictness()).toBe('');
   });
 
+  // "Relaxed" honoured at one table is still that table's setting. On the reader's own menu it would show unconfirmed
+  // dishes they never asked to see.
+  it('does not follow the reader to another table unless it is strict', async () => {
+    const relaxedForMax = items({
+      source: 'diners',
+      strictness: 'relaxed',
+      diners: [{ id: 'd-max', name: 'Max' }],
+    });
+    mockFetchItems.mockResolvedValue(relaxedForMax);
+    renderMenu({
+      initialSelection: ['me', 'd-max'],
+      initialItems: {
+        ...relaxedForMax,
+        filter: { ...relaxedForMax.filter, strictness: 'balanced' },
+      },
+    });
+    await screen.findByTestId('who-is-eating');
+    fireEvent.click(screen.getByRole('button', { name: 'Relaxed' }));
+    await waitFor(() => expect(rememberedStrictness()).toBe('ninis~relaxed'));
+
+    mockFetchItems.mockResolvedValue(items());
+    fireEvent.click(screen.getByTestId('diner-chip-d-max'));
+
+    await waitFor(() =>
+      expect(mockFetchItems).toHaveBeenLastCalledWith(
+        'ninis',
+        expect.objectContaining({ diners: undefined, strictness: undefined }),
+      ),
+    );
+    expect(rememberedStrictness()).toBe('');
+  });
+
+  it('stays strict across a table change: strict only ever hides more', async () => {
+    mockFetchItems.mockResolvedValue(items({ strictness: 'strict' }));
+    renderMenu();
+    await screen.findByTestId('who-is-eating');
+    fireEvent.click(screen.getByRole('button', { name: 'Strict' }));
+    await waitFor(() => expect(rememberedStrictness()).toBe('ninis~strict'));
+
+    mockFetchItems.mockResolvedValue(forMax());
+    fireEvent.click(screen.getByTestId('diner-chip-d-max'));
+
+    await waitFor(() =>
+      expect(mockFetchItems).toHaveBeenLastCalledWith(
+        'ninis',
+        expect.objectContaining({ diners: 'me,d-max', strictness: 'strict' }),
+      ),
+    );
+    expect(rememberedStrictness()).toBe('ninis~strict');
+  });
+
   // The server already filtered with the remembered setting.
   it('starts where the server rendered it, without refetching', async () => {
     renderMenu({

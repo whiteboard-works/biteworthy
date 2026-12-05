@@ -75,11 +75,50 @@ RSpec.describe "/api/v1/profile/diners", type: :request do
       expect(user.diners).to be_empty
     end
 
+    # A token carries the applied filter: each avoided node plus its whole
+    # subtree. Saved as is, removing "nut" later would leave "peanut" hiding dishes.
+    it "saves the nodes the friend picked, not every node under them" do
+      nut      = create(:ingredient, name: "Nut", slug: "nut", path: "nut")
+      expanded = ProfileToken.encode(avoid_ingredient_ids: [ nut.id, peanut.id ], avoid_tag_ids: [],
+                                     strictness: "balanced")
+
+      post "/api/v1/profile/diners", headers: headers, as: :json, params: { name: "Sam", share_link: expanded }
+
+      expect(user.diners.sole.avoid_ingredient_ids).to eq([ nut.id ])
+    end
+
+    it "reads a diet link" do
+      preset = create(:dietary_profile, slug: "nut-free")
+      create(:dietary_profile_ingredient, dietary_profile: preset, ingredient: peanut)
+
+      post "/api/v1/profile/diners", headers: headers, as: :json,
+           params: { name: "Sam", share_link: "https://biteworthy.app/r/ninis-1?profile=nut-free" }
+
+      expect(response).to have_http_status(:created)
+      expect(user.diners.sole).to have_attributes(avoid_ingredient_ids: [ peanut.id ], strictness: "balanced")
+    end
+
+    it "says so when the link has no filter in it" do
+      post "/api/v1/profile/diners", headers: headers, as: :json,
+           params: { name: "Sam", share_link: "https://biteworthy.app/r/ninis-1" }
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body["error"]).to match(/no filter in it/)
+    end
+
+    it "takes a token sent with a full stop or quote marks around it" do
+      post "/api/v1/profile/diners", headers: headers, as: :json,
+           params: { name: "Sam", share_link: "\"#{token}\"." }
+
+      expect(response).to have_http_status(:created)
+    end
+
     it "422s on text that is not a share link" do
       post "/api/v1/profile/diners", headers: headers, as: :json,
            params: { name: "Sam", share_link: "https://example.com/menu" }
 
       expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body["error"]).to eq("That doesn't look like a BiteWorthy filter link.")
       expect(user.diners).to be_empty
     end
 
