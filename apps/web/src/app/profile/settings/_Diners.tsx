@@ -44,6 +44,7 @@ export function DinersSection({
   const [busy, setBusy] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [newName, setNewName] = useState('');
+  const [newLink, setNewLink] = useState('');
 
   useEffect(() => {
     fetchDiners()
@@ -72,8 +73,10 @@ export function DinersSection({
     const name = newName.trim();
     if (!name) return;
     void run(async () => {
-      const created = await createDiner({ name });
+      const link = newLink.trim();
+      const created = await createDiner(link ? { name, share_link: link } : { name });
       setNewName('');
+      setNewLink('');
       setOpenId(created.id);
       return (current) => [...current, created];
     });
@@ -144,28 +147,43 @@ export function DinersSection({
             </p>
           ) : (
             <form
-              className="mt-bw-4 flex gap-bw-2"
+              className="mt-bw-4"
               onSubmit={(e) => {
                 e.preventDefault();
                 add();
               }}
             >
+              <div className="flex gap-bw-2">
+                <input
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  maxLength={DINER_NAME_MAX_LENGTH}
+                  placeholder="Name (e.g. Max)"
+                  aria-label="New diner name"
+                  className="min-w-0 flex-1 rounded-bw-md border border-zinc-300 px-bw-3 py-bw-2 text-bw-base"
+                />
+                <button
+                  type="submit"
+                  disabled={busy || newName.trim().length === 0}
+                  data-testid="add-diner"
+                  className="rounded-bw-md bg-bite px-bw-4 py-bw-2 text-bw-sm font-semibold text-white disabled:opacity-50"
+                >
+                  Add
+                </button>
+              </div>
               <input
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                maxLength={DINER_NAME_MAX_LENGTH}
-                placeholder="Name (e.g. Max)"
-                aria-label="New diner name"
-                className="min-w-0 flex-1 rounded-bw-md border border-zinc-300 px-bw-3 py-bw-2 text-bw-base"
+                value={newLink}
+                onChange={(e) => setNewLink(e.target.value)}
+                placeholder="Their BiteWorthy link (optional)"
+                aria-label="Their BiteWorthy link (optional)"
+                data-testid="new-diner-link"
+                className="mt-bw-2 w-full rounded-bw-md border border-zinc-300 px-bw-3 py-bw-2 text-bw-base"
               />
-              <button
-                type="submit"
-                disabled={busy || newName.trim().length === 0}
-                data-testid="add-diner"
-                className="rounded-bw-md bg-bite px-bw-4 py-bw-2 text-bw-sm font-semibold text-white disabled:opacity-50"
-              >
-                Add
-              </button>
+              <p className="mt-bw-1 text-bw-xs text-zinc-500">
+                If they sent you a filter link from BiteWorthy, paste it to bring in what they avoid
+                instead of typing it. You can change it afterwards; their own account is not linked
+                or told.
+              </p>
             </form>
           )}
           <p className="mt-bw-3 text-bw-xs text-zinc-400">

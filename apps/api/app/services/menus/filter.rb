@@ -128,9 +128,14 @@ module Menus
       end
       private :resolve_party_subtrees
 
+      # What a share token says, once it is known to name real
+      # ingredients and tags. Raises ProfileToken::InvalidTokenError.
+      def decode_token(token)
+        ProfileToken.decode(token).tap { |decoded| verify_token_ids!(decoded) }
+      end
+
       def from_token(token, strictness: nil)
-        decoded = ProfileToken.decode(token)
-        verify_token_ids!(decoded)
+        decoded = decode_token(token)
         new(
           avoid_ingredient_ids: decoded.avoid_ingredient_ids,
           avoid_tag_ids:        decoded.avoid_tag_ids,

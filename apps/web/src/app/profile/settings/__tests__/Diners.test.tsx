@@ -93,6 +93,42 @@ describe('DinersSection', () => {
     expect(await screen.findByTestId('remove-diner-d-ana')).toBeInTheDocument();
   });
 
+  // The link goes to the API as pasted. Reading the avoid list out of it
+  // is the server's job; a copy of that here would be a second decoder.
+  it('sends a pasted share link with the name', async () => {
+    mockCreateDiner.mockResolvedValue({ ...max, id: 'd-sam', name: 'Sam' });
+    renderSection();
+    await screen.findByTestId('diner-d-max');
+
+    fireEvent.change(screen.getByLabelText('New diner name'), { target: { value: 'Sam' } });
+    fireEvent.change(screen.getByTestId('new-diner-link'), {
+      target: { value: ' https://biteworthy.app/r/ninis-1?p=abc ' },
+    });
+    fireEvent.click(screen.getByTestId('add-diner'));
+
+    await waitFor(() =>
+      expect(mockCreateDiner).toHaveBeenCalledWith({
+        name: 'Sam',
+        share_link: 'https://biteworthy.app/r/ninis-1?p=abc',
+      }),
+    );
+    await waitFor(() => expect(screen.getByTestId('new-diner-link')).toHaveValue(''));
+  });
+
+  it('keeps the name and link in the form when the link is refused', async () => {
+    mockCreateDiner.mockRejectedValue(new Error('That share link can\u2019t be used: expired'));
+    renderSection();
+    await screen.findByTestId('diner-d-max');
+
+    fireEvent.change(screen.getByLabelText('New diner name'), { target: { value: 'Sam' } });
+    fireEvent.change(screen.getByTestId('new-diner-link'), { target: { value: 'old-link' } });
+    fireEvent.click(screen.getByTestId('add-diner'));
+
+    await waitFor(() => expect(screen.getByText(/expired/)).toBeInTheDocument());
+    expect(screen.getByTestId('new-diner-link')).toHaveValue('old-link');
+    expect(screen.getByLabelText('New diner name')).toHaveValue('Sam');
+  });
+
   it('removing one avoid names just that one', async () => {
     renderSection();
     fireEvent.click(await screen.findByTestId('edit-diner-d-max'));

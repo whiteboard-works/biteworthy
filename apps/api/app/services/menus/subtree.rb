@@ -34,7 +34,27 @@ module Menus
       def ingredient_ids_each(lists) = expand_each(Ingredient, lists)
       def tag_ids_each(lists)        = expand_each(Tag, lists)
 
+      # The reverse: the fewest nodes whose subtrees cover the list, i.e.
+      # the list without any node that sits under another one in it. Used
+      # to save an already-expanded list (a share link's) as what a person
+      # would have picked. Expanding the result gives back at least the
+      # list it was given.
+      def ingredient_roots(ids) = roots(Ingredient, ids)
+      def tag_roots(ids)        = roots(Tag, ids)
+
       private
+
+      def roots(model, ids)
+        ids = Array(ids).compact.uniq
+        return ids if ids.empty?
+
+        paths = model.where(id: ids).pluck(:id, :path).to_h
+        taken = paths.values.compact.to_set
+        ids.reject do |id|
+          labels = paths[id].to_s.split(".")
+          (1...labels.size).any? { |n| taken.include?(labels.first(n).join(".")) }
+        end
+      end
 
       # One query per taxonomy. `path <@ ANY(...)` is an indexed ltree
       # containment check, so this stays a single index scan rather than a

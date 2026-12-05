@@ -369,6 +369,28 @@ describe('Who’s eating on the menu (mobile)', () => {
     );
   });
 
+  it('keeps "strict" across a table change: strict only ever hides more', async () => {
+    render(<RestaurantScreen />);
+    await ready();
+    mockFetchItems.mockResolvedValue(menu({ strictness: 'strict' }));
+    fireEvent.press(screen.getByTestId('strictness-strict'));
+    await waitFor(() =>
+      expect(mockFetchItems).toHaveBeenLastCalledWith(
+        'rest-1',
+        expect.objectContaining({ strictness: 'strict' }),
+      ),
+    );
+
+    fireEvent.press(screen.getByTestId(`diner-chip-${MAX}`));
+
+    await waitFor(() =>
+      expect(mockFetchItems).toHaveBeenLastCalledWith(
+        'rest-1',
+        expect.objectContaining({ diners: `me,${MAX}`, strictness: 'strict' }),
+      ),
+    );
+  });
+
   // The API 404s rather than filter without a deleted diner. Max is still
   // at the table: dropping to the reader alone would lose his avoids too.
   it('keeps the diners who are still saved when one was deleted', async () => {

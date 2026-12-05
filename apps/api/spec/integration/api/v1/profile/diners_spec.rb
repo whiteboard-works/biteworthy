@@ -94,7 +94,20 @@ RSpec.describe "profile/diners", type: :request do
       produces "application/json"
       security [ bearerAuth: [] ]
       parameter name: :Authorization, in: :header, type: :string, required: true
-      parameter name: :body, in: :body, schema: diner_body.merge(required: %w[name])
+      parameter name: :body, in: :body, schema: {
+        type: :object,
+        required: %w[name],
+        properties: diner_body[:properties].merge(
+          share_link: {
+            type: :string,
+            description: "A BiteWorthy share link the diner sent the caller: a filter link " \
+                         "(`?p=`, or the token alone) or a diet link (`?profile=`). What it avoids, " \
+                         "folded back to the nodes that cover it, and its strictness are saved for " \
+                         "the diner in place of any sent alongside. An expired, out-of-date or " \
+                         "filterless link is a 422 whose `error` is written for the person."
+          }
+        )
+      }
 
       response(201, "the saved diner") do
         schema diner_schema
@@ -102,7 +115,8 @@ RSpec.describe "profile/diners", type: :request do
         run_test!
       end
 
-      response(422, "blank or duplicate name, unknown avoid id, or the account is at its cap") do
+      response(422, "blank or duplicate name, unknown avoid id, expired or invalid share link, " \
+                    "or the account is at its cap") do
         schema "$ref" => "#/components/schemas/Error"
         let(:body) { { name: "Max", avoid_ingredient_ids: [ SecureRandom.uuid ] } }
         run_test!

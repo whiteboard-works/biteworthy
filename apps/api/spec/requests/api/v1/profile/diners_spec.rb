@@ -34,6 +34,105 @@ RSpec.describe "/api/v1/profile/diners", type: :request do
                                                 avoid_ingredient_ids: [ peanut.id ])
   end
 
+  describe "from a share link" do
+    let(:spicy) { create(:tag) }
+    let(:token) do
+      ProfileToken.encode(avoid_ingredient_ids: [ peanut.id ], avoid_tag_ids: [ spicy.id ], strictness: "strict")
+    end
+
+    it "saves the link's avoid lists and strictness under the name given" do
+      post "/api/v1/profile/diners", headers: headers, as: :json,
+           params: { name: "Sam", share_link: "https://biteworthy.app/r/ninis-1?p=#{token}" }
+
+      expect(response).to have_http_status(:created)
+      expect(user.diners.sole).to have_attributes(name: "Sam", strictness: "strict",
+                                                  avoid_ingredient_ids: [ peanut.id ],
+                                                  avoid_tag_ids: [ spicy.id ])
+    end
+
+    it "takes the bare token too" do
+      post "/api/v1/profile/diners", headers: headers, as: :json, params: { name: "Sam", share_link: token }
+
+      expect(response).to have_http_status(:created)
+      expect(user.diners.sole.avoid_ingredient_ids).to eq([ peanut.id ])
+    end
+
+    it "lets the link, not the rest of the body, say what the friend avoids" do
+      post "/api/v1/profile/diners", headers: headers, as: :json,
+           params: { name: "Sam", share_link: token, strictness: "relaxed", avoid_ingredient_ids: [] }
+
+      expect(user.diners.sole).to have_attributes(strictness: "strict", avoid_ingredient_ids: [ peanut.id ])
+    end
+
+    it "422s on an expired link rather than saving a friend with nothing to avoid" do
+      expired = ProfileToken.encode(avoid_ingredient_ids: [ peanut.id ], avoid_tag_ids: [], strictness: "strict",
+                                    expires_at: 1.day.ago.to_i)
+
+      post "/api/v1/profile/diners", headers: headers, as: :json, params: { name: "Sam", share_link: expired }
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body["error"]).to match(/expired/)
+      expect(user.diners).to be_empty
+    end
+
+    # A token carries the applied filter: each avoided node plus its whole
+    # subtree. Saved as is, removing "nut" later would leave "peanut" hiding dishes.
+    it "saves the nodes the friend picked, not every node under them" do
+      nut      = create(:ingredient, name: "Nut", slug: "nut", path: "nut")
+      expanded = ProfileToken.encode(avoid_ingredient_ids: [ nut.id, peanut.id ], avoid_tag_ids: [],
+                                     strictness: "balanced")
+
+      post "/api/v1/profile/diners", headers: headers, as: :json, params: { name: "Sam", share_link: expanded }
+
+      expect(user.diners.sole.avoid_ingredient_ids).to eq([ nut.id ])
+    end
+
+    it "reads a diet link" do
+      preset = create(:dietary_profile, slug: "nut-free")
+      create(:dietary_profile_ingredient, dietary_profile: preset, ingredient: peanut)
+
+      post "/api/v1/profile/diners", headers: headers, as: :json,
+           params: { name: "Sam", share_link: "https://biteworthy.app/r/ninis-1?profile=nut-free" }
+
+      expect(response).to have_http_status(:created)
+      expect(user.diners.sole).to have_attributes(avoid_ingredient_ids: [ peanut.id ], strictness: "balanced")
+    end
+
+    it "says so when the link has no filter in it" do
+      post "/api/v1/profile/diners", headers: headers, as: :json,
+           params: { name: "Sam", share_link: "https://biteworthy.app/r/ninis-1" }
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body["error"]).to match(/no filter in it/)
+    end
+
+    it "takes a token sent with a full stop or quote marks around it" do
+      post "/api/v1/profile/diners", headers: headers, as: :json,
+           params: { name: "Sam", share_link: "\"#{token}\"." }
+
+      expect(response).to have_http_status(:created)
+    end
+
+    it "422s on text that is not a share link" do
+      post "/api/v1/profile/diners", headers: headers, as: :json,
+           params: { name: "Sam", share_link: "https://example.com/menu" }
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body["error"]).to eq("That doesn't look like a BiteWorthy filter link.")
+      expect(user.diners).to be_empty
+    end
+
+    it "422s when the link names an ingredient that no longer exists" do
+      stale = ProfileToken.encode(avoid_ingredient_ids: [ peanut.id, SecureRandom.uuid ], avoid_tag_ids: [],
+                                  strictness: "balanced")
+
+      post "/api/v1/profile/diners", headers: headers, as: :json, params: { name: "Sam", share_link: stale }
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(user.diners).to be_empty
+    end
+  end
+
   it "422s on an unknown avoid id rather than saving a filter that hides nothing" do
     post "/api/v1/profile/diners", headers: headers, as: :json,
          params: { name: "Max", avoid_ingredient_ids: [ SecureRandom.uuid ] }

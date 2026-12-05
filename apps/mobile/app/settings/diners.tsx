@@ -54,6 +54,7 @@ export default function DinersSettingsScreen() {
   const [busy, setBusy] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [newName, setNewName] = useState('');
+  const [newLink, setNewLink] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -111,8 +112,12 @@ export default function DinersSettingsScreen() {
     const name = newName.trim();
     if (!name) return;
     void run(async (token) => {
-      const created = await createDiner(name, token);
+      const link = newLink.trim();
+      const created = link
+        ? await createDiner(name, token, { shareLink: link })
+        : await createDiner(name, token);
       setNewName('');
+      setNewLink('');
       setOpenId(created.id);
       return (current) => [...current, created];
     });
@@ -193,27 +198,44 @@ export default function DinersSettingsScreen() {
               You&rsquo;ve saved {max}, which is the most an account can hold.
             </Text>
           ) : (
-            <View style={styles.addRow}>
+            <View>
+              <View style={styles.addRow}>
+                <TextInput
+                  testID="new-diner-name"
+                  accessibilityLabel="New diner name"
+                  value={newName}
+                  onChangeText={setNewName}
+                  maxLength={DINER_NAME_MAX_LENGTH}
+                  placeholder="Name (e.g. Max)"
+                  style={[styles.input, styles.grow]}
+                />
+                <Pressable
+                  testID="add-diner"
+                  accessibilityRole="button"
+                  accessibilityLabel="Add diner"
+                  accessibilityState={{ disabled: busy || newName.trim().length === 0 }}
+                  disabled={busy || newName.trim().length === 0}
+                  onPress={add}
+                  style={[styles.primary, (busy || newName.trim().length === 0) && styles.dim]}
+                >
+                  <Text style={styles.primaryText}>Add</Text>
+                </Pressable>
+              </View>
               <TextInput
-                testID="new-diner-name"
-                accessibilityLabel="New diner name"
-                value={newName}
-                onChangeText={setNewName}
-                maxLength={DINER_NAME_MAX_LENGTH}
-                placeholder="Name (e.g. Max)"
-                style={[styles.input, styles.grow]}
+                testID="new-diner-link"
+                accessibilityLabel="Their BiteWorthy link (optional)"
+                value={newLink}
+                onChangeText={setNewLink}
+                autoCapitalize="none"
+                autoCorrect={false}
+                placeholder="Their BiteWorthy link (optional)"
+                style={[styles.input, styles.linkInput]}
               />
-              <Pressable
-                testID="add-diner"
-                accessibilityRole="button"
-                accessibilityLabel="Add diner"
-                accessibilityState={{ disabled: busy || newName.trim().length === 0 }}
-                disabled={busy || newName.trim().length === 0}
-                onPress={add}
-                style={[styles.primary, (busy || newName.trim().length === 0) && styles.dim]}
-              >
-                <Text style={styles.primaryText}>Add</Text>
-              </Pressable>
+              <Text style={styles.fine}>
+                If they sent you a filter link from BiteWorthy, paste it to bring in what they avoid
+                instead of typing it. You can change it afterwards; their own account is not linked
+                or told.
+              </Text>
             </View>
           )}
           <Text style={styles.fine}>
@@ -506,6 +528,7 @@ const styles = StyleSheet.create({
     gap: space['2'],
   },
   addRow: { flexDirection: 'row', alignItems: 'center', gap: space['2'] },
+  linkInput: { marginTop: space['2'], marginBottom: space['1'] },
   input: {
     borderWidth: 1,
     borderColor: colors.border,
