@@ -14,7 +14,7 @@ Quick pitch: I built a Durango-first dietary-filter app called BiteWorthy while 
 What it does, plain English: snap a photo of any restaurant menu and the app hides the dishes that don't work for your dietary needs — celiac, allergies, vegan, etc. AI does the OCR and ingredient parsing in seconds; the user picks a filter once and the app does the math on every menu they see.
 
 Two angles that might fit the Herald:
-- **Local-tech**: solo build, hosted on one small Hetzner server (not Big Tech), free to users, analytics stay off in the mobile app until you turn them on (the web app honors Do Not Track). Different shape than the typical "VC-backed app" story.
+- **Local-tech**: solo build, with the API on one small Hetzner server (not Big Tech), free to users, analytics stay off in the mobile app until you turn them on (the web app honors Do Not Track). Different shape than the typical "VC-backed app" story.
 - **Dining accessibility**: 10 Durango restaurants seeded for launch. Independent, not chains. The launch beta is essentially "can people with dietary restrictions eat at more local restaurants if the menu is filterable."
 
 Press kit (logo, screenshots, longer blurbs, contact): https://bite-worthy.com/press
