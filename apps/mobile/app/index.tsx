@@ -134,6 +134,9 @@ export default function Home() {
       <Pressable testID="profile-link" accessibilityRole="button" onPress={() => router.push('/onboarding')}>
         <Text style={styles.profileLink}>Dietary preferences</Text>
       </Pressable>
+      <Pressable testID="diners-link" accessibilityRole="button" onPress={() => router.push('/settings/diners')}>
+        <Text style={styles.profileLink}>People you order for</Text>
+      </Pressable>
       <Pressable testID="account-link" accessibilityRole="button" onPress={() => router.push('/settings/account')}>
         <Text style={styles.profileLink}>Account</Text>
       </Pressable>

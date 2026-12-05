@@ -16,6 +16,8 @@ import {
   filterSourceLabel,
   groupItemsBySection,
   hiddenReasonLabel,
+  reasonDinersLabel,
+  DINER_ME,
   type HideReason,
   type ItemSection,
 } from '@biteworthy/filter-engine';
@@ -25,12 +27,24 @@ import {
   clearNeverHide,
   fetchRestaurant,
   fetchRestaurantItems,
+  RestaurantFetchError,
   setNeverHide,
   type FilterSummary,
   type Restaurant,
   type RestaurantItem,
 } from '../../lib/api/restaurants';
+import { fetchDiners, type Diner } from '../../lib/api/diners';
+import {
+  DEFAULT_SELECTION,
+  loadSelection,
+  pruneSelection,
+  sameSelection,
+  saveSelection,
+  selectionParam,
+  toggleSelection,
+} from '../../lib/diner-selection';
 import { ItemRow } from './_ItemRow';
+import { WhoIsEating } from './_WhoIsEating';
 import { TopPicksRow } from './_TopPicksRow';
 import { useTracker } from '../../lib/tracker-context';
 
@@ -90,6 +104,46 @@ export default function RestaurantScreen() {
   // the toggle when the user wants to override for this session.
   const [strictnessOverride, setStrictnessOverride] = useState<Strictness | null>(null);
 
+  // Who's eating. `selection` is what the chips show and what the next
+  // fetch asks for; it is `undefined` until the remembered table has been
+  // read, so the first menu fetched is already the right one.
+  // `appliedSelection` is the table the menu on screen was actually
+  // filtered for. The two differ only while a fetch is in flight, and
+  // the item list is taken down for that stretch — so the chips never
+  // sit over dishes filtered for someone else.
+  const [diners, setDiners] = useState<Diner[] | null>(null);
+  const [selection, setSelection] = useState<readonly string[] | undefined>(undefined);
+  const appliedSelection = useRef<readonly string[] | null>(null);
+  const [switchingTable, setSwitchingTable] = useState(false);
+  const [tableNotice, setTableNotice] = useState<'gone' | 'failed' | null>(null);
+  const dinersParam = selection ? selectionParam(selection) : undefined;
+
+  useEffect(() => {
+    if (jwt === undefined) return;
+    if (!jwt) {
+      setSelection(DEFAULT_SELECTION);
+      return;
+    }
+    let cancelled = false;
+    Promise.all([fetchDiners(jwt), loadSelection()])
+      .then(([res, remembered]) => {
+        if (cancelled) return;
+        setDiners(res.diners);
+        // A diner deleted on another device simply drops out here.
+        const kept = pruneSelection(remembered, res.diners);
+        if (!sameSelection(kept, remembered)) void saveSelection(kept);
+        setSelection(kept);
+      })
+      .catch(() => {
+        // No switcher without the list. The reader's own menu is the
+        // safe one to show; asking for a table that may not exist is not.
+        if (!cancelled) setSelection(DEFAULT_SELECTION);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [jwt]);
+
   // Load the restaurant header once per id. Toggling strictness later
   // shouldn't re-fetch this — the header doesn't depend on it.
   useEffect(() => {
@@ -116,14 +170,27 @@ export default function RestaurantScreen() {
   // overrides too (otherwise a swapped-out item id could still appear
   // visible when the new payload says it isn't there).
   useEffect(() => {
-    if (!id || jwt === undefined) return;
+    if (!id || jwt === undefined || selection === undefined) return;
     let cancelled = false;
+    const asked = selection;
+    const previous = appliedSelection.current;
     setLoadingItems(true);
     setShownAnyway(new Set());
+    // From here until the answer, the chips name a table the dishes on
+    // screen were not filtered for.
+    setSwitchingTable(previous !== null && !sameSelection(asked, previous));
 
-    fetchRestaurantItems(id, { jwt: jwt ?? undefined, strictness: strictnessOverride ?? undefined })
+    fetchRestaurantItems(id, {
+      jwt: jwt ?? undefined,
+      strictness: strictnessOverride ?? undefined,
+      diners: dinersParam,
+    })
       .then((res) => {
         if (cancelled) return;
+        // Remembered only once a menu has actually come back for it.
+        appliedSelection.current = asked;
+        if (jwt) void saveSelection(asked);
+        setSwitchingTable(false);
         setFilter(res.filter);
         setRawItems(res.items);
         setSections(groupItemsBySection(res.items));
@@ -139,8 +206,34 @@ export default function RestaurantScreen() {
           tracker.track('restaurant_tap', { restaurant_slug: id, from: tapFrom });
         }
       })
-      .catch((e) => {
-        if (!cancelled) setError((e as Error).message);
+      .catch(async (e) => {
+        if (cancelled) return;
+        // The API refuses a table naming a diner who no longer exists
+        // (404) rather than filter without them. Check that is what
+        // happened, then ask again for whoever is left and say so. The
+        // old table's dishes stay down until that menu arrives.
+        if (jwt && dinersParam && e instanceof RestaurantFetchError && e.status === 404) {
+          const current = await fetchDiners(jwt).catch(() => null);
+          if (cancelled) return;
+          const kept = current ? pruneSelection(asked, current.diners) : null;
+          if (current && kept && !sameSelection(kept, asked)) {
+            setDiners(current.diners);
+            setSwitchingTable(true);
+            setTableNotice('gone');
+            setSelection(kept);
+            return;
+          }
+        }
+        // A menu is already on screen for the previous table. Put the
+        // chips back to match it rather than show a table nothing was
+        // filtered for.
+        if (previous !== null && !sameSelection(asked, previous)) {
+          setSwitchingTable(false);
+          setTableNotice('failed');
+          setSelection(previous);
+          return;
+        }
+        setError((e as Error).message);
       })
       .finally(() => {
         if (!cancelled) setLoadingItems(false);
@@ -149,7 +242,8 @@ export default function RestaurantScreen() {
     return () => {
       cancelled = true;
     };
-  }, [id, jwt, strictnessOverride]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, jwt, strictnessOverride, dinersParam, selection === undefined]);
 
   const toggleOverride = (itemId: string) => {
     setShownAnyway((prev) => {
@@ -208,6 +302,12 @@ export default function RestaurantScreen() {
     return <CenteredMessage text="Restaurant not found." />;
   }
 
+  const forDiners = (filter.diners ?? []).length > 0;
+  const heldStrict =
+    forDiners &&
+    !loadingItems &&
+    strictnessOverride !== null &&
+    strictnessOverride !== filter.strictness;
   const totalHidden = overriddenSections.reduce((acc, s) => acc + s.hidden.length, 0);
   const totalVisible = overriddenSections.reduce((acc, s) => acc + s.visible.length, 0);
 
@@ -241,7 +341,9 @@ export default function RestaurantScreen() {
         <Text style={styles.headline}>{restaurant.name}</Text>
       </View>
       <Text style={styles.summary}>
-        {filter.source === 'none' && filter.strictness !== 'strict' ? (
+        {switchingTable ? (
+          <>Checking the menu for the people you picked…</>
+        ) : filter.source === 'none' && filter.strictness !== 'strict' ? (
           <>
             Showing <Text style={styles.bold}>{totalVisible}</Text> item
             {totalVisible === 1 ? '' : 's'}. No filter applied.
@@ -256,7 +358,13 @@ export default function RestaurantScreen() {
       </Text>
       <FilterBadge filter={filter} />
       <StrictnessToggle
-        active={strictnessOverride ?? filter.strictness}
+        // With diners picked the API keeps the strictest setting at the
+        // table, so show what was applied rather than what was tapped.
+        active={
+          forDiners && !loadingItems
+            ? filter.strictness
+            : (strictnessOverride ?? filter.strictness)
+        }
         loading={loadingItems}
         onChange={(next) => {
           tracker.track('filter_changed', {
@@ -267,26 +375,71 @@ export default function RestaurantScreen() {
           setStrictnessOverride(next);
         }}
       />
-      <ShareLinkButton slug={restaurant.slug} filter={filter} />
+      {heldStrict ? (
+        <Text style={styles.muted} testID="strictness-held">
+          Kept at {filter.strictness}, the strictest setting at this table. It can be raised here
+          but not lowered.
+        </Text>
+      ) : null}
+      {/* Not on a "who's eating" menu: the link would carry the avoid
+          lists of the people picked, and those are private to this account. */}
+      {forDiners ? null : <ShareLinkButton slug={restaurant.slug} filter={filter} />}
+
+      {jwt && diners && selection ? (
+        <WhoIsEating
+          diners={diners}
+          selection={selection}
+          loading={loadingItems}
+          onToggle={(dinerId) => {
+            setTableNotice(null);
+            setSelection(toggleSelection(selection, dinerId));
+          }}
+        />
+      ) : null}
+      {tableNotice ? (
+        <View style={styles.tableNotice} testID={`table-notice-${tableNotice}`}>
+          <Text style={styles.tableNoticeText}>
+            {tableNotice === 'failed'
+              ? 'Couldn\u2019t load the menu for that table, so it has not changed. Try again.'
+              : dinersParam
+                ? 'Someone you picked is no longer saved and has been left out. This menu is for everyone else you picked.'
+                : 'Someone you picked is no longer saved, so this is your own menu again.'}
+          </Text>
+        </View>
+      ) : null}
 
       <AllergenNotice />
 
-      <TopPicksRow items={rawItems} restaurantId={id} signedIn={!!jwt} />
+      {switchingTable ? (
+        <Text style={styles.empty} testID="table-switching">
+          Updating the menu…
+        </Text>
+      ) : (
+        <>
+          {/* Picks are ranked by the reader's own taste, so they only
+              belong on a menu the reader is eating from. */}
+          {!selection || selection.includes(DINER_ME) ? (
+            <TopPicksRow items={rawItems} restaurantId={id} signedIn={!!jwt} />
+          ) : null}
 
-      {overriddenSections.map((section) => (
-        <SectionBlock
-          key={section.id ?? '__none__'}
-          section={section}
-          restaurantSlug={restaurant.slug}
-          shownAnyway={shownAnyway}
-          onToggleOverride={toggleOverride}
-          onSetPersistentOverride={setPersistentOverride}
-          allowPersistent={!!jwt}
-        />
-      ))}
+          {overriddenSections.map((section) => (
+            <SectionBlock
+              key={section.id ?? '__none__'}
+              section={section}
+              restaurantSlug={restaurant.slug}
+              shownAnyway={shownAnyway}
+              onToggleOverride={toggleOverride}
+              onSetPersistentOverride={setPersistentOverride}
+              // "Never hide" is the reader's standing call about their
+              // own restrictions; the API ignores it on a shared table.
+              allowPersistent={!!jwt && !dinersParam}
+            />
+          ))}
 
-      {overriddenSections.length === 0 && (
-        <Text style={styles.empty}>No published items at this restaurant yet.</Text>
+          {overriddenSections.length === 0 && (
+            <Text style={styles.empty}>No published items at this restaurant yet.</Text>
+          )}
+        </>
       )}
     </ScrollView>
   );
@@ -313,7 +466,9 @@ function AllergenNotice() {
 }
 
 function FilterBadge({ filter }: { filter: FilterSummary }) {
-  const label = filterSourceLabel(filter);
+  // On a "who's eating" menu, the names say more than the source does.
+  const names = (filter.diners ?? []).map((d) => d.name);
+  const label = names.length > 0 ? `For ${names.join(', ')}` : filterSourceLabel(filter);
   return (
     <View style={styles.filterBadge} testID="filter-badge">
       <Text style={styles.filterText}>
@@ -463,9 +618,14 @@ function SectionBlock({
 }
 
 export function HiddenReasonChip({ reason }: { reason: HideReason }) {
+  // On a "who's eating" menu: whose restriction this is.
+  const who = reasonDinersLabel(reason);
   return (
     <View style={styles.chip} testID={`chip-${reason.kind}`}>
-      <Text style={styles.chipText}>{hiddenReasonLabel(reason)}</Text>
+      <Text style={styles.chipText}>
+        {hiddenReasonLabel(reason)}
+        {who ? ` · ${who}` : ''}
+      </Text>
     </View>
   );
 }
@@ -611,6 +771,16 @@ const styles = StyleSheet.create({
     fontSize: fontSize.lg,
     fontWeight: '700',
     color: colors.text,
+  },
+  tableNotice: {
+    borderRadius: radius.md,
+    backgroundColor: colors.biteLight,
+    paddingHorizontal: space['3'],
+    paddingVertical: space['2'],
+  },
+  tableNoticeText: {
+    color: colors.biteDark,
+    fontSize: fontSize.sm,
   },
   chip: {
     paddingHorizontal: space['2'],
