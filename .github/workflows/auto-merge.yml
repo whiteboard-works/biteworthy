@@ -2,15 +2,17 @@ name: Auto-merge
 
 # Realizes the auto-merge policy from docs/delivery-playbook.md.
 # Enables PR auto-merge (squash) when Codex has reviewed the current head
-# SHA with no unresolved P0/P1 threads (Dependabot patch/minor skip that
-# wait). Also publishes a commit status named exactly `codex-gate` on the
+# SHA with no unresolved P0/P1 threads (Dependabot patch/minor and
+# docs-only PRs skip that wait; see isExemptDocPath in the gate script).
+# Also publishes a commit status named exactly `codex-gate` on the
 # current head SHA so branch protection can require it — auto-merge alone
 # cannot: GitHub can squash before this job disarms a new push.
 #
 # Status states (context `codex-gate`):
 #   pending — Codex has not reviewed this head, unresolved P0/P1, draft,
 #             fork PR, or the gate has not finished evaluating
-#   success — decideAutoMerge.enable (including Dependabot patch/minor)
+#   success — decideAutoMerge.enable (including Dependabot patch/minor
+#             and docs-only PRs)
 #   failure — not used for waiting; prefer pending
 #
 # pull_request_target (not pull_request) so AUTOMERGE_TOKEN is available
