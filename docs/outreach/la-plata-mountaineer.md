@@ -9,11 +9,11 @@
 
 Hi [Editor first name],
 
-Wanted to share something I'm launching for the local community: BiteWorthy, a free app that lets people with dietary restrictions — celiac, allergies, vegan, etc. — scan any restaurant menu and see only what they can eat. Built it in Durango, launch beta covers 30 local restaurants.
+Wanted to share something I'm launching for the local community: BiteWorthy, a free app that lets people with dietary restrictions — celiac, allergies, vegan, etc. — scan any restaurant menu and see only what they can eat. Built it in Durango, launch beta covers 10 local restaurants.
 
-The community angle that might fit the Mountaineer: dining out is hard for a lot of people in town with allergies or specific diets, and a lot of independent restaurants don't have the bandwidth to maintain detailed allergen menus. BiteWorthy meets in the middle — the app reads the menu, applies the filter, shows what's safe with a *why*.
+The community angle that might fit the Mountaineer: dining out is hard for a lot of people in town with allergies or specific diets, and a lot of independent restaurants don't have the bandwidth to maintain detailed allergen menus. BiteWorthy meets in the middle — the app reads the menu, applies the filter, shows what fits your filter, and says *why* for anything it hides.
 
-Free, no ads, opt-in analytics. I built it solo here.
+Free, no ads, and analytics stay off in the mobile app until you turn them on (the web app honors Do Not Track). I built it solo while I lived in Durango; I'm in Salt Lake City now.
 
 Press kit (logo, screenshots, blurbs): https://bite-worthy.com/press
 

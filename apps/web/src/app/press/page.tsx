@@ -83,14 +83,14 @@ export default function PressPage(): ReactElement {
             {' '}(coming with Phase 5.9-wiring)
           </li>
           <li>App Store + Play Store listing copy lives in
-            {' '}<code>apps/mobile/store-listing/</code> (open-source, see GitHub).
+            {' '}<code>apps/mobile/store-listing/</code> (public, see GitHub).
           </li>
         </ul>
       </Section>
 
       <Section title="Founder">
         <p className="text-bw-base text-zinc-800">
-          Skylar Bolton &mdash; software engineer based in Durango, Colorado.
+          Skylar Bolton &mdash; software engineer based in Salt Lake City, Utah.
           {' '}<a href="https://github.com/whiteboard-works" className="underline">Whiteboard Works</a>.
         </p>
       </Section>
