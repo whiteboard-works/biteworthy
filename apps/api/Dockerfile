@@ -3,7 +3,7 @@
 #
 # Multi-stage:
 #   1. `base`  — common ENV + WORKDIR; the smallest layer both later
-#                stages share. ruby:3.3.6-slim matches .ruby-version.
+#                stages share. ruby:3.3.14-slim matches .ruby-version.
 #   2. `build` — installs OS build deps + gems + bootsnap precompiles.
 #                Throws away apt caches / .git so the final image is
 #                lean.
@@ -15,7 +15,7 @@
 # Both fly.toml processes (`app` = puma, `worker` = solid_queue:start)
 # share this image — the entrypoint just dispatches on argv.
 
-ARG RUBY_VERSION=3.3.6
+ARG RUBY_VERSION=3.3.14
 FROM docker.io/library/ruby:$RUBY_VERSION-slim AS base
 
 WORKDIR /rails

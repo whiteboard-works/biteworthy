@@ -6,7 +6,7 @@ Rules for every coding agent in this repository. This file is always loaded; ope
 
 ## What this is
 
-BiteWorthy ("scan any menu, see only what you can eat"): a pnpm 10 + Turborepo monorepo on Node 22. `apps/api` is Rails 8.1 on Ruby 3.3.6 and Postgres 16, its own Bundler tree outside the pnpm workspace; `apps/web` is Next.js 16 (port 3001, Vercel); `apps/mobile` is Expo SDK 56 (EAS); `packages/` holds `api-types`, `filter-engine`, `analytics`, `ui-tokens`, `eslint-config`, and `version-history`. `_legacy/` is the frozen 2020 Rails 4.2 app.
+BiteWorthy ("scan any menu, see only what you can eat"): a pnpm 10 + Turborepo monorepo on Node 22. `apps/api` is Rails 8.1 on Ruby 3.3.14 and Postgres 16, its own Bundler tree outside the pnpm workspace; `apps/web` is Next.js 16 (port 3001, Vercel); `apps/mobile` is Expo SDK 56 (EAS); `packages/` holds `api-types`, `filter-engine`, `analytics`, `ui-tokens`, `eslint-config`, and `version-history`. `_legacy/` is the frozen 2020 Rails 4.2 app.
 
 ## Commands
 
