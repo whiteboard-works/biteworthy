@@ -4,7 +4,7 @@ Read before touching `apps/api/app/models/item*.rb`, `Menus::*`, `TasteScoring`,
 
 ## Apps and packages
 
-- `apps/api`: Rails 8.1 (Ruby 3.3.6) JSON API on Postgres 16. Not in the pnpm workspace (`pnpm-workspace.yaml` lists `apps/web`, `apps/mobile`, `packages/*`), and it has no `package.json`. Postgres needs the `ltree`, `pg_trgm`, `pgcrypto`, and `citext` extensions; the first migration enables them, so the role needs `CREATE EXTENSION` the first time.
+- `apps/api`: Rails 8.1 (Ruby 3.3.14) JSON API on Postgres 16. Not in the pnpm workspace (`pnpm-workspace.yaml` lists `apps/web`, `apps/mobile`, `packages/*`), and it has no `package.json`. Postgres needs the `ltree`, `pg_trgm`, `pgcrypto`, and `citext` extensions; the first migration enables them, so the role needs `CREATE EXTENSION` the first time.
 - `apps/web`: Next.js 16 App Router + Tailwind 3. Dev port 3001.
 - `apps/mobile`: Expo SDK 56 + expo-router.
 - `packages/api-types`: TypeScript types generated from `docs/openapi.json`.
