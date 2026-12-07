@@ -45,6 +45,7 @@ export interface paths {
                                 created_at: string;
                             };
                             profile: Record<string, never> | null;
+                            diners: Record<string, never>[];
                             reviews: Record<string, never>[];
                             photo_submissions: Record<string, never>[];
                             suggestions: Record<string, never>[];
@@ -368,6 +369,7 @@ export interface paths {
                             city?: {
                                 /** Format: uuid */
                                 id?: string;
+                                slug?: string;
                                 name?: string;
                             } | null;
                             /** Format: uuid */
@@ -466,6 +468,8 @@ export interface paths {
                         phone?: string;
                         /** @enum {string} */
                         status?: "draft" | "published" | "closed";
+                        /** @description City slug or UUID. Must exist in the same state and country. The restaurant slug is unchanged. */
+                        city?: string;
                     };
                 };
             };
@@ -488,6 +492,7 @@ export interface paths {
                             city?: {
                                 /** Format: uuid */
                                 id?: string;
+                                slug?: string;
                                 name?: string;
                             } | null;
                             /** Format: uuid */
@@ -509,7 +514,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description immutable slug change or invalid status */
+                /** @description immutable slug change, invalid status, unknown city, or city in another state */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -1287,6 +1292,7 @@ export interface paths {
                                 city?: {
                                     /** Format: uuid */
                                     id?: string;
+                                    slug?: string;
                                     name?: string;
                                 } | null;
                                 /** Format: uuid */
@@ -5069,6 +5075,274 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/profile/diners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The people the caller orders for, oldest first
+         * @description Diners are saved on the caller's account only. Filter a menu for them with `?diners=` on the restaurant items endpoints.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    Authorization: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description the caller's diners and the per-account cap */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            diners: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                /** @enum {string} */
+                                strictness: "relaxed" | "balanced" | "strict";
+                                avoid_ingredient_ids: string[];
+                                avoid_tag_ids: string[];
+                                avoid_ingredients: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    slug: string;
+                                    name: string;
+                                }[];
+                                avoid_tags: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    slug: string;
+                                    name: string;
+                                    family: string;
+                                }[];
+                            }[];
+                            max: number;
+                        };
+                    };
+                };
+                /** @description not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        /** Save a diner */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    Authorization: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        /** @enum {string} */
+                        strictness?: "relaxed" | "balanced" | "strict";
+                        avoid_ingredient_ids?: string[];
+                        avoid_tag_ids?: string[];
+                        /** @description A BiteWorthy share link the diner sent the caller: a filter link (`?p=`, or the token alone) or a diet link (`?profile=`). What it avoids, folded back to the nodes that cover it, and its strictness are saved for the diner in place of any sent alongside. An expired, out-of-date or filterless link is a 422 whose `error` is written for the person. */
+                        share_link?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description the saved diner */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** @enum {string} */
+                            strictness: "relaxed" | "balanced" | "strict";
+                            avoid_ingredient_ids: string[];
+                            avoid_tag_ids: string[];
+                            avoid_ingredients: {
+                                /** Format: uuid */
+                                id: string;
+                                slug: string;
+                                name: string;
+                            }[];
+                            avoid_tags: {
+                                /** Format: uuid */
+                                id: string;
+                                slug: string;
+                                name: string;
+                                family: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description blank or duplicate name, unknown avoid id, expired or invalid share link, or the account is at its cap */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile/diners/{id}": {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path: {
+                /** Format: uuid */
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a diner */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    Authorization: string;
+                };
+                path: {
+                    /** Format: uuid */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description not one of the caller's diners */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Edit a diner (avoid lists are replaced wholesale)
+         * @description Avoid lists can be sent wholesale, or changed with `add_avoid_*` / `remove_avoid_*`, which apply to the list as stored now. An editor holding a copy loaded earlier should use the second. Sending one list both ways is a 422.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    Authorization: string;
+                };
+                path: {
+                    /** Format: uuid */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        name?: string;
+                        /** @enum {string} */
+                        strictness?: "relaxed" | "balanced" | "strict";
+                        avoid_ingredient_ids?: string[];
+                        avoid_tag_ids?: string[];
+                        add_avoid_ingredient_ids?: string[];
+                        remove_avoid_ingredient_ids?: string[];
+                        add_avoid_tag_ids?: string[];
+                        remove_avoid_tag_ids?: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description the updated diner */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** @enum {string} */
+                            strictness: "relaxed" | "balanced" | "strict";
+                            avoid_ingredient_ids: string[];
+                            avoid_tag_ids: string[];
+                            avoid_ingredients: {
+                                /** Format: uuid */
+                                id: string;
+                                slug: string;
+                                name: string;
+                            }[];
+                            avoid_tags: {
+                                /** Format: uuid */
+                                id: string;
+                                slug: string;
+                                name: string;
+                                family: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description not one of the caller's diners */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description a list sent both wholesale and as add_/remove_, or an unknown id */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/api/v1/profile/favorites": {
         parameters: {
             query?: never;
@@ -5810,6 +6084,8 @@ export interface paths {
                 strictness?: "relaxed" | "balanced" | "strict";
                 /** @description A share token minted by `encodeProfileToken`, carrying the sharer's avoid lists and strictness. Takes precedence over `profile`; a signed-in caller's own avoids are added on top, never dropped. Refused with 422 when it is malformed, expired, or refers to an ingredient or tag that no longer exists — the last because the response would otherwise be labelled `source: "profile_token"` over a menu nothing was filtered out of. */
                 profile_token?: string;
+                /** @description Who the menu is for: comma-separated diner ids from `/api/v1/profile/diners`, with `me` for the caller. The avoid lists of everyone named are combined and the strictest setting applies (`strictness` can raise it, not lower it); leaving out `me` leaves out the caller's own avoids and taste ranking. Signed-in only (401 otherwise); 404 when an id is not one of the caller's diners, rather than filtering without them. */
+                diners?: string;
             };
             header?: never;
             path: {
@@ -5831,6 +6107,8 @@ export interface paths {
                     strictness?: "relaxed" | "balanced" | "strict";
                     /** @description A share token minted by `encodeProfileToken`, carrying the sharer's avoid lists and strictness. Takes precedence over `profile`; a signed-in caller's own avoids are added on top, never dropped. Refused with 422 when it is malformed, expired, or refers to an ingredient or tag that no longer exists — the last because the response would otherwise be labelled `source: "profile_token"` over a menu nothing was filtered out of. */
                     profile_token?: string;
+                    /** @description Who the menu is for: comma-separated diner ids from `/api/v1/profile/diners`, with `me` for the caller. The avoid lists of everyone named are combined and the strictest setting applies (`strictness` can raise it, not lower it); leaving out `me` leaves out the caller's own avoids and taste ranking. Signed-in only (401 otherwise); 404 when an id is not one of the caller's diners, rather than filtering without them. */
+                    diners?: string;
                 };
                 header?: never;
                 path: {
@@ -5855,12 +6133,17 @@ export interface paths {
                             restaurant_id: string;
                             filter: {
                                 /** @enum {string} */
-                                source?: "none" | "preset" | "user_profile" | "profile_token";
+                                source?: "none" | "preset" | "user_profile" | "profile_token" | "diners";
                                 preset_slug?: string | null;
                                 /** @enum {string} */
                                 strictness?: "relaxed" | "balanced" | "strict";
                                 avoid_ingredient_ids?: string[];
                                 avoid_tag_ids?: string[];
+                                /** @description Who the menu was filtered for; empty unless `diners` was sent */
+                                diners?: {
+                                    id: string;
+                                    name: string;
+                                }[];
                             };
                             items: {
                                 /** Format: uuid */
@@ -5890,6 +6173,11 @@ export interface paths {
                                     tag_family?: string | null;
                                     /** @enum {string} */
                                     confidence?: "confirmed" | "suggested" | "inferred";
+                                    /** @description Only when `diners` was sent: whose restriction this is. Empty when it came from the preset, share link, or `strictness` param instead. */
+                                    diners?: {
+                                        id: string;
+                                        name: string;
+                                    }[];
                                 }[];
                                 taste_score?: number | null;
                                 taste_reasons?: {
@@ -5904,6 +6192,15 @@ export interface paths {
                                 }[];
                             }[];
                         };
+                    };
+                };
+                /** @description `diners` sent without signing in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
                     };
                 };
                 /** @description restaurant not found, not published, or unknown profile slug */
@@ -5939,6 +6236,8 @@ export interface paths {
                 profile?: string;
                 /** @description A share token (see the list endpoint). A signed-in caller's own avoids are added on top, never dropped. */
                 profile_token?: string;
+                /** @description Who the menu is for: comma-separated diner ids from `/api/v1/profile/diners`, with `me` for the caller. The avoid lists of everyone named are combined and the strictest setting applies (`strictness` can raise it, not lower it); leaving out `me` leaves out the caller's own avoids and taste ranking. Signed-in only (401 otherwise); 404 when an id is not one of the caller's diners, rather than filtering without them. */
+                diners?: string;
             };
             header?: never;
             path: {
@@ -5960,6 +6259,8 @@ export interface paths {
                     profile?: string;
                     /** @description A share token (see the list endpoint). A signed-in caller's own avoids are added on top, never dropped. */
                     profile_token?: string;
+                    /** @description Who the menu is for: comma-separated diner ids from `/api/v1/profile/diners`, with `me` for the caller. The avoid lists of everyone named are combined and the strictest setting applies (`strictness` can raise it, not lower it); leaving out `me` leaves out the caller's own avoids and taste ranking. Signed-in only (401 otherwise); 404 when an id is not one of the caller's diners, rather than filtering without them. */
+                    diners?: string;
                 };
                 header?: never;
                 path: {

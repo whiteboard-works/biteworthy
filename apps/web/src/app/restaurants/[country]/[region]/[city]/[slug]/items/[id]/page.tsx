@@ -8,15 +8,23 @@ import {
   type RestaurantItem,
   type Strictness,
 } from '../../../../../../../../lib/restaurants';
+import { ApiError } from '../../../../../../../../lib/api';
+import { pruneSelection, sameSelection, selectionParam } from '../../../../../../../../lib/diners';
+import {
+  fetchDinersServer,
+  readSelectionCookie,
+  readStrictnessCookie,
+} from '../../../../../../../../lib/diners-server';
 import { fetchReviewsServer, type ReviewsResponse } from '../../../../../../../../lib/reviews';
 import { getServerJwt, getServerUserId } from '../../../../../../../../lib/server-auth';
 import { edgeHeaders } from '../../../../../../../../lib/edge-headers';
 import { toQueryString } from '../../../../../../../../lib/query-string';
-import { isCanonicalPath } from '../../../../../../../../lib/restaurant-path';
+import { locationRedirectKind } from '../../../../../../../../lib/restaurant-path';
 import FavoriteDishButton from './_FavoriteDishButton';
 import DetectedIngredients from './_DetectedIngredients';
 import { DishPhotoOffer } from './_DishPhotoOffer';
 import { ReviewsClient } from './ReviewsClient';
+import { HiddenReasonChip } from '../../SectionList';
 import { SuggestFixClient } from './SuggestFixClient';
 
 /**
@@ -29,7 +37,11 @@ import { SuggestFixClient } from './SuggestFixClient';
  * static parts.
  */
 type Params = { country: string; region: string; city: string; slug: string; id: string };
-type Search = { profile?: string | string[]; strictness?: string | string[]; addPhoto?: string | string[] };
+type Search = {
+  profile?: string | string[];
+  strictness?: string | string[];
+  addPhoto?: string | string[];
+};
 
 const STRICTNESS: readonly Strictness[] = ['relaxed', 'balanced', 'strict'];
 function parseStrictness(raw: string | string[] | undefined): Strictness | null {
@@ -51,29 +63,62 @@ export default async function ItemDetailPage({
   const { profile, strictness: rawStrictness, addPhoto: rawAddPhoto } = search;
   const presetSlug = (Array.isArray(profile) ? profile[0] : profile) ?? null;
   const addPhoto = (Array.isArray(rawAddPhoto) ? rawAddPhoto[0] : rawAddPhoto) === '1';
-  // The chat's results pane links here under the strictness the assistant
-  // read the menu with; the server decides status under the same one.
-  const strictness = parseStrictness(rawStrictness);
-
   // The JWT lets fetchItem populate `favorited` for the save button;
   // anonymous callers still render (favorited defaults false, button hidden).
   const jwt = await getServerJwt();
   const edge = await edgeHeaders();
+  // The chat's results pane links here under the strictness the assistant
+  // read the menu with. Otherwise it is whatever this restaurant's menu
+  // was toggled to, so a dish hidden there as unconfirmed is not shown
+  // here as fine.
+  const strictness = parseStrictness(rawStrictness) ?? (await readStrictnessCookie(slug));
+  // "Who's eating", as picked on the menu. Read from the same cookie the
+  // menu uses rather than from the link, so it survives the back link, a
+  // sign-in round trip, and a reload alike. Diners belong to an account,
+  // so a leftover table is ignored signed out.
+  const table = jwt ? await readSelectionCookie() : null;
+  const diners = table ? (selectionParam(table) ?? null) : null;
+  const itemOpts = { jwt: jwt ?? undefined, presetSlug, strictness, edgeHeaders: edge };
+  // Who the verdict on this page ends up being for. Starts as the picked
+  // table; shrinks only if someone in it has since been deleted.
+  let activeDiners = diners;
+  let dinersDropped = false;
   const [restaurant, item, initialReviews, currentUserId] = await Promise.all([
     fetchRestaurant(slug, { edgeHeaders: edge }).catch(() => null),
-    fetchItem(slug, id, { jwt: jwt ?? undefined, presetSlug, strictness, edgeHeaders: edge }).catch(
-      () => null,
-    ),
+    fetchItem(slug, id, { ...itemOpts, diners })
+      // A 404 with a table picked can mean one of them was deleted
+      // since. Check that it is so, then answer for whoever is left —
+      // not for the reader alone, which would wave through a dish a
+      // surviving diner must avoid — and say so. Any other failure stays
+      // a failure rather than quietly answering for a different table.
+      .catch(async (e) => {
+        const linked = table;
+        if (!linked || !jwt || !(e instanceof ApiError) || e.status !== 404) return null;
+        const saved = await fetchDinersServer(jwt, edge).catch(() => null);
+        const kept = saved ? pruneSelection(linked, saved) : null;
+        // Not a length check: a lone deleted diner prunes to the reader.
+        if (!kept || sameSelection(kept, linked)) return null;
+
+        const survivors = selectionParam(kept) ?? null;
+        const answer = await fetchItem(slug, id, { ...itemOpts, diners: survivors });
+        dinersDropped = true;
+        activeDiners = survivors;
+        return answer;
+      })
+      .catch(() => null),
     fetchReviewsServer(id, edge).catch(() => null),
     getServerUserId(),
   ]);
 
   if (!restaurant || !item) notFound();
 
-  // Same rule as the menu page: a stale location in the URL 301s to the
-  // canonical one, so a dish has one indexable address.
-  if (!isCanonicalPath(restaurant.web_path, { country, region, city, slug })) {
-    permanentRedirect(`${restaurant.web_path}/items/${id}${toQueryString(search)}` as Route);
+  // Same rule as the menu page: a stale location in the URL redirects
+  // to the canonical one, so a dish has one indexable address.
+  const locationKind = locationRedirectKind(restaurant.web_path, { country, region, city, slug });
+  if (locationKind) {
+    const target = `${restaurant.web_path}/items/${id}${toQueryString(search)}` as Route;
+    if (locationKind === 'temporary') redirect(target);
+    permanentRedirect(target);
   }
 
   if (addPhoto && currentUserId == null) {
@@ -88,6 +133,8 @@ export default async function ItemDetailPage({
       initialReviews={initialReviews ?? emptyReviews(id)}
       currentUserId={currentUserId}
       presetSlug={presetSlug}
+      diners={activeDiners}
+      dinersDropped={dinersDropped}
       addPhoto={addPhoto}
     />
   );
@@ -99,6 +146,8 @@ function Page({
   initialReviews,
   currentUserId,
   presetSlug,
+  diners,
+  dinersDropped,
   addPhoto,
 }: {
   restaurant: Restaurant;
@@ -106,6 +155,10 @@ function Page({
   initialReviews: ReviewsResponse;
   currentUserId: string | null;
   presetSlug: string | null;
+  /** Who's eating, as picked on the menu (`?diners=` form), or null for the reader alone. */
+  diners: string | null;
+  /** The picked table named a diner who no longer exists and was left out. */
+  dinersDropped: boolean;
   addPhoto: boolean;
 }) {
   const photoSrc = item.photo_urls?.full || item.photo_url;
@@ -122,6 +175,37 @@ function Page({
         </Link>
       </p>
       <h1 className="mt-bw-2 text-bw-3xl font-bold">{item.name}</h1>
+      {dinersDropped && (
+        <p
+          role="note"
+          data-testid="diners-dropped-notice"
+          className="mt-bw-3 rounded-bw-md bg-bite-light px-bw-3 py-bw-2 text-bw-sm text-bite-dark"
+        >
+          Someone picked for this menu is no longer saved, so this page is checked for{' '}
+          <strong>{diners ? 'everyone else you picked' : 'you alone'}</strong>.
+        </p>
+      )}
+      {/* The server's verdict, as on the menu. Without it a dish hidden
+          for someone's allergy looks the same here as one that passed. */}
+      {item.status === 'hidden' && (
+        <div
+          role="note"
+          data-testid="dish-hidden-verdict"
+          className="mt-bw-3 rounded-bw-md border border-warn/40 bg-warn/10 p-bw-3 text-bw-sm text-zinc-800"
+        >
+          <strong>{diners ? 'Hidden for the people you picked.' : 'Hidden by your filter.'}</strong>
+          <div className="mt-bw-2 flex flex-wrap gap-bw-1">
+            {item.reasons.map((reason, idx) => (
+              <HiddenReasonChip key={idx} reason={reason} />
+            ))}
+          </div>
+        </div>
+      )}
+      {diners && item.status !== 'hidden' && (
+        <p className="mt-bw-2 text-bw-sm text-zinc-500" data-testid="diners-context">
+          Checked for the people you picked under &ldquo;Who&rsquo;s eating?&rdquo;
+        </p>
+      )}
       {item.description && <p className="mt-bw-2 text-bw-base text-zinc-700">{item.description}</p>}
 
       {photoSrc && (

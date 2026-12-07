@@ -1,5 +1,21 @@
 [
   {
+    "version": "2026.12.5",
+    "date": "2026-12-05",
+    "notes": [
+      "People you order for: save your family and friends on your own account, each with what they avoid, then tap who's eating on any menu to see only what everyone at the table can have. Hidden dishes say whose restriction it is. On the website and in the app.",
+      "Add a friend by pasting the filter link they sent you, and what they avoid comes in with it."
+    ]
+  },
+  {
+    "version": "2026.11.29",
+    "date": "2026-11-29",
+    "notes": [
+      "On the website's restaurant list you can filter by city, tap Near me to sort the nearest first and see distances, and load more restaurants as you go; your location never leaves your browser.",
+      "Fixed: on a phone, the admin menu editor's Delete button was cut off the edge of each dish; the row's actions now wrap, and a dish's status shows once."
+    ]
+  },
+  {
     "version": "2026.10.12",
     "date": "2026-10-12",
     "notes": [

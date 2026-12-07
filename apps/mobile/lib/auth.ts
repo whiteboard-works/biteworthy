@@ -13,6 +13,7 @@
  * The store is mocked module-level in tests so this stays jest-pure.
  */
 import * as SecureStore from 'expo-secure-store';
+import { clearSelection } from './diner-selection';
 
 // The auth user shape is the codegen'd contract — import it from
 // @biteworthy/api-types rather than re-declaring.
@@ -61,12 +62,17 @@ export async function getUserId(): Promise<string | null> {
   }
 }
 
+// The remembered "who's eating" table names one account's diners. It is
+// dropped whenever the session changes hands, so the next person on this
+// device never starts on a table that is not theirs.
 export async function setJwt(token: string): Promise<void> {
   await SecureStore.setItemAsync(TOKEN_KEY, token);
+  await clearSelection();
 }
 
 export async function clearJwt(): Promise<void> {
   await SecureStore.deleteItemAsync(TOKEN_KEY);
+  await clearSelection();
 }
 
 export interface AuthOptions {

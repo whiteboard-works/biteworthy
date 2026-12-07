@@ -35,6 +35,23 @@ export async function fetchChatNotes(jwt: string, opts: FetchOptions = {}): Prom
   return body.chat_notes;
 }
 
+/**
+ * Whether the caller has accepted the allergen disclaimer (legal E1).
+ * Onboarding records it; a diner's avoid list is offered only after.
+ */
+export async function fetchDisclaimerAccepted(
+  jwt: string,
+  opts: FetchOptions = {},
+): Promise<boolean> {
+  const { fetchImpl = fetch } = opts;
+  const res = await fetchImpl(`${API_BASE}/api/v1/profile`, {
+    headers: { Authorization: `Bearer ${jwt}` },
+  });
+  if (!res.ok) throw new ProfileError(res.status, `fetchProfile failed: ${res.status}`);
+  const body = (await res.json()) as { disclaimer_acknowledged_at: string | null };
+  return Boolean(body.disclaimer_acknowledged_at);
+}
+
 /** Saves the notes (the server trims; blank clears) and returns what it stored. */
 export async function saveChatNotes(
   notes: string,

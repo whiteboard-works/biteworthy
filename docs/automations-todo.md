@@ -23,6 +23,10 @@ Status legend: `[ ]` queued · `[~]` in progress · `[x]` done · `[B]` blocked 
    `javascript-typescript`, `ruby` (check-run names, not the
    "workflow / job-id" form). `strict` is off; admins not enforced.
    Verified working: red dependabot PRs are now blocked from merging.
+   **Human follow-up:** add `codex-gate` (commit status from
+   `auto-merge.yml`) to that same rule after the status-posting workflow
+   is on `master` — Settings → Branches → master. Do not require it
+   before the status exists or open PRs cannot satisfy it.
 3. [x] **Nightly full-suite CI on master** — done in #278
    (`.github/workflows/ci-nightly.yml`, 09:00 UTC + workflow_dispatch;
    on failure opens/updates an issue labeled `ci-nightly` mentioning
@@ -39,12 +43,13 @@ Status legend: `[ ]` queued · `[~]` in progress · `[x]` done · `[B]` blocked 
 ## P1 — dependency hygiene
 
 5. [x] **Dependabot ignore rules for Expo-managed packages** — done in
-   #279 (12 ignore patterns; the `expo` group removed). Note:
-   `react`/`react-dom` are deliberately NOT ignored (web needs them);
-   accepted residual risk — required checks + the renderer-sync step in
-   the align workflow now catch a bad bump. Painfully validated: #276
-   (an expo-group bump) merged minutes BEFORE the ignores landed,
-   re-broke mobile, and was cleaned up by #292.
+   #279 (12 ignore patterns; the `expo` group removed). `babel-preset-expo`
+   was a glob miss (`expo-*` does not match it) and got its own ignore
+   after #993/#1006. Note: `react`/`react-dom` are deliberately NOT
+   ignored (web needs them); accepted residual risk — required checks +
+   the renderer-sync step in the align workflow now catch a bad bump.
+   Painfully validated: #276 (an expo-group bump) merged minutes BEFORE
+   the ignores landed, re-broke mobile, and was cleaned up by #292.
 6. [x] **Monthly Expo SDK alignment workflow** — done in #283
    (`.github/workflows/expo-align.yml`), patched in #292 after its
    first dispatched run correctly caught — but couldn't fix — the

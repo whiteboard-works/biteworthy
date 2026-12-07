@@ -45,20 +45,43 @@ export type ItemStatus = 'visible' | 'hidden';
  * so the UI chip is a pure render — the client never has to look up
  * names separately.
  */
-export type HideReason =
-  | {
-      kind: 'avoid_ingredient';
-      ingredient_id: string;
-      ingredient_name: string | null;
-      ingredient_family: string | null;
-    }
-  | {
-      kind: 'avoid_tag';
-      tag_id: string;
-      tag_name: string | null;
-      tag_family: string | null;
-    }
-  | { kind: 'unconfirmed_strict'; confidence: string };
+/**
+ * Who a menu was filtered for: a saved diner, or `id: 'me'` for the
+ * signed-in caller. Only present when the menu was requested with
+ * `?diners=`.
+ */
+export interface DinerLabel {
+  id: string;
+  name: string;
+}
+
+/** The caller's own entry in a diners selection. */
+export const DINER_ME = 'me';
+
+/**
+ * On a `?diners=` menu, whose restriction this reason is. Empty when it
+ * came from the preset, share link, or strictness toggle instead.
+ */
+interface ReasonAttribution {
+  diners?: DinerLabel[];
+}
+
+export type HideReason = ReasonAttribution &
+  (
+    | {
+        kind: 'avoid_ingredient';
+        ingredient_id: string;
+        ingredient_name: string | null;
+        ingredient_family: string | null;
+      }
+    | {
+        kind: 'avoid_tag';
+        tag_id: string;
+        tag_name: string | null;
+        tag_family: string | null;
+      }
+    | { kind: 'unconfirmed_strict'; confidence: string }
+  );
 
 /**
  * Minimum item shape the filter operates on. The Rails serializer
@@ -111,8 +134,18 @@ export function hiddenReasonLabel(reason: HideReason): string {
   }
 }
 
+/**
+ * "Max, You" for a reason on a `?diners=` menu, or null when the reason
+ * names nobody (not a diners menu, or it came from the preset / share
+ * link / strictness toggle).
+ */
+export function reasonDinersLabel(reason: HideReason): string | null {
+  if (!reason.diners || reason.diners.length === 0) return null;
+  return reason.diners.map((d) => d.name).join(', ');
+}
+
 /** Where the applied menu filter came from — mirrors `Menus::Filter#source`. */
-export type FilterSource = 'none' | 'preset' | 'user_profile' | 'profile_token';
+export type FilterSource = 'none' | 'preset' | 'user_profile' | 'profile_token' | 'diners';
 
 /**
  * Badge label for the applied filter. An exhaustive Record on purpose:
@@ -129,6 +162,7 @@ export function filterSourceLabel(filter: {
     preset: `Preset · ${filter.preset_slug ?? 'unknown'}`,
     user_profile: 'Your saved profile',
     profile_token: 'Shared filter',
+    diners: 'Your diners',
   };
   return labels[filter.source];
 }

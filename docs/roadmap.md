@@ -27,15 +27,28 @@ Biteworthy launched as Durango-only; Salt Lake City is next.
 
 - [x] Add cities (admin: `create_city` tool, `/admin/cities`) and add restaurants from the web (`/restaurants/new`); `list_cities` lets the chat find a city with nothing published yet.
 - [x] Location URLs: `/restaurants/usa/colorado/durango/<slug>`, computed once in `Restaurant#web_path`, with 301s from every old `/restaurants/<slug>` shape.
+- [x] Admin city reassignment (WBW-247): `PATCH /admin/restaurants/:id` and the MCP admin tools (`edit_restaurant`, `update_restaurant`, `edit_place`) accept a city slug or id in the same state/country; the restaurant slug stays put so the old city path 307s (city assignment is reversible).
 - [x] Home city on the profile (`set_home_city`, settings picker): "what's nearby" in chat defaults `search_restaurants` to it. Plan: [`docs/plans/profile-location.md`](plans/profile-location.md).
 - [x] Location P2 (web) — "Use my location" in the chat header (moved out of the composer so the input has room on a phone); the device location rides one turn into the tool context (never the prompt, profile, or transcript) and `search_restaurants near_me: true` sorts by distance. Plan: [`docs/plans/profile-location.md`](plans/profile-location.md).
 - [ ] Location P2 follow-ups — production count of published addresses with coordinates (backfill if thin), distance in the results pane's `restaurants` kind, mobile `expo-location` behind the same `near_me`.
+
+## Diners: family mode (shipped 2026-12-05; one follow-up open)
+
+Save the people you order for (spouse, kids, a friend) and switch a menu
+between them, or filter it for several at once. Diners live on one account
+only; there is no user search or account linking.
+
+- [x] API — `diners` table, `/api/v1/profile/diners` CRUD, `?diners=` on the items endpoints (union of avoid lists, strictest setting, per-reason attribution), account export + deletion.
+- [x] Web — "People you order for" in account settings (add, rename, strictness, avoids, apply a diet, remove); "Who's eating?" on the menu page, remembered per browser, with each hidden reason naming whose restriction it is. `/privacy` covers health data entered about other people, children included.
+- [x] Mobile — Settings → People you order for (add, rename, strictness, avoids, add a diet, remove), and "Who's eating?" on the menu screen. The table is remembered on the device and cleared when the session changes hands.
+- [x] Add a friend by pasting their share link: `POST /api/v1/profile/diners` takes `share_link` and saves the link's avoid lists and strictness for the new diner; a field for it on the web and mobile add forms.
+- [ ] Follow-up: `get_menu` (chat/MCP) takes diners.
 
 ## Import-flow hardening (active, 2026-10-12)
 
 An agent-driven import of Riverton restaurants over MCP found the places the scan-to-menu flow showed an unsafe dish as safe, failed without saying why, or doubled a menu. Plan and checklist: [`docs/plans/import-flow-hardening.md`](plans/import-flow-hardening.md).
 
-- [x] Allergen safety fixes: invented-slug fallback, compound-sauce implications (resolve, gap-fill, accept, backfill), cheese/olives/false-friend matching, honest staged edits (#906–#916).
+- [x] Allergen safety fixes: invented-slug fallback, compound-sauce implications (resolve, gap-fill, accept, backfill), cheese/olives/false-friend matching, honest staged edits (#906–#916); catalog follow-up for hard sodas as beer, named-nut aliases, and offer-before-claim (#923, #925). Post-merge Codex on #925: accepted/rejected hard-soda payloads and the nut-node alias guard. Laan Thai (WBW-243–246 / #1021): published edits re-derive allergens on name/description/ingredient changes; egg noodles/wonton wrappers derive contains-egg; beer/ale always derive contains-gluten (no name exemption; live-row backfills, including drafts); rice/glass noodles beat generic wheat pasta; rice paper drops spring-roll wheat only with wrap words and no other wheat keyword; `promote!` re-derives stale staged allergen tags.
 - [x] Scan reliability: visible-text URL scans, honest timing, no duplicate dishes from parallel scans (#911, #913, #917–#919).
 - [ ] Run the sauce-allergen backfill in production (human).
 - [ ] Constrain gap-fill output (needs the cassette re-recorded with a live key, human).
