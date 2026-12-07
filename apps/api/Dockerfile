@@ -3,7 +3,10 @@
 #
 # Multi-stage:
 #   1. `base`  — common ENV + WORKDIR; the smallest layer both later
-#                stages share. ruby:3.3.6-slim matches .ruby-version.
+#                stages share. ruby:3.3.14-slim-bookworm matches
+#                .ruby-version. Pin the Debian release: plain `-slim`
+#                is trixie from 3.3.14 (3.3.6-slim was bookworm), which
+#                would move every apt package below to a newer release.
 #   2. `build` — installs OS build deps + gems + bootsnap precompiles.
 #                Throws away apt caches / .git so the final image is
 #                lean.
@@ -15,8 +18,8 @@
 # Both fly.toml processes (`app` = puma, `worker` = solid_queue:start)
 # share this image — the entrypoint just dispatches on argv.
 
-ARG RUBY_VERSION=3.3.6
-FROM docker.io/library/ruby:$RUBY_VERSION-slim AS base
+ARG RUBY_VERSION=3.3.14
+FROM docker.io/library/ruby:$RUBY_VERSION-slim-bookworm AS base
 
 WORKDIR /rails
 
