@@ -43,6 +43,12 @@ on:
       - '.github/workflows/auto-merge.yml'
       - '.github/scripts/codex-auto-merge-gate.mjs'
       - '.github/scripts/codex-auto-merge-gate.test.mjs'
+  # GitHub stopped starting pull_request_target workflows in public repos on
+  # 2026-12-02, so opened / synchronize / ready_for_review no longer reach the
+  # gate. The `sweep` job below dispatches it for every open PR whose head has
+  # no `codex-gate` status yet (a new PR, a new push, a draft marked ready).
+  schedule:
+    - cron: '*/10 * * * *'
   workflow_dispatch:
     inputs:
       pr_number:
@@ -65,6 +71,37 @@ permissions:
   statuses: write
 
 jobs:
+  # A head with no `codex-gate` status has never been evaluated. Its required
+  # check is missing, so it cannot merge before this runs; this only makes
+  # sure it gets evaluated without waiting for a comment or review.
+  sweep:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      pull-requests: read
+      statuses: read
+    steps:
+      - name: Dispatch the gate for unevaluated heads
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api "repos/${REPO}/pulls?state=open&base=master&per_page=100" \
+            --jq '.[] | select(.draft | not) | "\(.number) \(.head.sha)"' |
+          while read -r number sha; do
+            seen="$(gh api "repos/${REPO}/commits/${sha}/statuses?per_page=100" \
+              --jq '[.[] | select(.context == "codex-gate")] | length')"
+            if [ "${seen}" != "0" ]; then
+              continue
+            fi
+            echo "evaluating #${number} (${sha})"
+            gh api --method POST "repos/${REPO}/actions/workflows/auto-merge.yml/dispatches" \
+              -f ref=master -f "inputs[pr_number]=${number}" -f "inputs[dry_run]=false"
+          done
+
   test:
     if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -122,6 +159,7 @@ jobs:
     # stays off because decideAutoMerge.enable is false for drafts.
     if: >
       github.event_name != 'pull_request'
+      && github.event_name != 'schedule'
       && (github.event_name != 'issue_comment' || github.event.issue.pull_request)
     runs-on: ubuntu-latest
     timeout-minutes: 5
