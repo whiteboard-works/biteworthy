@@ -16,6 +16,8 @@ permissions:
 
 jobs:
   label:
+    # A fork PR gets a read-only token on pull_request, so labelling it would fail.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/labeler@v7
