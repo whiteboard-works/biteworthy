@@ -54,8 +54,9 @@ updates:
         update-types: ["version-update:semver-major"]
     groups:
       # sdk-logs, resources and the exporter pin each other's exact versions,
-      # and @opentelemetry/api must sit in sdk-logs' peer range. A lone bump
-      # (#1017) broke the web tests, so they move together.
+      # and @opentelemetry/api must sit in sdk-logs' peer range (web pins it
+      # to ~1.10 for that). A lone exporter bump (#1017) broke the web tests;
+      # grouping keeps companion releases in one PR, and CI still has to pass.
       opentelemetry:
         patterns: ["@opentelemetry/*"]
       types:
