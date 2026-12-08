@@ -70,7 +70,7 @@ gem "mcp", "~> 1.11"
 # over OTLP and are loaded by posthog-rails only when log forwarding is on,
 # hence `require: false`.
 gem "posthog-ruby", "~> 3.35"
-gem "posthog-rails", "~> 3.26"
+gem "posthog-rails", "~> 3.28"
 gem "opentelemetry-sdk", "~> 1.13", require: false
 gem "opentelemetry-logs-sdk", "~> 0.8.1", require: false
 gem "opentelemetry-exporter-otlp-logs", "~> 0.7.1", require: false
