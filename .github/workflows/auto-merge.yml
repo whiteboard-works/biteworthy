@@ -15,16 +15,17 @@ name: Auto-merge
 #             and docs-only PRs)
 #   failure — not used for waiting; prefer pending
 #
-# pull_request_target (not pull_request) so AUTOMERGE_TOKEN is available
-# and the workflow file + gate script come from the base/default branch,
-# not the PR head. A same-repo PR cannot rewrite the gate and then run
-# the rewrite with secrets. That also means this file's status posting
-# only starts after it merges to master.
+# The gate always runs the workflow file and gate script from the default
+# branch with AUTOMERGE_TOKEN, never the PR head, so a same-repo PR cannot
+# rewrite the gate and then run the rewrite with secrets. That also means
+# this file's status posting only starts after it merges to master.
 #
-# On synchronize the first mutating step posts `pending` on the NEW head
-# (before checkout) so a fresh push can never be satisfied by an old SHA.
-# Then it disarms auto-merge so a new commit cannot merge on the previous
-# SHA's already-green checks before Codex sees it.
+# GitHub stopped starting pull_request_target workflows in public repos on
+# 2026-12-02. New PRs and new pushes now reach the gate through the `sweep`
+# job (every 10 minutes); until then a new head has no `codex-gate`, which
+# branch protection requires, so it cannot merge on the previous SHA's
+# checks. The pull_request_target steps below (post `pending` on a new
+# head, then disarm) only run if that event is allowed again.
 
 on:
   pull_request_target:
@@ -43,6 +44,12 @@ on:
       - '.github/workflows/auto-merge.yml'
       - '.github/scripts/codex-auto-merge-gate.mjs'
       - '.github/scripts/codex-auto-merge-gate.test.mjs'
+  # GitHub stopped starting pull_request_target workflows in public repos on
+  # 2026-12-02, so opened / synchronize / ready_for_review no longer reach the
+  # gate. The `sweep` job below dispatches it for every open PR whose head has
+  # no `codex-gate` status yet (a new PR, a new push, a draft marked ready).
+  schedule:
+    - cron: '*/10 * * * *'
   workflow_dispatch:
     inputs:
       pr_number:
@@ -65,8 +72,48 @@ permissions:
   statuses: write
 
 jobs:
+  # Stands in for pull_request_target's opened / synchronize / reopened /
+  # ready_for_review. A head with no `codex-gate` has never been evaluated;
+  # its required check is missing, so it cannot merge before this runs.
+  sweep:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      pull-requests: read
+      statuses: read
+    steps:
+      - name: Dispatch the gate for heads that need it
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          gh api --paginate "repos/${REPO}/pulls?state=open&base=master&per_page=100" \
+            --jq '.[] | select(.draft | not) | "\(.number) \(.head.sha) \(.auto_merge != null)"' |
+          while read -r number sha armed; do
+            if ! latest="$(gh api "repos/${REPO}/commits/${sha}/statuses?per_page=100" \
+              --jq '[.[] | select(.context == "codex-gate")][0] | if . == null then "none" else "\(.state) \(.description)" end')"; then
+              echo "::warning::could not read codex-gate on #${number}"
+              continue
+            fi
+            case "${latest}" in
+              none) ;;                   # never evaluated: a new PR or a new push
+              "pending draft PR") ;;     # evaluated as a draft, since marked ready
+              success\ *)               # passed, but auto-merge is off (e.g. reopened)
+                [ "${armed}" = "false" ] || continue ;;
+              *) continue ;;
+            esac
+            echo "evaluating #${number} (${sha}): ${latest}"
+            gh api --method POST "repos/${REPO}/actions/workflows/auto-merge.yml/dispatches" \
+              -f ref=master -f "inputs[pr_number]=${number}" -f "inputs[dry_run]=false" \
+              || echo "::warning::could not dispatch the gate for #${number}"
+          done
+
   test:
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    # Not for the sweep's dispatches: those only evaluate one PR.
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.actor != 'github-actions[bot]')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -122,6 +169,7 @@ jobs:
     # stays off because decideAutoMerge.enable is false for drafts.
     if: >
       github.event_name != 'pull_request'
+      && github.event_name != 'schedule'
       && (github.event_name != 'issue_comment' || github.event.issue.pull_request)
     runs-on: ubuntu-latest
     timeout-minutes: 5
