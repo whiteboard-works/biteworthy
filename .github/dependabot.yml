@@ -52,12 +52,12 @@ updates:
       # every deploy. Allow 3.x, block the major until a deliberate migration.
       - dependency-name: "tailwindcss"
         update-types: ["version-update:semver-major"]
-      # sdk-logs 0.223 → 3.x is a breaking jump: it needs @opentelemetry/api
-      # >= 1.10 and lockstep 0.300.x companions (api-logs, exporter-logs-otlp-http).
-      # Web stays on the 0.223 line until a deliberate migration. #988.
-      - dependency-name: "@opentelemetry/sdk-logs"
-        update-types: ["version-update:semver-major"]
     groups:
+      # sdk-logs, resources and the exporter pin each other's exact versions,
+      # and @opentelemetry/api must sit in sdk-logs' peer range. A lone bump
+      # (#1017) broke the web tests, so they move together.
+      opentelemetry:
+        patterns: ["@opentelemetry/*"]
       types:
         patterns: ["@types/*"]
       eslint:
