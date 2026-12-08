@@ -360,10 +360,10 @@ jobs:
             echo "Codex already asked for this head (comment ${asked%%$'\n'*})"
             exit 0
           fi
+          # The bare command: Codex took a mention with more text around it in
+          # a PR body as a task ("create an environment") instead of a review.
           gh api --method POST "repos/${REPO}/issues/${PR_NUMBER}/comments" \
-            -f body="@codex review
-
-          Dependabot major update at ${HEAD_SHA}: the auto-merge gate needs a Codex review of this head before it can merge." >/dev/null
+            -f body="@codex review" >/dev/null
           echo "asked Codex to review #${PR_NUMBER} at ${HEAD_SHA}"
 
       - name: Enable auto-merge
