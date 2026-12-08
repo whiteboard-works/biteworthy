@@ -147,9 +147,12 @@ and there are no unresolved P0/P1 Codex review threads. Codex marks
 severity with a `![P0 Badge]` / `![P1 Badge]` / `![P2 Badge]` in the
 inline comment; P2 does not block. A clean pass is a `pull_request_review`
 on that SHA and/or an issue comment containing "Didn't find any major
-issues" for that SHA. A new push (`synchronize`) posts `codex-gate`
-`pending` on the new head **before checkout**, then **disarms** auto-merge
-so the previous SHA's checks cannot merge the new commit.
+issues" for that SHA. GitHub stopped starting `pull_request_target`
+workflows in public repos on 2026-12-02, so a new PR or a new push
+(`synchronize`) is picked up by the workflow's `sweep` job, which runs every
+10 minutes and dispatches the gate for each open PR whose head has no
+`codex-gate` status yet. Until then that head's required `codex-gate` is
+missing, so the previous SHA's checks cannot merge the new commit.
 
 **`codex-gate` commit status.** Every gate evaluation (opened / reopened /
 synchronize / ready_for_review, review submitted, review comments, issue
