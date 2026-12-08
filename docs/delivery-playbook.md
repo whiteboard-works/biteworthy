@@ -152,7 +152,9 @@ workflows in public repos on 2026-12-02, so a new PR or a new push
 (`synchronize`) is picked up by `auto-merge-kick.yml`, which runs on
 `pull_request` and dispatches the gate for that PR. The workflow's `sweep`
 job, scheduled every 10 minutes but run hours late by GitHub, covers fork
-PRs and missed kicks. Until the gate runs, that head's required `codex-gate` is
+PRs and missed kicks. Codex does not review Dependabot PRs on its own, so
+for a Dependabot major (no exemption) the gate posts `@codex review` once
+per head. Until the gate runs, that head's required `codex-gate` is
 missing, so the previous SHA's checks cannot merge the new commit.
 
 **`codex-gate` commit status.** Every gate evaluation (opened / reopened /
