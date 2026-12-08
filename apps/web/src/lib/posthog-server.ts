@@ -114,7 +114,7 @@ export async function reportRequestError(
   const posthog = serverPostHog();
   if (!posthog) return;
   try {
-    await posthog.captureExceptionImmediate(safe, undefined, properties);
+    await posthog.captureExceptionImmediate(safe, { properties });
   } catch (sendError) {
     console.error('[request-error] not reported to PostHog', sendError);
   }
