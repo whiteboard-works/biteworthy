@@ -334,6 +334,38 @@ jobs:
           echo "status_description=${{ steps.decide.outputs.status_description }}"
           echo "head_sha=${{ steps.decide.outputs.head_sha }}"
 
+      # Codex does not review Dependabot PRs on its own, so a major bump (no
+      # patch/minor exemption) would wait until someone asked. Ask once per
+      # head: skip when any `@codex review` comment is newer than the head
+      # commit, which also stops this step re-asking on its own comment.
+      - name: Ask Codex to review a Dependabot major
+        if: >
+          steps.decide.outputs.reason == 'no Codex review on current head (waiting; fail closed)'
+          && steps.pr.outputs.author == 'dependabot[bot]'
+          && steps.pr.outputs.state == 'open'
+          && steps.pr.outputs.is_fork != 'true'
+          && env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN || secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          HEAD_SHA: ${{ steps.pr.outputs.head_sha }}
+        run: |
+          set -euo pipefail
+          SINCE="$(gh api "repos/${REPO}/commits/${HEAD_SHA}" --jq .commit.committer.date)"
+          export SINCE
+          asked="$(gh api --paginate "repos/${REPO}/issues/${PR_NUMBER}/comments?per_page=100" \
+            --jq '.[] | select(.created_at >= env.SINCE and (.body | test("@codex review"))) | .id')"
+          if [ -n "${asked}" ]; then
+            echo "Codex already asked for this head (comment ${asked%%$'\n'*})"
+            exit 0
+          fi
+          gh api --method POST "repos/${REPO}/issues/${PR_NUMBER}/comments" \
+            -f body="@codex review
+
+          Dependabot major update at ${HEAD_SHA}: the auto-merge gate needs a Codex review of this head before it can merge." >/dev/null
+          echo "asked Codex to review #${PR_NUMBER} at ${HEAD_SHA}"
+
       - name: Enable auto-merge
         if: >
           steps.decide.outputs.enable == 'true'
