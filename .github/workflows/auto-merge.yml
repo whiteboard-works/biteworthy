@@ -21,10 +21,11 @@ name: Auto-merge
 # this file's status posting only starts after it merges to master.
 #
 # GitHub stopped starting pull_request_target workflows in public repos on
-# 2026-12-02. New PRs and new pushes now reach the gate through the `sweep`
-# job (every 10 minutes); until then a new head has no `codex-gate`, which
-# branch protection requires, so it cannot merge on the previous SHA's
-# checks. The pull_request_target steps below (post `pending` on a new
+# 2026-12-02. New PRs and new pushes now reach the gate through
+# auto-merge-kick.yml (on pull_request), with the `sweep` job as a backup for
+# fork PRs and missed kicks; GitHub runs that cron hours late. Until the gate
+# runs, a new head has no `codex-gate`, which branch protection requires, so
+# it cannot merge on the previous SHA's checks. The pull_request_target steps below (post `pending` on a new
 # head, then disarm) only run if that event is allowed again.
 
 on:
@@ -72,9 +73,9 @@ permissions:
   statuses: write
 
 jobs:
-  # Stands in for pull_request_target's opened / synchronize / reopened /
-  # ready_for_review. A head with no `codex-gate` has never been evaluated;
-  # its required check is missing, so it cannot merge before this runs.
+  # Backup for auto-merge-kick.yml (fork PRs, missed kicks). A head with no
+  # `codex-gate` has never been evaluated; its required check is missing, so
+  # it cannot merge before the gate runs.
   sweep:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
