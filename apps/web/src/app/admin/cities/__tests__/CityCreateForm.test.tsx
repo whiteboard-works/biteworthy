@@ -38,7 +38,11 @@ describe('CityCreateForm', () => {
     submit(' Salt Lake City ', 'ut');
 
     await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
-    expect(mockCreate).toHaveBeenCalledWith({ name: 'Salt Lake City', region: 'ut', country: 'US' });
+    expect(mockCreate).toHaveBeenCalledWith({
+      name: 'Salt Lake City',
+      region: 'ut',
+      country: 'US',
+    });
   });
 
   it('sends the chosen country for a Brazilian city', async () => {
