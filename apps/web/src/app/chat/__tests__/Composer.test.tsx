@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-import { previewFor, uploadAttachment } from '../../../lib/chat';
+import { forgetPreview, previewFor, uploadAttachment } from '../../../lib/chat';
 import { Composer } from '../_Composer';
 
 vi.mock('../../../lib/chat', async () => {
   const actual = await vi.importActual<typeof import('../../../lib/chat')>('../../../lib/chat');
-  return { ...actual, uploadAttachment: vi.fn(), previewFor: vi.fn() };
+  return { ...actual, uploadAttachment: vi.fn(), previewFor: vi.fn(), forgetPreview: vi.fn() };
 });
 
 /**
@@ -321,5 +321,6 @@ describe('Composer attachment thumbnails', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Remove IMG_9031.jpg' }));
 
     expect(screen.queryByTestId('attachment-chips')).toBeNull();
+    expect(vi.mocked(forgetPreview)).toHaveBeenCalledWith('id-IMG_9031.jpg');
   });
 });

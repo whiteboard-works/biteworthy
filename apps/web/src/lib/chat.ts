@@ -258,6 +258,14 @@ export function previewFor(id: string): string | undefined {
   return previews.get(id);
 }
 
+/** For a file taken back before it was sent: no bubble will draw it. */
+export function forgetPreview(id: string): void {
+  const url = previews.get(id);
+  if (url === undefined) return;
+  URL.revokeObjectURL(url);
+  previews.delete(id);
+}
+
 /** What the server accepted, and the narration position to watch from. */
 export interface Queued {
   queued: boolean;

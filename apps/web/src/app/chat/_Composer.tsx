@@ -10,7 +10,7 @@ import {
   type KeyboardEvent,
   type ReactElement,
 } from 'react';
-import { previewFor, uploadAttachment, type Attachment } from '../../lib/chat';
+import { forgetPreview, previewFor, uploadAttachment, type Attachment } from '../../lib/chat';
 
 /** A message typed while the assistant was busy. Held here until the
  *  turn it was typed during finishes. */
@@ -239,7 +239,10 @@ export function Composer({
             <li key={file.id}>
               <AttachmentChip
                 file={file}
-                onRemove={() => setAttachments((c) => c.filter((f) => f.id !== file.id))}
+                onRemove={() => {
+                  forgetPreview(file.id);
+                  setAttachments((c) => c.filter((f) => f.id !== file.id));
+                }}
               />
             </li>
           ))}
@@ -317,7 +320,8 @@ function AttachmentChip({
       onClick={onRemove}
       className={
         src && !broken
-          ? 'absolute -right-bw-1 -top-bw-1 flex h-5 w-5 items-center justify-center rounded-full bg-zinc-700 text-bw-xs leading-none text-white hover:bg-zinc-900'
+          ? // A 20px circle, with a hit area big enough for a thumb.
+            'absolute -right-bw-1 -top-bw-1 flex h-5 w-5 items-center justify-center rounded-full bg-zinc-700 text-bw-xs leading-none text-white before:absolute before:-inset-bw-2 hover:bg-zinc-900'
           : 'text-zinc-400 hover:text-zinc-700'
       }
     >
