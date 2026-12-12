@@ -97,8 +97,10 @@ export interface paths {
                 content: {
                     "application/json": {
                         name: string;
-                        /** @description US state name or two-letter code; stored as the name */
+                        /** @description State name or two-letter code; stored as the name */
                         region: string;
+                        /** @description US (default) or BR; names like Brazil are accepted */
+                        country?: string;
                     };
                 };
             };
@@ -140,7 +142,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description region is not a US state */
+                /** @description region is not a state of the country */
                 422: {
                     headers: {
                         [name: string]: unknown;

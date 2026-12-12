@@ -42,7 +42,7 @@ export async function fetchCitiesClient(): Promise<City[]> {
 }
 
 export async function createCity(
-  input: { name: string; region: string },
+  input: { name: string; region: string; country?: string },
   fetchImpl: typeof fetch = fetch,
 ): Promise<City> {
   return postAdminJson<City>('/api/admin/cities', { body: input }, fetchImpl);

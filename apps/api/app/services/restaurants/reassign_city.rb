@@ -26,7 +26,7 @@ module Restaurants
       end
 
       def self.place_label(city)
-        region = Cities::Create.state_name(city.region) || city.region
+        region = Cities::Create.state_name(city.region, city.country) || city.region
         "#{region}, #{city.country}"
       end
 
@@ -85,7 +85,7 @@ module Restaurants
       def country_key(city) = city.country.to_s.strip.upcase
 
       def region_key(city)
-        Cities::Create.state_name(city.region) || city.region.to_s.strip.downcase.presence
+        Cities::Create.state_name(city.region, city.country) || city.region.to_s.strip.downcase.presence
       end
 
       def sync_address!(restaurant, city)
