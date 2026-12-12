@@ -1,5 +1,12 @@
 [
   {
+    "version": "2026.12.12",
+    "date": "2026-12-12",
+    "notes": [
+      "Biteworthy can now cover cities in Brazil: admins can add a city in any Brazilian state, and its restaurants get their own pages there."
+    ]
+  },
+  {
     "version": "2026.12.5",
     "date": "2026-12-05",
     "notes": [
