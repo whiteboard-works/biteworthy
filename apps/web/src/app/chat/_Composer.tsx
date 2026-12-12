@@ -234,9 +234,15 @@ export function Composer({
       ) : null}
 
       {attachments.length > 0 ? (
-        <ul className="mb-bw-2 flex flex-wrap items-center gap-bw-2" data-testid="attachment-chips">
+        // One scrolling row: nine menu pages would otherwise stack up and push
+        // the conversation off a phone screen. The top/right padding keeps
+        // each tile's × inside the scroll box, which clips overflow.
+        <ul
+          className="-mx-bw-4 mb-bw-1 flex snap-x scroll-px-bw-4 items-center gap-bw-2 overflow-x-auto px-bw-4 pb-bw-1 pt-bw-1"
+          data-testid="attachment-chips"
+        >
           {attachments.map((file) => (
-            <li key={file.id}>
+            <li key={file.id} className="shrink-0 snap-start">
               <AttachmentChip
                 file={file}
                 onRemove={() => {
@@ -344,8 +350,8 @@ function AttachmentChip({
     );
   }
   return (
-    <span className="flex items-center gap-bw-2 rounded-bw-pill bg-zinc-100 px-bw-3 py-bw-1 text-bw-sm text-zinc-700">
-      {file.filename}
+    <span className="flex items-center gap-bw-2 whitespace-nowrap rounded-bw-pill bg-zinc-100 px-bw-3 py-bw-1 text-bw-sm text-zinc-700">
+      <span className="max-w-[12rem] truncate">{file.filename}</span>
       {remove}
     </span>
   );
