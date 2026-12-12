@@ -192,7 +192,7 @@
             }
           },
           "422": {
-            "description": "region is not a US state",
+            "description": "region is not a state of the country",
             "content": {
               "application/json": {
                 "schema": {
@@ -230,7 +230,11 @@
                   },
                   "region": {
                     "type": "string",
-                    "description": "US state name or two-letter code; stored as the name"
+                    "description": "State name or two-letter code; stored as the name"
+                  },
+                  "country": {
+                    "type": "string",
+                    "description": "US (default) or BR; names like Brazil are accepted"
                   }
                 }
               }
