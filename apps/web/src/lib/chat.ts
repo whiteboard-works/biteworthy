@@ -254,8 +254,11 @@ export function rememberPreview(id: string, file: Blob): void {
   previews.set(id, URL.createObjectURL(file));
 }
 
+/** Only ever a `blob:` URL this page minted, never one a string could
+ *  steer to `javascript:` — said here so the scanner can see it too. */
 export function previewFor(id: string): string | undefined {
-  return previews.get(id);
+  const url = previews.get(id);
+  return url !== undefined && url.startsWith('blob:') ? url : undefined;
 }
 
 /** For a file taken back before it was sent: no bubble will draw it. */
