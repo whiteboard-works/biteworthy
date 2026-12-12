@@ -10,7 +10,7 @@ import {
   type KeyboardEvent,
   type ReactElement,
 } from 'react';
-import { uploadAttachment, type Attachment } from '../../lib/chat';
+import { previewFor, uploadAttachment, type Attachment } from '../../lib/chat';
 
 /** A message typed while the assistant was busy. Held here until the
  *  turn it was typed during finishes. */
@@ -234,21 +234,13 @@ export function Composer({
       ) : null}
 
       {attachments.length > 0 ? (
-        <ul className="mb-bw-2 flex flex-wrap gap-bw-2" data-testid="attachment-chips">
+        <ul className="mb-bw-2 flex flex-wrap items-center gap-bw-2" data-testid="attachment-chips">
           {attachments.map((file) => (
-            <li
-              key={file.id}
-              className="flex items-center gap-bw-2 rounded-bw-pill bg-zinc-100 px-bw-3 py-bw-1 text-bw-sm text-zinc-700"
-            >
-              {file.filename}
-              <button
-                type="button"
-                aria-label={`Remove ${file.filename}`}
-                onClick={() => setAttachments((c) => c.filter((f) => f.id !== file.id))}
-                className="text-zinc-400 hover:text-zinc-700"
-              >
-                ×
-              </button>
+            <li key={file.id}>
+              <AttachmentChip
+                file={file}
+                onRemove={() => setAttachments((c) => c.filter((f) => f.id !== file.id))}
+              />
             </li>
           ))}
         </ul>
@@ -303,5 +295,54 @@ export function Composer({
         </button>
       </div>
     </div>
+  );
+}
+
+/** The photo, so a stack of IMG_90xx pages can be told apart before
+ *  sending; the name for a PDF, or when the browser cannot draw the photo
+ *  (HEIC outside Safari). */
+function AttachmentChip({
+  file,
+  onRemove,
+}: {
+  file: Attachment;
+  onRemove: () => void;
+}): ReactElement {
+  const [broken, setBroken] = useState(false);
+  const src = previewFor(file.id);
+  const remove = (
+    <button
+      type="button"
+      aria-label={`Remove ${file.filename}`}
+      onClick={onRemove}
+      className={
+        src && !broken
+          ? 'absolute -right-bw-1 -top-bw-1 flex h-5 w-5 items-center justify-center rounded-full bg-zinc-700 text-bw-xs leading-none text-white hover:bg-zinc-900'
+          : 'text-zinc-400 hover:text-zinc-700'
+      }
+    >
+      ×
+    </button>
+  );
+
+  if (src && !broken) {
+    return (
+      <span className="relative block" title={file.filename}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- a local blob: URL, nothing to optimize */}
+        <img
+          src={src}
+          alt={file.filename}
+          onError={() => setBroken(true)}
+          className="h-16 w-16 rounded-bw-md border border-zinc-200 object-cover"
+        />
+        {remove}
+      </span>
+    );
+  }
+  return (
+    <span className="flex items-center gap-bw-2 rounded-bw-pill bg-zinc-100 px-bw-3 py-bw-1 text-bw-sm text-zinc-700">
+      {file.filename}
+      {remove}
+    </span>
   );
 }

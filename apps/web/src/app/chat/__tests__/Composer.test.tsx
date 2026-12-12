@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-import { uploadAttachment } from '../../../lib/chat';
+import { previewFor, uploadAttachment } from '../../../lib/chat';
 import { Composer } from '../_Composer';
 
 vi.mock('../../../lib/chat', async () => {
   const actual = await vi.importActual<typeof import('../../../lib/chat')>('../../../lib/chat');
-  return { ...actual, uploadAttachment: vi.fn() };
+  return { ...actual, uploadAttachment: vi.fn(), previewFor: vi.fn() };
 });
 
 /**
@@ -259,5 +259,67 @@ describe('Composer drop and paste', () => {
 
     fireEvent.dragLeave(box, { dataTransfer: { types: ['Files'] }, relatedTarget: null });
     expect(screen.queryByText('Drop menu photos here')).toBeNull();
+  });
+});
+
+/**
+ * Nine menu pages as nine filename pills (IMG_9031.jpg … IMG_9039.jpg)
+ * says nothing about which page is which. The photo itself does.
+ */
+describe('Composer attachment thumbnails', () => {
+  const upload = vi.mocked(uploadAttachment);
+  const preview = vi.mocked(previewFor);
+
+  beforeEach(() => {
+    upload.mockReset();
+    upload.mockImplementation(async (file: File) => ({
+      id: `id-${file.name}`,
+      filename: file.name,
+      content_type: file.type,
+      byte_size: file.size,
+    }));
+    preview.mockReset();
+    preview.mockImplementation((id) => (id.endsWith('.jpg') ? `blob:${id}` : undefined));
+  });
+
+  afterEach(() => preview.mockReset());
+
+  function drop(...files: File[]) {
+    render(<Composer queueing={false} queued={[]} onSend={() => {}} onCancelQueued={() => {}} />);
+    fireEvent.drop(screen.getByTestId('composer'), { dataTransfer: { files, types: ['Files'] } });
+  }
+
+  it('shows an attached photo as a thumbnail', async () => {
+    drop(new File(['x'], 'IMG_9031.jpg', { type: 'image/jpeg' }));
+
+    const thumb = (await screen.findByRole('img', { name: 'IMG_9031.jpg' })) as HTMLImageElement;
+    expect(thumb.getAttribute('src')).toBe('blob:id-IMG_9031.jpg');
+    expect(screen.getByRole('button', { name: 'Remove IMG_9031.jpg' })).toBeTruthy();
+  });
+
+  it('keeps the name for a PDF, which has no preview', async () => {
+    drop(new File(['x'], 'menu.pdf', { type: 'application/pdf' }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('attachment-chips').textContent).toContain('menu.pdf'),
+    );
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+
+  it('falls back to the name when the browser cannot draw the photo (HEIC outside Safari)', async () => {
+    drop(new File(['x'], 'IMG_0001.jpg', { type: 'image/jpeg' }));
+
+    fireEvent.error(await screen.findByRole('img', { name: 'IMG_0001.jpg' }));
+
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.getByTestId('attachment-chips').textContent).toContain('IMG_0001.jpg');
+  });
+
+  it('removes a photo with its ×', async () => {
+    drop(new File(['x'], 'IMG_9031.jpg', { type: 'image/jpeg' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove IMG_9031.jpg' }));
+
+    expect(screen.queryByTestId('attachment-chips')).toBeNull();
   });
 });

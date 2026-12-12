@@ -21,6 +21,8 @@ at a time has worked.
 
 ---
 
+2026-12-12 (UTC) — **Chat composer shows attached photos as thumbnails.** Attachments waiting to send were filename pills, so nine `IMG_90xx.jpg` menu pages were indistinguishable. The composer now draws the session preview `uploadAttachment` already keeps (the shrunk copy the sent bubble uses) as a 64px tile with an overlaid ×; PDFs, and photos the browser cannot decode (HEIC outside Safari), keep the name pill.
+
 2026-12-08 (UTC) — **The gate asks Codex to review Dependabot majors.** Codex does not review Dependabot PRs unprompted, so a major bump (no patch/minor exemption) sat until someone commented `@codex review` (#1052, #1038, #1031, #1068 were all asked by hand). When the gate's reason is "no Codex review on current head" on a Dependabot PR, it now posts that request with `AUTOMERGE_TOKEN`, skipping when any `@codex review` comment is newer than the head commit.
 
 2026-12-08 (UTC) — **Auto-merge gate runs on every new PR head again.** The 10-minute `sweep` from 2026-12-07 never ran in its first 45 minutes: GitHub runs this repo's crons hours late (the 09:00 UTC nightly has started between 10:47 and 22:14). New Dependabot PRs still merged, because Vercel's first preview comment fires `issue_comment`, but when one merge made Dependabot rebase the rest, the new heads sat green with no `codex-gate`. `auto-merge-kick.yml` now dispatches the gate on `pull_request` (opened, reopened, synchronize, ready for review); the sweep stays as a backup.
