@@ -254,8 +254,7 @@ export function rememberPreview(id: string, file: Blob): void {
   previews.set(id, URL.createObjectURL(file));
 }
 
-/** Only ever a `blob:` URL this page minted, never one a string could
- *  steer to `javascript:` — said here so the scanner can see it too. */
+/** Only ever a `blob:` URL this page minted from the user's own file. */
 export function previewFor(id: string): string | undefined {
   const url = previews.get(id);
   return url !== undefined && url.startsWith('blob:') ? url : undefined;
