@@ -38,7 +38,22 @@ describe('CityCreateForm', () => {
     submit(' Salt Lake City ', 'ut');
 
     await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
-    expect(mockCreate).toHaveBeenCalledWith({ name: 'Salt Lake City', region: 'ut' });
+    expect(mockCreate).toHaveBeenCalledWith({ name: 'Salt Lake City', region: 'ut', country: 'US' });
+  });
+
+  it('sends the chosen country for a Brazilian city', async () => {
+    mockCreate.mockResolvedValue({ id: 'c2', slug: 'sao-paulo' });
+    render(<CityCreateForm />);
+
+    fireEvent.change(screen.getByTestId('city-new-country'), { target: { value: 'BR' } });
+    expect(screen.getByTestId('city-new-region')).toHaveAttribute(
+      'placeholder',
+      'State (São Paulo or SP)',
+    );
+    submit('São Paulo', 'SP');
+
+    await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
+    expect(mockCreate).toHaveBeenCalledWith({ name: 'São Paulo', region: 'SP', country: 'BR' });
   });
 
   it('names the existing city on a duplicate', async () => {
