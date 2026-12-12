@@ -8,7 +8,7 @@ RSpec.describe Tools::Restaurants::CreateCity do
   let(:admin) { create(:user, :admin) }
 
   def payload(response) = response.to_h[:structuredContent]
-  def call(user, **args) = described_class.call(server_context: { user_id: user.id }, **args)
+  def call(user, **args) = described_class.call(server_context: { user_id: user.id }, **{ country: "US" }.merge(args))
 
   it "creates the city and hands back the slug create_restaurant needs" do
     response = call(admin, name: "Salt Lake City", region: "ut")
@@ -222,10 +222,13 @@ RSpec.describe Tools::Restaurants::CreateCity do
     end
   end
 
-  it "defaults to the US when no country is given" do
-    call(admin, name: "Provo", region: "UT")
+  # "SC" is South Carolina and Santa Catarina; a guess files the city
+  # under the wrong country with a permanent slug.
+  it "requires the country" do
+    response = described_class.call(server_context: { user_id: admin.id }, name: "Florianópolis", region: "SC")
 
-    expect(City.find_by!(slug: "provo").country).to eq("US")
+    expect(response.to_h[:isError]).to be(true)
+    expect(City.count).to eq(0)
   end
 
   it "rejects a country we do not cover" do

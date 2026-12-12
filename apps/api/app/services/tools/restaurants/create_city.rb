@@ -11,7 +11,8 @@ module Tools
         "Salt Lake City") splits its restaurants across two pages.
 
         Use the city's full name as people write it ("Salt Lake City", not
-        "SLC"), its `country` ("US", the default, or "BR" for Brazil), and
+        "SLC"), its `country` ("US" or "BR" for Brazil; always say which,
+        since codes like "PA" and "SC" are states in both), and
         its state as `region` ("Utah" or "UT"; "São Paulo" or "SP"; stored
         as the full name). The slug is derived from the name and is
         permanent: it is part of every restaurant URL in the city.
@@ -24,9 +25,9 @@ module Tools
         properties: {
           name:   { type: "string", description: "City name, e.g. 'Salt Lake City'." },
           region:  { type: "string", description: "State, e.g. 'Utah' or 'UT'; in Brazil 'São Paulo' or 'SP'." },
-          country: { type: "string", description: "'US' (default) or 'BR' (Brazil)." }
+          country: { type: "string", description: "'US' or 'BR' (Brazil)." }
         },
-        required: %w[name region],
+        required: %w[name region country],
         additionalProperties: false
       )
 
@@ -34,7 +35,7 @@ module Tools
 
       running_description { |args| args[:name].to_s.strip.present? ? "Adding #{args[:name].to_s.strip.truncate(30)}" : "Adding the city" }
 
-      def self.perform(context:, name:, region:, country: nil)
+      def self.perform(context:, name:, region:, country:)
         context.admin!
         city = ::Cities::Create.call(name: name, region: region, country: country)
         ok(

@@ -28,7 +28,8 @@ export function CityCreateForm() {
         region: form.region.trim(),
         country: form.country,
       });
-      setForm(EMPTY_FORM);
+      // Keep the country: PA, SC and others are states in both countries.
+      setForm({ ...EMPTY_FORM, country: form.country });
       router.refresh();
     } catch (err) {
       setError(createCityErrorCopy(err));

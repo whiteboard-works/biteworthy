@@ -58,6 +58,7 @@ describe('CityCreateForm', () => {
 
     await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
     expect(mockCreate).toHaveBeenCalledWith({ name: 'São Paulo', region: 'SP', country: 'BR' });
+    expect(screen.getByTestId('city-new-country')).toHaveValue('BR');
   });
 
   it('names the existing city on a duplicate', async () => {
