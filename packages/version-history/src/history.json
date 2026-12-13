@@ -1,5 +1,12 @@
 [
   {
+    "version": "2026.12.13.1",
+    "date": "2026-12-13",
+    "notes": [
+      "While photos upload in chat, each one shows right away with a spinner, and you can take one back before it finishes."
+    ]
+  },
+  {
     "version": "2026.12.13",
     "date": "2026-12-13",
     "notes": [
