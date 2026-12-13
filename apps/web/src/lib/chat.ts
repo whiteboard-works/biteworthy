@@ -254,8 +254,18 @@ export function rememberPreview(id: string, file: Blob): void {
   previews.set(id, URL.createObjectURL(file));
 }
 
+/** Only ever a `blob:` URL this page minted from the user's own file. */
 export function previewFor(id: string): string | undefined {
-  return previews.get(id);
+  const url = previews.get(id);
+  return url !== undefined && url.startsWith('blob:') ? url : undefined;
+}
+
+/** For a file taken back before it was sent: no bubble will draw it. */
+export function forgetPreview(id: string): void {
+  const url = previews.get(id);
+  if (url === undefined) return;
+  URL.revokeObjectURL(url);
+  previews.delete(id);
 }
 
 /** What the server accepted, and the narration position to watch from. */
