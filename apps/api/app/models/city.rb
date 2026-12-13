@@ -1,9 +1,10 @@
 class City < ApplicationRecord
+  # No zero-decimal currencies (JPY, CLP) yet: scans and admin input read amounts as hundredths.
   EUROZONE = %w[AT BE CY DE EE ES FI FR GR HR IE IT LT LU LV MT NL PT SI SK].freeze
   CURRENCY_BY_COUNTRY = {
     "US" => "USD", "CA" => "CAD", "MX" => "MXN", "BR" => "BRL", "AR" => "ARS",
-    "CL" => "CLP", "CO" => "COP", "PE" => "PEN", "GB" => "GBP", "CH" => "CHF",
-    "JP" => "JPY", "AU" => "AUD", "NZ" => "NZD"
+    "CO" => "COP", "PE" => "PEN", "GB" => "GBP", "CH" => "CHF",
+    "AU" => "AUD", "NZ" => "NZD"
   }.merge(EUROZONE.index_with("EUR")).freeze
 
   has_many :restaurants, dependent: :destroy

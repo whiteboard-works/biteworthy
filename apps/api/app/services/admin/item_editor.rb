@@ -317,6 +317,7 @@ module Admin
 
     def replace_variants(rows)
       @item.item_variants.destroy_all
+      local = @item.restaurant.currency
       Array(rows).each_with_index do |row, index|
         price = (row[:price_cents] || row["price_cents"]).presence
         size  = (row[:size] || row["size"]).presence
@@ -328,7 +329,7 @@ module Admin
         @item.item_variants.create!(
           size: size,
           price_cents: price,
-          currency: (row[:currency] || row["currency"]).presence || @item.restaurant.currency,
+          currency: (row[:currency] || row["currency"]).presence || local,
           position: index
         )
       end

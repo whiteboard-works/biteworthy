@@ -235,7 +235,7 @@ export function ScanClient({
           startedAt={phase.startedAt}
           slug={slug}
           onReady={(dishes, enrichmentFailed, scanCurrency) => {
-            setCurrency(scanCurrency);
+            setCurrency(scanCurrency || 'USD');
             const mark = scanMark(phase.scanId);
             if (mark && !mark.ready) {
               tracker.track('scan_ready', {
@@ -752,11 +752,11 @@ function LiveDishChanges({ dish, currency }: { dish: ScanDish; currency: string 
 // Every size with its price — accepting replaces all of a live dish's
 // variants, so a size-only change has to be visible too.
 function formatPrices(
-  rows: { size?: string | null; price_cents: number }[] | undefined,
+  rows: { size?: string | null; price_cents: number; currency?: string }[] | undefined,
   currency: string,
 ): string {
   const out = (rows ?? []).map((r) => {
-    const money = formatPrice(r.price_cents, currency);
+    const money = formatPrice(r.price_cents, r.currency || currency);
     return r.size ? `${r.size} ${money}` : money;
   });
   return out.join(' / ') || 'none';

@@ -29,8 +29,8 @@ function formatAmount(amount: number, currency: string, digits: number, known: b
 }
 
 /** One amount at full precision: "$4.00", "R$24.90", "¥1,200". */
-export function formatPrice(minorUnits: number, currency: string): string {
-  const code = currency.toUpperCase();
+export function formatPrice(minorUnits: number, currency: string | null | undefined): string {
+  const code = (currency || 'USD').toUpperCase();
   const known = minorDigits(code);
   const digits = known ?? 2;
   return formatAmount(minorUnits / 10 ** digits, code, digits, known !== null);

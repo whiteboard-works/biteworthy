@@ -537,6 +537,46 @@ describe('ScanClient', () => {
     expect(acceptScan).not.toHaveBeenCalled();
   });
 
+  // A live dish priced in dollars before its city had a currency must read as
+  // dollars, so the reviewer sees the switch to reais.
+  it("shows a live dish's old price in its own currency", async () => {
+    getScan.mockResolvedValue({
+      ...readyScan([
+        dish({
+          updates_existing_item: {
+            item_id: 'i1',
+            name: 'Carne Asada Taco',
+            no_changes: false,
+            diff: {
+              prices: {
+                from: [{ size: null, price_cents: 2490, currency: 'USD' }],
+                to: [{ size: null, price_cents: 2490, currency: 'BRL' }],
+              },
+              added_ingredients: [],
+              added_tags: [],
+            },
+          },
+        }),
+      ]),
+      currency: 'BRL',
+    });
+
+    await scanAPhoto();
+
+    expect(await screen.findByText('Price: $24.90 → R$24.90')).toBeInTheDocument();
+  });
+
+  it('still renders prices when the API sends no currency', async () => {
+    const { currency: _omit, ...scan } = readyScan([
+      dish({ prices: [{ size: null, price_cents: 450 }] }),
+    ]);
+    getScan.mockResolvedValue(scan);
+
+    await scanAPhoto();
+
+    expect(await screen.findByText('$4.50')).toBeInTheDocument();
+  });
+
   // Accepting a matched dish rewrites the live one: opt-in, with the changes shown.
   it('shows what an update to a live dish would change and leaves it unticked', async () => {
     getScan.mockResolvedValue(

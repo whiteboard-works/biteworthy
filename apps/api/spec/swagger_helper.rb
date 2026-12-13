@@ -555,7 +555,7 @@ RSpec.configure do |config|
           ScanPrice: {
             type: :object,
             required: %w[price_cents],
-            properties: { size: { type: :string, nullable: true }, price_cents: { type: :integer } }
+            properties: { size: { type: :string, nullable: true }, price_cents: { type: :integer }, currency: { type: :string } }
           },
           ScanStatus: {
             type: :object,

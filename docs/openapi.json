@@ -13035,6 +13035,9 @@
           },
           "price_cents": {
             "type": "integer"
+          },
+          "currency": {
+            "type": "string"
           }
         }
       },

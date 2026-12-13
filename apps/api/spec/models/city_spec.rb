@@ -14,6 +14,13 @@ RSpec.describe City do
       expect(build(:city, country: "br").currency).to eq("BRL")
     end
 
+    # Extraction and admin input still treat amounts as hundredths, so a
+    # yen menu would read 100x too high. Leave those out until they scale.
+    it "leaves out currencies with no minor unit" do
+      expect(build(:city, country: "JP").currency).to eq("USD")
+      expect(build(:city, country: "CL").currency).to eq("USD")
+    end
+
     it "falls back to USD for a country it does not know" do
       expect(build(:city, country: "ZZ").currency).to eq("USD")
     end

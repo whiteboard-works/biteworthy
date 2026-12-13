@@ -7138,6 +7138,7 @@ export interface components {
         ScanPrice: {
             size?: string | null;
             price_cents: number;
+            currency?: string;
         };
         ScanStatus: {
             /** Format: uuid */

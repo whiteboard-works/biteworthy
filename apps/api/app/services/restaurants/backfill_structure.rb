@@ -85,6 +85,7 @@ module Restaurants
         next if ingestion_item.item.item_variants.any? && !@overwrite_prices
         next if ingestion_item.prices_payload.blank?
 
+        local = ingestion_item.item.restaurant.currency
         rows = Array(ingestion_item.prices_payload).each_with_index.filter_map do |row, index|
           row = row.with_indifferent_access
           next if row[:price_cents].blank?
@@ -93,7 +94,7 @@ module Restaurants
             item_id: ingestion_item.item_id,
             size: row[:size],
             price_cents: row[:price_cents],
-            currency: row[:currency] || ingestion_item.item.restaurant.currency,
+            currency: row[:currency] || local,
             position: index
           }
         end

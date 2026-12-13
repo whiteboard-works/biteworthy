@@ -105,6 +105,11 @@ describe('formatPrice', () => {
     expect(formatPrice(1200, 'JPY')).toBe('¥1,200');
   });
 
+  // An older API build sends no currency; the review screen must still render.
+  it('treats a missing currency as USD', () => {
+    expect(formatPrice(450, undefined)).toBe('$4.50');
+  });
+
   it('shows the bare code for a currency with no symbol', () => {
     expect(formatPrice(1250, 'XQQ')).toBe('XQQ\u00a012.50');
   });

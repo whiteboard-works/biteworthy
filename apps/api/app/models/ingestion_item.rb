@@ -326,11 +326,13 @@ class IngestionItem < ApplicationRecord
   end
 
   def apply_variants!(target, snapshot)
-    to = Ingestion::ItemUpdateDiff.normalize_prices(prices_payload)
+    currency = target.restaurant.currency
+    to = Ingestion::ItemUpdateDiff.normalize_prices(prices_payload, currency: currency)
     return if to.empty?
 
     from = Ingestion::ItemUpdateDiff.normalize_prices(
-      target.item_variants.map { |v| { size: v.size, price_cents: v.price_cents } }
+      target.item_variants.map { |v| { size: v.size, price_cents: v.price_cents, currency: v.currency } },
+      currency: currency
     )
     return if from == to
 
