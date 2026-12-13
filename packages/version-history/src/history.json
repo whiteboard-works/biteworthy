@@ -1,5 +1,12 @@
 [
   {
+    "version": "2026.12.13",
+    "date": "2026-12-13",
+    "notes": [
+      "Photos you attach in chat now show as thumbnails in a swipeable row, so you can tell menu pages apart before sending."
+    ]
+  },
+  {
     "version": "2026.12.12",
     "date": "2026-12-12",
     "notes": [
