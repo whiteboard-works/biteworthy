@@ -220,12 +220,13 @@ describe('Composer drop and paste', () => {
 
     fireEvent.drop(zone, { dataTransfer: { files: [photo('page1.jpg')], types: ['Files'] } });
     fireEvent.paste(box, clipboard([photo('shot.png', 'image/png')]));
-    await waitFor(() => expect(chips()).toContain('shot.png'));
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
     expect(sendButton.disabled).toBe(true);
 
     finishDrop();
     await waitFor(() => expect(sendButton.disabled).toBe(false));
     expect(chips()).toContain('page1.jpg');
+    expect(chips()).toContain('shot.png');
   });
 
   it('keeps the pages that uploaded when one in the same drop fails', async () => {
@@ -405,6 +406,22 @@ describe('Composer uploading tiles', () => {
     await waitFor(() => expect(forgetPreview).toHaveBeenCalledWith('id-IMG_9031.jpg'));
     expect(screen.queryByRole('button', { name: 'Remove IMG_9031.jpg' })).toBeNull();
     expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('waits for an earlier drop to finish before uploading a pasted photo', async () => {
+    // Each upload decodes a full-size photo; two at once can exceed
+    // Safari's canvas memory, whichever gesture brought them in.
+    drop('IMG_9031.jpg');
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+
+    fireEvent.paste(screen.getByRole('textbox', { name: 'Message' }), {
+      clipboardData: { files: [photo('shot.jpg')], types: ['Files'], getData: () => '' },
+    });
+    await waitFor(() => expect(uploading()).toHaveLength(2));
+    expect(upload).toHaveBeenCalledTimes(1);
+
+    await land('IMG_9031.jpg');
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(2));
   });
 
   it('never uploads a photo canceled before its turn', async () => {

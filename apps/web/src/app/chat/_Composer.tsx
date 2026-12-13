@@ -78,6 +78,7 @@ export function Composer({
   // Keys of tiles taken back with ×: the upload loop skips them, or drops
   // the result if theirs was already under way.
   const canceled = useRef(new Set<number>());
+  const queue = useRef<Promise<void>>(Promise.resolve());
   const pendingNow = useRef(pending);
   pendingNow.current = pending;
 
@@ -170,26 +171,32 @@ export function Composer({
     if (batch.length === 0) return;
     setPending((current) => [...current, ...batch.map(({ tile }) => tile)]);
 
-    // One at a time: each upload shrinks a full-size photo first, and
-    // several decoded at once can exceed Safari's canvas memory. Each
-    // lands as it finishes, so one bad page does not cost the others.
-    for (const { file, tile } of batch) {
-      if (canceled.current.delete(tile.key)) continue;
-      try {
-        const uploaded = await uploadAttachment(file);
-        if (canceled.current.has(tile.key)) forgetPreview(uploaded.id);
-        else setAttachments((current) => [...current, uploaded]);
-      } catch (e) {
-        if (!canceled.current.has(tile.key)) {
-          problems.push(`${file.name}: ${e instanceof Error ? e.message : 'Upload failed.'}`);
-          setError(problems.join(' '));
+    // One at a time, across every drop, paste and pick: each upload
+    // shrinks a full-size photo first, and several decoded at once can
+    // exceed Safari's canvas memory. Each lands as it finishes, so one
+    // bad page does not cost the others.
+    const run = async () => {
+      for (const { file, tile } of batch) {
+        if (canceled.current.delete(tile.key)) continue;
+        try {
+          const uploaded = await uploadAttachment(file);
+          if (canceled.current.has(tile.key)) forgetPreview(uploaded.id);
+          else setAttachments((current) => [...current, uploaded]);
+        } catch (e) {
+          if (!canceled.current.has(tile.key)) {
+            problems.push(`${file.name}: ${e instanceof Error ? e.message : 'Upload failed.'}`);
+            setError(problems.join(' '));
+          }
+        } finally {
+          // A tile taken back with × was settled then; every other one is
+          // settled here, whatever happened, so Send never waits forever.
+          if (!canceled.current.delete(tile.key)) settle(tile);
         }
-      } finally {
-        // A tile taken back with × was settled then; every other one is
-        // settled here, whatever happened, so Send never waits forever.
-        if (!canceled.current.delete(tile.key)) settle(tile);
       }
-    }
+    };
+    // run never rejects: each upload's failure is caught above.
+    queue.current = queue.current.then(run);
+    await queue.current;
   };
 
   const settle = (tile: Pending) => {

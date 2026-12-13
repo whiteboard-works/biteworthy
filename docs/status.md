@@ -21,7 +21,7 @@ at a time has worked.
 
 ---
 
-2026-12-13 (UTC) — **Chat composer shows a tile for each photo while it uploads.** Picking photos used to show only "…" on the + button until each upload finished. Each picked file now gets a dimmed tile of the picked photo under a spinner (a name pill with a spinner for a PDF or an undrawable HEIC) that becomes a thumbnail when its upload lands; × on an uploading tile drops it, skipping its upload if it hasn't started and discarding the result if it has. Uploads still run one at a time.
+2026-12-13 (UTC) — **Chat composer shows a tile for each photo while it uploads.** Picking photos used to show only "…" on the + button until each upload finished. Each picked file now gets a dimmed tile of the picked photo under a spinner (a name pill with a spinner for a PDF or an undrawable HEIC) that becomes a thumbnail when its upload lands; × on an uploading tile drops it, skipping its upload if it hasn't started and discarding the result if it has. Uploads run one at a time across every drop, paste and pick (they used to overlap when batches did).
 
 2026-12-12 (UTC) — **Chat composer shows attached photos as thumbnails.** Attachments waiting to send were filename pills, so nine `IMG_90xx.jpg` menu pages were indistinguishable. The composer now draws the session preview `uploadAttachment` already keeps (the shrunk copy the sent bubble uses) as 64px tiles with an overlaid ×, in one horizontally scrolling row so a stack of pages does not push the conversation off a phone screen; PDFs, and photos the browser cannot decode (HEIC outside Safari), keep the name pill.
 
