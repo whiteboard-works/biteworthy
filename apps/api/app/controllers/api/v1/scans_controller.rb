@@ -46,11 +46,13 @@ module Api
         # Live, not the run's status: a scan can add dishes to a restaurant
         # another scan already published. "Public" is the `published` scope
         # (published and not archived), the same one the menu pages read.
+        restaurant = Restaurant.includes(:city).find_by(id: scan[:restaurant_id])
         scan = scan.merge(
-          restaurant_slug:      Restaurant.where(id: scan[:restaurant_id]).pick(:slug),
-          restaurant_published: Restaurant.published.exists?(id: scan[:restaurant_id])
+          restaurant_slug:      restaurant&.slug,
+          restaurant_published: Restaurant.published.exists?(id: scan[:restaurant_id]),
+          currency:             restaurant&.currency || "USD"
         )
-        scan = scan.merge(dishes: dishes_for(params[:id])) if scan[:ready]
+        scan = scan.merge(dishes: dishes_for(params[:id], scan[:currency])) if scan[:ready]
         render json: scan
       end
 
@@ -106,7 +108,7 @@ module Api
       # Same facts otherwise — above all `updates_existing_item`, because
       # accepting that dish EDITS a live one rather than adding it.
       # The run was already authorized by the status call above.
-      def dishes_for(scan_id)
+      def dishes_for(scan_id, currency)
         items = IngestionItem.where(ingestion_run_id: scan_id)
                              .includes(matched_item: %i[item_variants ingredients tags])
                              .order(:position, :created_at).to_a
@@ -121,14 +123,14 @@ module Api
             description: item.description,
             section:     item.section_name,
             decision:    item.decision,
-            prices:      ::Ingestion::ItemUpdateDiff.normalize_prices(item.prices_payload),
+            prices:      ::Ingestion::ItemUpdateDiff.normalize_prices(item.prices_payload, currency: currency),
             ingredients: ingredients.map { |row| names[:ingredients][row.slug] || row.slug },
             tags:        ::Ingestion::AssociationPayload.load_all(item.tags_payload)
                                                         .map { |row| names[:tags][row.slug] || row.slug },
             unresolved:  unresolved,
             # The same rule the chat's list_staged_items filters on.
             needs_attention: item.needs_attention?,
-            updates_existing_item: existing_item_row(item)
+            updates_existing_item: existing_item_row(item, currency)
           }
         end
       end
@@ -141,11 +143,11 @@ module Api
         }
       end
 
-      def existing_item_row(item)
+      def existing_item_row(item, currency)
         target = item.matched_item
         return nil if target.nil?
 
-        diff = ::Ingestion::ItemUpdateDiff.call(item, target)
+        diff = ::Ingestion::ItemUpdateDiff.call(item, target, currency: currency)
         { item_id: target.id, name: target.name, no_changes: diff[:no_changes], diff: diff.except(:no_changes) }
       end
     end

@@ -95,6 +95,16 @@ describe('editsFromDraft', () => {
     ]);
   });
 
+  // A blank currency means "the restaurant's own": the server reads it off
+  // the city, so a new price in São Paulo lands in BRL, not USD.
+  it('leaves currency off a row with none so the server picks the local one', () => {
+    const baseline = draftFromItem({ ...item, variants: [] } as unknown as AdminItemRow);
+    const draft = structuredClone(baseline);
+    draft.variants = [{ size: '', price: '24.90', currency: '' }];
+
+    expect(editsFromDraft(draft, baseline).variants).toEqual([{ size: null, price_cents: 2490 }]);
+  });
+
   // Re-scan writes size-only rows; editing a sibling must not delete them.
   it('preserves an existing size-only variant when another row is edited', () => {
     const withNullPrice = {
@@ -224,6 +234,36 @@ describe('ItemDeepEditPanel', () => {
     expect(screen.getByTestId('item-variant-price-i1-0')).toHaveValue('4.50');
     expect(screen.getByTestId('item-modifier-name-i1-0')).toHaveValue('Add avocado');
     expect(screen.getByTestId('item-section-i1')).toBeInTheDocument();
+  });
+
+  it("lets the admin change a price's currency", () => {
+    const props = renderPanel();
+    fireEvent.change(screen.getByTestId('item-variant-currency-i1-0'), {
+      target: { value: 'BRL' },
+    });
+    expect(props.onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ variants: [expect.objectContaining({ currency: 'BRL' })] }),
+    );
+  });
+
+  it("starts a new price in the dish's existing currency", () => {
+    const draft = draftFromItem(item);
+    draft.variants[0]!.currency = 'BRL';
+    const props = renderPanel({ draft });
+    fireEvent.click(screen.getByTestId('item-variant-add-i1'));
+    expect(props.onChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        variants: [expect.anything(), { size: '', price: '', currency: 'BRL' }],
+      }),
+    );
+  });
+
+  it("starts a dish's first price in the restaurant's currency", () => {
+    const props = renderPanel({ draft: { ...draftFromItem(item), variants: [] } });
+    fireEvent.click(screen.getByTestId('item-variant-add-i1'));
+    expect(props.onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ variants: [{ size: '', price: '', currency: '' }] }),
+    );
   });
 
   it('removing a chip reports the shorter slug list', () => {

@@ -326,11 +326,13 @@ class IngestionItem < ApplicationRecord
   end
 
   def apply_variants!(target, snapshot)
-    to = Ingestion::ItemUpdateDiff.normalize_prices(prices_payload)
+    currency = target.restaurant.currency
+    to = Ingestion::ItemUpdateDiff.normalize_prices(prices_payload, currency: currency)
     return if to.empty?
 
     from = Ingestion::ItemUpdateDiff.normalize_prices(
-      target.item_variants.map { |v| { size: v.size, price_cents: v.price_cents } }
+      target.item_variants.map { |v| { size: v.size, price_cents: v.price_cents, currency: v.currency } },
+      currency: currency
     )
     return if from == to
 
@@ -548,12 +550,13 @@ class IngestionItem < ApplicationRecord
   end
 
   def create_variants!(target)
+    currency = target.restaurant.currency
     # A size with no price is noise, not a variant — skip it.
     rows = Array(prices_payload).each_with_index.filter_map do |row, index|
       row = row.with_indifferent_access
       next if row[:price_cents].blank?
 
-      { item_id: target.id, size: row[:size], price_cents: row[:price_cents], position: index }
+      { item_id: target.id, size: row[:size], price_cents: row[:price_cents], currency: currency, position: index }
     end
     ItemVariant.insert_all(rows) if rows.any?
   end
