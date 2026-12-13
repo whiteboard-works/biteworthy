@@ -31,8 +31,12 @@ interface ComposerProps {
    *  point is that the next thought can be typed while this one lands. */
   queueing: boolean;
   queued: QueuedMessage[];
+  /** False while a confirmation or question is parked: the server refuses
+   *  a message behind one, and "now" must not be a way around the gate. */
+  canSendNow: boolean;
   onSend: (text: string, attachments: Attachment[]) => void;
   onCancelQueued: (id: string) => void;
+  onSendQueuedNow: (id: string) => void;
 }
 
 const ACCEPT = 'image/jpeg,image/png,image/heic,image/heif,image/webp,application/pdf';
@@ -65,8 +69,10 @@ const releasePreview = (tile: Pending) => {
 export function Composer({
   queueing,
   queued,
+  canSendNow,
   onSend,
   onCancelQueued,
+  onSendQueuedNow,
 }: ComposerProps): ReactElement {
   const [text, setText] = useState('');
   const [attachments, setAttachments] = useState<Attachment[]>([]);
@@ -282,6 +288,16 @@ export function Composer({
               <span className="min-w-0 flex-1 truncate">
                 {message.text || `${message.attachments.length} attachment(s)`}
               </span>
+              {canSendNow ? (
+                <button
+                  type="button"
+                  aria-label={`Send queued message now: ${message.text || 'attachments'}`}
+                  onClick={() => onSendQueuedNow(message.id)}
+                  className="font-bold text-bite hover:underline"
+                >
+                  Send now
+                </button>
+              ) : null}
               <button
                 type="button"
                 aria-label={`Cancel queued message: ${message.text || 'attachments'}`}

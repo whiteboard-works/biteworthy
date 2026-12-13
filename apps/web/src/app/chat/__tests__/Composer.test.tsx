@@ -46,7 +46,16 @@ describe('Composer message box', () => {
 
   function setup() {
     const onSend = vi.fn();
-    render(<Composer queueing={false} queued={[]} onSend={onSend} onCancelQueued={() => {}} />);
+    render(
+      <Composer
+        queueing={false}
+        queued={[]}
+        onSend={onSend}
+        canSendNow
+        onCancelQueued={() => {}}
+        onSendQueuedNow={() => {}}
+      />,
+    );
     return { box: screen.getByRole('textbox', { name: 'Message' }), onSend };
   }
 
@@ -92,7 +101,16 @@ describe('Composer drop and paste', () => {
 
   function setup() {
     const onSend = vi.fn();
-    render(<Composer queueing={false} queued={[]} onSend={onSend} onCancelQueued={() => {}} />);
+    render(
+      <Composer
+        queueing={false}
+        queued={[]}
+        onSend={onSend}
+        canSendNow
+        onCancelQueued={() => {}}
+        onSendQueuedNow={() => {}}
+      />,
+    );
     return {
       zone: screen.getByTestId('composer'),
       box: screen.getByRole('textbox', { name: 'Message' }),
@@ -292,7 +310,16 @@ describe('Composer attachment thumbnails', () => {
   afterEach(() => preview.mockReset());
 
   function drop(...files: File[]) {
-    render(<Composer queueing={false} queued={[]} onSend={() => {}} onCancelQueued={() => {}} />);
+    render(
+      <Composer
+        queueing={false}
+        queued={[]}
+        onSend={() => {}}
+        canSendNow
+        onCancelQueued={() => {}}
+        onSendQueuedNow={() => {}}
+      />,
+    );
     fireEvent.drop(screen.getByTestId('composer'), { dataTransfer: { files, types: ['Files'] } });
   }
 
@@ -365,7 +392,16 @@ describe('Composer uploading tiles', () => {
   const photo = (name: string) => new File(['x'], name, { type: 'image/jpeg' });
 
   function drop(...names: string[]) {
-    render(<Composer queueing={false} queued={[]} onSend={() => {}} onCancelQueued={() => {}} />);
+    render(
+      <Composer
+        queueing={false}
+        queued={[]}
+        onSend={() => {}}
+        canSendNow
+        onCancelQueued={() => {}}
+        onSendQueuedNow={() => {}}
+      />,
+    );
     fireEvent.drop(screen.getByTestId('composer'), {
       dataTransfer: { files: names.map(photo), types: ['Files'] },
     });

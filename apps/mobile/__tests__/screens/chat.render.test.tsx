@@ -39,6 +39,7 @@ const mockAnswer = jest.fn();
 const mockAnswerQuestion = jest.fn();
 const mockSetMode = jest.fn();
 const mockUpload = jest.fn();
+const mockStop = jest.fn();
 jest.mock('../../lib/api/chat', () => ({
   ...jest.requireActual('../../lib/api/chat'),
   createConversation: (...a: unknown[]) => mockCreate(...a),
@@ -49,6 +50,7 @@ jest.mock('../../lib/api/chat', () => ({
   answerQuestion: (...a: unknown[]) => mockAnswerQuestion(...a),
   setConversationMode: (...a: unknown[]) => mockSetMode(...a),
   uploadAttachment: (...a: unknown[]) => mockUpload(...a),
+  stopTurn: (...a: unknown[]) => mockStop(...a),
 }));
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
@@ -99,6 +101,7 @@ beforeEach(() => {
   mockAnswer.mockResolvedValue({ queued: true, after: 0 });
   mockAnswerQuestion.mockResolvedValue({ queued: true, after: 0 });
   mockSetMode.mockResolvedValue(blank);
+  mockStop.mockResolvedValue(undefined);
 });
 
 async function type(text: string) {
@@ -263,6 +266,19 @@ describe('when a destructive call is parked', () => {
     expect(await screen.findByTestId('chat-queued')).toHaveTextContent(/actually, leave it/);
     expect(mockSend).toHaveBeenCalledTimes(1);
   });
+
+  // The confirmation is the gate on a write; "send now" must not be a way
+  // around it.
+  it('offers no send now while the confirmation waits', async () => {
+    render(<ChatScreen />);
+    await type('stop avoiding peanuts');
+    await screen.findByTestId('chat-confirm');
+    await type('actually, leave it');
+    await screen.findByTestId('chat-queued');
+
+    expect(screen.queryByLabelText('Send queued message now: actually, leave it')).toBeNull();
+    expect(mockStop).not.toHaveBeenCalled();
+  });
 });
 
 // A menu scan is a minute or more. The input used to go dead for all of
@@ -356,6 +372,44 @@ describe('typing while a turn is running', () => {
     await waitFor(() =>
       expect(mockSend).toHaveBeenCalledWith('jwt-token', 'c-1', 'and check Ninis too', 'manual'),
     );
+  });
+
+  // "Now" means the running turn gives way, and the chosen message goes
+  // ahead of the ones typed before it.
+  it('stops the running turn and sends the chosen message next', async () => {
+    const release = heldTurn();
+    render(<ChatScreen />);
+    await type('first');
+    await waitFor(() => expect(mockSend).toHaveBeenCalledTimes(1));
+    await type('second');
+    await type('third');
+    await screen.findByTestId('chat-queued');
+
+    fireEvent.press(screen.getByLabelText('Send queued message now: third'));
+    await waitFor(() => expect(mockStop).toHaveBeenCalledWith('jwt-token', 'c-1'));
+    release();
+
+    await waitFor(() => expect(mockSend).toHaveBeenCalledTimes(3));
+    expect(mockSend.mock.calls.map((call) => call[2])).toEqual(['first', 'third', 'second']);
+  });
+
+  // A chip left behind by a send that failed has no turn to wait for.
+  it('sends a leftover message straight away when nothing is running', async () => {
+    const release = heldTurn();
+    render(<ChatScreen />);
+    await type('what can I eat');
+    await waitFor(() => expect(mockSend).toHaveBeenCalledTimes(1));
+    await type('and check Ninis too');
+    mockSend.mockRejectedValueOnce(new Error('Network request failed'));
+    release();
+    await screen.findByTestId('chat-error');
+    await screen.findByTestId('chat-queued');
+
+    fireEvent.press(screen.getByLabelText('Send queued message now: and check Ninis too'));
+
+    await waitFor(() => expect(mockSend).toHaveBeenCalledTimes(3));
+    expect(mockSend).toHaveBeenLastCalledWith('jwt-token', 'c-1', 'and check Ninis too', 'manual');
+    expect(mockStop).not.toHaveBeenCalled();
   });
 });
 
