@@ -88,6 +88,16 @@ RSpec.describe Restaurants::ReassignCity do
     expect(restaurant.reload.city.slug).to eq("ogden")
   end
 
+  it "matches a Brazilian state stored as a code to its full name" do
+    belem  = create(:city, slug: "belem",  name: "Belém",  region: "PA",   country: "BR")
+    maraba = create(:city, slug: "maraba", name: "Marabá", region: "Pará", country: "BR")
+    acai   = create(:restaurant, :published, city: belem, slug: "acai-place")
+
+    described_class.call(restaurant: acai, city: "maraba")
+
+    expect(acai.reload.city_id).to eq(maraba.id)
+  end
+
   it "raises RegionMismatch when either city has no region, even in the same country" do
     nowhere   = create(:city, slug: "nowhere",   name: "Nowhere",   region: nil, country: "US")
     elsewhere = create(:city, slug: "elsewhere", name: "Elsewhere", region: "",  country: "US")

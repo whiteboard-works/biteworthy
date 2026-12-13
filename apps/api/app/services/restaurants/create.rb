@@ -186,7 +186,7 @@ module Restaurants
         return if street.nil? && postal.nil?
 
         restaurant.addresses.create!(
-          street: street, postal_code: postal, city: city.name, region: city.region
+          street: street, postal_code: postal, city: city.name, region: city.region, country: city.country
         )
       end
 

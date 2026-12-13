@@ -5,6 +5,14 @@ RSpec.describe Restaurants::Create do
   let(:city) { create(:city, slug: "durango", name: "Durango", region: "Colorado") }
 
   describe ".call" do
+    it "files the address under the city's country" do
+      sao_paulo = create(:city, slug: "sao-paulo", name: "São Paulo", region: "São Paulo", country: "BR")
+
+      result = described_class.call(name: "Padaria", city_slug: sao_paulo.slug, creator: user, street: "Rua Augusta 1")
+
+      expect(result.restaurant.addresses.first).to have_attributes(region: "São Paulo", country: "BR")
+    end
+
     context "duplicate detection with street addresses" do
       it "allows different restaurants with generic shared terms and different streets" do
         # Create "Nini's Taqueria" on Main St

@@ -8,7 +8,7 @@ RSpec.describe Tools::Restaurants::CreateCity do
   let(:admin) { create(:user, :admin) }
 
   def payload(response) = response.to_h[:structuredContent]
-  def call(user, **args) = described_class.call(server_context: { user_id: user.id }, **args)
+  def call(user, **args) = described_class.call(server_context: { user_id: user.id }, **{ country: "US" }.merge(args))
 
   it "creates the city and hands back the slug create_restaurant needs" do
     response = call(admin, name: "Salt Lake City", region: "ut")
@@ -169,6 +169,70 @@ RSpec.describe Tools::Restaurants::CreateCity do
 
   it "rejects a region that is not a US state" do
     response = call(admin, name: "Salt Lake City", region: "Utha")
+
+    expect(response.to_h[:isError]).to be(true)
+    expect(City.count).to eq(0)
+  end
+
+  describe "in Brazil" do
+    it "stores the country code and the full state name, accents kept" do
+      response = call(admin, name: "São Paulo", region: "sp", country: "Brazil")
+
+      expect(payload(response)[:created]).to be(true)
+      expect(City.find_by!(slug: "sao-paulo")).to have_attributes(name: "São Paulo", region: "São Paulo", country: "BR")
+    end
+
+    it "accepts a state name typed without accents" do
+      call(admin, name: "Florianopolis", region: "santa catarina", country: "BR")
+
+      expect(City.find_by!(slug: "florianopolis").region).to eq("Santa Catarina")
+    end
+
+    it "rejects a region that is not a Brazilian state" do
+      response = call(admin, name: "Curitiba", region: "Utah", country: "BR")
+
+      expect(response.to_h[:isError]).to be(true)
+      expect(City.count).to eq(0)
+    end
+
+    it "finds the existing city in the same state" do
+      existing = create(:city, slug: "rio-de-janeiro", name: "Rio de Janeiro", region: "Rio de Janeiro", country: "BR")
+
+      response = call(admin, name: "Rio de Janeiro", region: "RJ", country: "BR")
+
+      expect(payload(response)[:city][:id]).to eq(existing.id)
+      expect(City.count).to eq(1)
+    end
+
+    # "PA" is Pennsylvania in the US and Pará in Brazil: the country decides.
+    it "keeps a same-named city in another country apart" do
+      create(:city, slug: "palmas", name: "Palmas", region: "Pennsylvania", country: "US")
+
+      response = call(admin, name: "Palmas", region: "PA", country: "BR")
+
+      expect(payload(response)[:city]).to include(slug: "palmas-para", region: "Pará", country: "BR")
+    end
+
+    it "ignores a same-named city in another country whose state is unreadable" do
+      create(:city, slug: "natal", name: "Natal", region: nil, country: "US")
+
+      response = call(admin, name: "Natal", region: "RN", country: "BR")
+
+      expect(payload(response)[:created]).to be(true)
+    end
+  end
+
+  # "SC" is South Carolina and Santa Catarina; a guess files the city
+  # under the wrong country with a permanent slug.
+  it "requires the country" do
+    response = described_class.call(server_context: { user_id: admin.id }, name: "Florianópolis", region: "SC")
+
+    expect(response.to_h[:isError]).to be(true)
+    expect(City.count).to eq(0)
+  end
+
+  it "rejects a country we do not cover" do
+    response = call(admin, name: "Lisbon", region: "Lisboa", country: "Portugal")
 
     expect(response.to_h[:isError]).to be(true)
     expect(City.count).to eq(0)

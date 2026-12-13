@@ -35,13 +35,39 @@ module Cities
       "WV" => "West Virginia", "WI" => "Wisconsin", "WY" => "Wyoming"
     }.freeze
 
+    # Brazil's 26 states and the Federal District, by their UF codes.
+    BR_STATES = {
+      "AC" => "Acre", "AL" => "Alagoas", "AP" => "Amapá", "AM" => "Amazonas",
+      "BA" => "Bahia", "CE" => "Ceará", "DF" => "Distrito Federal", "ES" => "Espírito Santo",
+      "GO" => "Goiás", "MA" => "Maranhão", "MT" => "Mato Grosso", "MS" => "Mato Grosso do Sul",
+      "MG" => "Minas Gerais", "PA" => "Pará", "PB" => "Paraíba", "PR" => "Paraná",
+      "PE" => "Pernambuco", "PI" => "Piauí", "RJ" => "Rio de Janeiro", "RN" => "Rio Grande do Norte",
+      "RS" => "Rio Grande do Sul", "RO" => "Rondônia", "RR" => "Roraima", "SC" => "Santa Catarina",
+      "SP" => "São Paulo", "SE" => "Sergipe", "TO" => "Tocantins"
+    }.freeze
+
+    # The countries a city can be added in, keyed by the code `cities.country`
+    # holds. `segment` is the country part of every restaurant URL there.
+    COUNTRIES = {
+      "US" => { name: "United States", segment: "usa", states: US_STATES, example: "'Utah' or 'UT'",
+                aliases: [ "us", "usa", "united states", "united states of america" ] },
+      "BR" => { name: "Brazil", segment: "brazil", states: BR_STATES, example: "'São Paulo' or 'SP'",
+                aliases: [ "br", "brazil", "brasil" ] }
+    }.freeze
+
     class << self
-      def call(name:, region:)
+      def call(name:, region:, country: nil)
         clean_name = name.to_s.strip
         raise ArgumentError, "name required" if clean_name.parameterize.blank?
 
-        state = state_name(region)
-        raise ArgumentError, "region must be a US state, e.g. 'Utah' or 'UT'" if state.nil?
+        code = country_code(country)
+        raise ArgumentError, "country must be one of #{COUNTRIES.keys.join(', ')}" if code.nil?
+
+        state = state_name(region, code)
+        if state.nil?
+          info = COUNTRIES.fetch(code)
+          raise ArgumentError, "region must be a state of #{info[:name]}, e.g. #{info[:example]}"
+        end
 
         # Check-then-insert, so two overlapping requests could both pass the
         # check; a transaction-scoped advisory lock makes them take turns.
@@ -49,10 +75,13 @@ module Cities
           City.connection.execute("SELECT pg_advisory_xact_lock(hashtext('cities_create'))")
           # Cities are few enough to compare in Ruby; see same_name?.
           base = clean_name.parameterize
-          same_name = City.order(:created_at).select { |c| same_name?(c.name, clean_name) }
+          # A namesake in another country is a different city.
+          same_name = City.order(:created_at).select do |c|
+            c.country.to_s.strip.upcase == code && same_name?(c.name, clean_name)
+          end
           # Older rows may hold a code ("CO", from the Durango seed task) or
           # stray whitespace, so compare normalized states.
-          in_state = same_name.select { |c| state_name(c.region) == state }
+          in_state = same_name.select { |c| state_name(c.region, code) == state }
           # "SC" could be Santa Clara or Santa Cruz; picking one would file
           # restaurants under the wrong city.
           if in_state.size > 1
@@ -62,11 +91,11 @@ module Cities
 
           # A same-named row whose state can't be read might be this city or
           # another state's; guessing either way is wrong, so make someone say.
-          if (unknown = same_name.find { |c| state_name(c.region).nil? })
+          if (unknown = same_name.find { |c| state_name(c.region, code).nil? })
             raise ArgumentError, "'#{unknown.name}' (#{unknown.slug}) is on file with no state; set its state first"
           end
 
-          City.create!(name: clean_name, slug: unique_slug(base, state), region: state, country: "US")
+          City.create!(name: clean_name, slug: unique_slug(base, state), region: state, country: code)
         end
       end
 
@@ -104,10 +133,28 @@ module Cities
       def initials(name) = ActiveSupport::Inflector.transliterate(name).split(/[^[:alnum:]]+/).reject(&:empty?).map { |w| w[0] }.join.downcase
       def compact(name) = ActiveSupport::Inflector.transliterate(name).gsub(/[^[:alnum:]]/, "").downcase
 
-      def state_name(region)
-        value = region.to_s.strip
-        US_STATES[value.upcase] || US_STATES.values.find { |n| n.casecmp?(value) }
+      # Blank means the US, which every city was before Brazil.
+      def country_code(country)
+        key = fold(country)
+        return "US" if key.empty?
+
+        COUNTRIES.find { |_, info| info[:aliases].include?(key) }&.first
       end
+
+      def country_segment(country)
+        COUNTRIES.dig(country.to_s.strip.upcase, :segment) || country.to_s.parameterize
+      end
+
+      # Accents are optional in input ("Sao Paulo"); the stored name keeps them.
+      def state_name(region, country = "US")
+        states = COUNTRIES.dig(country.to_s.strip.upcase, :states)
+        return if states.nil?
+
+        value = region.to_s.strip
+        states[value.upcase] || states.values.find { |n| fold(n) == fold(value) }
+      end
+
+      def fold(value) = ActiveSupport::Inflector.transliterate(value.to_s.strip).downcase
     end
   end
 end
