@@ -294,6 +294,25 @@ RSpec.describe IngestionItem, type: :model do
         expect(promoted.item_variants.pluck(:price_cents, :currency)).to eq([[2490, "BRL"]])
       end
 
+      # A clearly printed symbol beats the city: a euro menu in a US
+      # city is still in euros.
+      it "keeps a currency the scan read off the menu" do
+        item.update!(prices_payload: [{ "size" => nil, "price_cents" => 1290, "currency" => "eur" }])
+
+        promoted = item.promote!
+
+        expect(promoted.item_variants.pluck(:price_cents, :currency)).to eq([[1290, "EUR"]])
+      end
+
+      it "falls back to the city's currency when the scan's is not an ISO code" do
+        restaurant.city.update!(country: "BR")
+        item.update!(prices_payload: [{ "size" => nil, "price_cents" => 2490, "currency" => "R$" }])
+
+        promoted = item.promote!
+
+        expect(promoted.item_variants.pluck(:currency)).to eq(["BRL"])
+      end
+
       it "skips rows without a price — a bare size is noise, not a variant" do
         item.update!(prices_payload: [
           { "size" => "market", "price_cents" => nil },

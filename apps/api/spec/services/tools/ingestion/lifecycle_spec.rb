@@ -160,6 +160,16 @@ RSpec.describe "ingestion tools", type: :service do
   describe "edit_staged_item" do
     let!(:item) { create(:ingestion_item, ingestion_run: run) }
 
+    # Prices replace wholesale, so a fix to an amount must not silently
+    # drop the currency the scan read.
+    it "keeps a currency the reviewer sends with a price" do
+      Tools::Ingestion::EditStagedItem.call(
+        item_id: item.id, prices: [{ price_cents: 1290, currency: "eur" }], server_context: ctx(owner)
+      )
+
+      expect(item.reload.prices_payload).to eq([{ "price_cents" => 1290, "currency" => "EUR" }])
+    end
+
     it "replaces the ingredient list with human-sourced rows" do
       Tools::Ingestion::EditStagedItem.call(
         item_id: item.id, ingredient_slugs: ["meat-beef"], server_context: ctx(owner)

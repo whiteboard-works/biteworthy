@@ -50,7 +50,10 @@ module Ingestion
                       additionalProperties: false,
                       properties: {
                         size:        { type: %w[string null] },
-                        price_cents: { type: %w[integer null], minimum: 0 }
+                        price_cents: { type: %w[integer null], minimum: 0 },
+                        # ISO 4217 when the menu prints an unambiguous symbol;
+                        # null falls back to the restaurant's currency.
+                        currency:    { type: %w[string null] }
                       }
                     }
                   },

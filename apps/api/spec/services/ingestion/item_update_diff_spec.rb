@@ -70,6 +70,14 @@ RSpec.describe Ingestion::ItemUpdateDiff do
       )
     end
 
+    it "compares a scanned row in its printed currency" do
+      diff = described_class.call(
+        staged(prices_payload: [{ "size" => "small", "price_cents" => 450, "currency" => "EUR" }]), item
+      )
+
+      expect(diff[:prices][:to]).to eq([{ size: "small", price_cents: 450, currency: "EUR" }])
+    end
+
     it "never proposes deleting variants when the scan carries no prices" do
       diff = described_class.call(staged(prices_payload: []), item)
       expect(diff[:prices]).to be_nil

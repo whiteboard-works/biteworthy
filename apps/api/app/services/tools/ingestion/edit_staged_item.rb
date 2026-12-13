@@ -50,7 +50,8 @@ module Tools
               type: "object",
               properties: {
                 size:        { type: "string", description: 'Size label, e.g. "Large". Omit for a single price.' },
-                price_cents: { type: "integer", description: "Price in cents. 1250 = $12.50.", minimum: 0 }
+                price_cents: { type: "integer", description: "Price in minor units. 1250 = $12.50.", minimum: 0 },
+                currency:    { type: "string", description: "ISO 4217 code, e.g. BRL. Omit for the restaurant's own currency." }
               },
               required: ["price_cents"],
               additionalProperties: false
@@ -169,7 +170,10 @@ module Tools
           next if cents.nil?
           raise Errors::InvalidArgument, "price_cents must be a whole number of cents." unless cents.to_s.match?(/\A\d+\z/)
 
-          { "size" => row[:size], "price_cents" => cents.to_i }.compact
+          currency = row[:currency].presence&.upcase
+          raise Errors::InvalidArgument, "currency must be an ISO 4217 code, e.g. BRL." if currency && !currency.match?(::Ingestion::Currency::ISO)
+
+          { "size" => row[:size], "price_cents" => cents.to_i, "currency" => currency }.compact
         end
       end
       private_class_method :normalize_prices

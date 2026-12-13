@@ -25,6 +25,15 @@ RSpec.describe Ingestion::MenuExtractionSchema do
     { "sections" => [{ "name" => "Appetizers", "items" => [base_item] }] }
   end
 
+  it "accepts a price's printed currency, or null when none is clear" do
+    item = base_item.merge("prices" => [
+                             { "size" => nil, "price_cents" => 2490, "currency" => "BRL" },
+                             { "size" => "Large", "price_cents" => 2990, "currency" => nil }
+                           ])
+    payload = { "sections" => [{ "name" => "Pratos", "items" => [item] }] }
+    expect(validate(payload)).to be_empty
+  end
+
   it "accepts a payload with no image_bbox (text-only menu)" do
     expect(validate(base_payload)).to be_empty
   end

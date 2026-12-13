@@ -112,7 +112,7 @@ Output (constrained on the way out, validated on the way in):
         {
           "name": "Carne Asada Taco",
           "description": "Grilled steak, cilantro, onion, lime.",
-          "prices": [{ "size": null, "price_cents": 450 }],
+          "prices": [{ "size": null, "price_cents": 450, "currency": null }],
           "addons": [{ "name": "guacamole", "price_cents": 200 }]
         }
       ]
@@ -120,6 +120,8 @@ Output (constrained on the way out, validated on the way in):
   ]
 }
 ```
+
+Prices are in the currency's minor units. `currency` is an ISO 4217 code only when the menu prints an unambiguous symbol or code (R$, €, £, CA$, "MXN"); a bare `$` or no symbol is null, and promotion uses the restaurant's currency (its city's country). A code that is not three letters is ignored the same way (`Ingestion::Currency.pick`).
 
 Add-on/upsell lines ("Add guacamole $2") are classified by the model
 and nested under the dish they modify (`addons`, optional) — they must

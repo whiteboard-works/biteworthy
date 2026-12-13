@@ -21,6 +21,15 @@ RSpec.describe Ingestion::ExtractMenuPrompt do
     described_class.user_messages(client, blobs).first[:content]
   end
 
+  # Menus outside the US print "R$ 24,90" or "24,90 €". The model must
+  # read the comma as a decimal and only name a currency it can see.
+  it "asks for minor units and a currency only when the symbol is unambiguous" do
+    text = described_class::SYSTEM_INSTRUCTIONS
+    expect(text).to include("MINOR UNITS")
+    expect(text).to include('"R$ 24,90" becomes 2490')
+    expect(text).to match(/A bare "\$" is\s+ambiguous/)
+  end
+
   it "routes jpeg/png/gif/webp to image blocks" do
     %w[image/jpeg image/png image/gif image/webp].each do |ct|
       expect(input_blocks(blob(ct)).first).to include(type: "image")

@@ -28,7 +28,8 @@ module Ingestion
                 "prices": [
                   {
                     "size": "<size label, or null when there is only one price>",
-                    "price_cents": <integer cents, or null if absent>
+                    "price_cents": <integer minor units, or null if absent>,
+                    "currency": "<ISO 4217 code, or null — see the currency rules>"
                   }
                 ],
                 "addons": [
@@ -50,7 +51,15 @@ module Ingestion
         diacritics. Don't translate.
       * If a single item has multiple prices (small / large / etc.),
         emit one element per price in the `prices` array.
-      * `price_cents` is in CENTS. "$4.50" becomes 450.
+      * `price_cents` is in MINOR UNITS of the printed currency (cents,
+        centavos). "$4.50" becomes 450. "R$ 24,90" becomes 2490 and
+        "12,50 €" becomes 1250 — a comma before the last two digits is
+        the decimal separator.
+      * `currency` is the ISO 4217 code when the price shows an
+        unambiguous symbol or code: R$ → BRL, € → EUR, £ → GBP,
+        CA$ → CAD, or a printed code such as "MXN". A bare "$" is
+        ambiguous (US, Mexico, Canada, Argentina…), so use null; use
+        null too when no symbol is printed.
       * Output JSON only — no markdown fences, no commentary.
 
       Add-ons / upsells:

@@ -8,7 +8,7 @@ module Ingestion
   # an empty scanned price set yields nil for that field rather than
   # proposing a blank-out/delete.
   class ItemUpdateDiff
-    # Scanned prices carry no currency: promotion writes the restaurant's.
+    # A scanned price without a clear printed currency is the restaurant's.
     def self.call(ingestion_item, item, currency: item.restaurant.currency)
       description = description_change(ingestion_item, item)
       prices = prices_change(ingestion_item, item, currency)
@@ -35,7 +35,7 @@ module Ingestion
         cents = row[:price_cents]
         next if cents.blank?
 
-        { size: row[:size].presence, price_cents: cents.to_i, currency: row[:currency].presence || currency }
+        { size: row[:size].presence, price_cents: cents.to_i, currency: Currency.pick(row[:currency], currency) }
       end.sort_by { |r| [r[:currency], r[:price_cents], r[:size].to_s] }
     end
 

@@ -556,7 +556,8 @@ class IngestionItem < ApplicationRecord
       row = row.with_indifferent_access
       next if row[:price_cents].blank?
 
-      { item_id: target.id, size: row[:size], price_cents: row[:price_cents], currency: currency, position: index }
+      { item_id: target.id, size: row[:size], price_cents: row[:price_cents],
+        currency: Ingestion::Currency.pick(row[:currency], currency), position: index }
     end
     ItemVariant.insert_all(rows) if rows.any?
   end
