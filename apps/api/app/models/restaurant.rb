@@ -4,6 +4,7 @@ class Restaurant < ApplicationRecord
   STATUSES = %w[draft published closed].freeze
 
   belongs_to :city
+  delegate :currency, to: :city
   belongs_to :claimed_by_user, class_name: "User", optional: true
   # Phase 6.2 — community-created restaurants record their creator;
   # admin/seed-created rows leave this nil.

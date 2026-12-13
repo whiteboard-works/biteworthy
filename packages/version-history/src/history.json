@@ -1,5 +1,12 @@
 [
   {
+    "version": "2026.12.13.2",
+    "date": "2026-12-13",
+    "notes": [
+      "Dishes at restaurants in Brazil now show their prices in reais (R$)."
+    ]
+  },
+  {
     "version": "2026.12.13.1",
     "date": "2026-12-13",
     "notes": [

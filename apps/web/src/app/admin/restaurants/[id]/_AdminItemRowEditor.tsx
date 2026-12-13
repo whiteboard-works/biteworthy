@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { formatPrice } from '@biteworthy/filter-engine';
 import {
   itemEditErrorCopy,
   updateAdminItem,
@@ -141,7 +142,8 @@ export function AdminItemRowEditor({
     setBaseline(null);
   };
 
-  const price = item.variants?.[0]?.price_cents;
+  const firstVariant = item.variants?.[0];
+  const price = firstVariant?.price_cents;
   const section = sections?.find((s) => s.id === item.menu_section_id);
   const menuLabel = section ? `${section.menuName} · ${section.name}` : 'Unsectioned';
 
@@ -156,7 +158,9 @@ export function AdminItemRowEditor({
             <p className="font-semibold text-zinc-900">
               {item.name}
               {price != null && (
-                <span className="ml-bw-2 font-normal text-zinc-500">${(price / 100).toFixed(2)}</span>
+                <span className="ml-bw-2 font-normal text-zinc-500">
+                  {formatPrice(price, firstVariant?.currency || 'USD')}
+                </span>
               )}
             </p>
             <p className="text-bw-xs font-medium text-zinc-600 bg-zinc-100 rounded px-bw-1.5 py-bw-0.5">
