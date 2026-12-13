@@ -21,6 +21,8 @@ at a time has worked.
 
 ---
 
+2026-12-13 (UTC) — **Queued chat messages can be sent now.** Each ⏳ chip in the web and mobile chat composer gets a "Send now" button: it moves that message to the head of its chat's queue and stops the running turn (in whichever chat it is running), and the existing end-of-turn drain sends it next; with nothing running, it sends straight away. Hidden while a confirmation or question is parked, since the server refuses a message behind one and "now" must not skip that gate. Client-only, no API change.
+
 2026-12-13 (UTC) — **Chat composer shows a tile for each photo while it uploads.** Picking photos used to show only "…" on the + button until each upload finished. Each picked file now gets a dimmed tile of the picked photo under a spinner (a name pill with a spinner for a PDF or an undrawable HEIC) that becomes a thumbnail when its upload lands; × on an uploading tile drops it, skipping its upload if it hasn't started and discarding the result if it has. Uploads run one at a time across every drop, paste and pick (they used to overlap when batches did).
 
 2026-12-12 (UTC) — **Chat composer shows attached photos as thumbnails.** Attachments waiting to send were filename pills, so nine `IMG_90xx.jpg` menu pages were indistinguishable. The composer now draws the session preview `uploadAttachment` already keeps (the shrunk copy the sent bubble uses) as 64px tiles with an overlaid ×, in one horizontally scrolling row so a stack of pages does not push the conversation off a phone screen; PDFs, and photos the browser cannot decode (HEIC outside Safari), keep the name pill.

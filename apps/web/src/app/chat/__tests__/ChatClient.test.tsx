@@ -879,6 +879,78 @@ describe('ChatClient', () => {
       expect(await screen.findByTestId('queued-messages')).toHaveTextContent('actually, leave it');
       expect(sendMessage).toHaveBeenCalledTimes(1);
     });
+
+    // A confirmation is the gate on a write; "send now" must not be a way
+    // around it. The person answers it first, or cancels the chip.
+    it('offers no send now while a confirmation is parked', async () => {
+      watchTurn.mockImplementation(async (_id, _after, onEvent) => {
+        onEvent({
+          type: 'awaiting_confirmation',
+          tool: { name: 'delete_review', input: {}, prompt: null, fingerprint: 'fp-1' },
+        });
+      });
+      getConversation.mockResolvedValue({
+        ...blank,
+        state: 'awaiting_confirmation',
+        pending: { name: 'delete_review', input: {}, prompt: null, fingerprint: 'fp-1' },
+      });
+
+      render(<ChatClient />);
+      await type('delete my review');
+      await screen.findByTestId('confirm-prompt');
+      await type('actually, leave it');
+      await screen.findByTestId('queued-messages');
+
+      expect(screen.queryByLabelText('Send queued message now: actually, leave it')).toBeNull();
+      expect(stopTurn).not.toHaveBeenCalled();
+    });
+
+    // "Now" means the running turn gives way, and the chosen message goes
+    // ahead of the ones typed before it.
+    it('stops the running turn and sends the chosen message next', async () => {
+      const inFlight = heldTurn();
+      render(<ChatClient />);
+      await type('first');
+      await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
+      await type('second');
+      await type('third');
+      await screen.findByTestId('queued-messages');
+
+      fireEvent.click(screen.getByLabelText('Send queued message now: third'));
+      await waitFor(() => expect(stopTurn).toHaveBeenCalledWith('c-1'));
+      inFlight.release();
+
+      await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2));
+      expect(sendMessage.mock.calls.map((call) => call[1])).toEqual(['first', 'third']);
+      expect(screen.getByTestId('queued-messages')).toHaveTextContent('second');
+      expect(screen.getByTestId('queued-messages')).not.toHaveTextContent('third');
+      inFlight.release();
+    });
+
+    // A chip left behind by a send that failed has no turn to wait for.
+    it('sends a leftover message straight away when nothing is running', async () => {
+      const inFlight = heldTurn();
+      render(<ChatClient />);
+      await type('what can I eat');
+      await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
+      await type('and check Ninis too');
+      sendMessage.mockRejectedValueOnce(new Error('Network request failed'));
+      inFlight.release();
+      await screen.findByTestId('chat-error');
+      await screen.findByTestId('queued-messages');
+
+      fireEvent.click(screen.getByLabelText('Send queued message now: and check Ninis too'));
+
+      await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(3));
+      expect(sendMessage).toHaveBeenLastCalledWith(
+        'c-1',
+        'and check Ninis too',
+        undefined,
+        'manual',
+      );
+      expect(stopTurn).not.toHaveBeenCalled();
+      inFlight.release();
+    });
   });
 
   // The gate is the server's. The picker only says which one to use, so
@@ -1689,6 +1761,22 @@ describe('ChatClient', () => {
 
       await waitFor(() => expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull());
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Other chat');
+    });
+
+    // The turn holding the queue up is in the chat left behind, so that is
+    // the one "now" has to stop.
+    it('stops the turn in the other chat to send a message now', async () => {
+      await startTurnThenOpenOther();
+      await type('for the other chat');
+      await screen.findByTestId('queued-messages');
+
+      fireEvent.click(screen.getByLabelText('Send queued message now: for the other chat'));
+      await waitFor(() => expect(stopTurn).toHaveBeenCalledWith('c-1'));
+      finish();
+
+      await waitFor(() =>
+        expect(sendMessage).toHaveBeenCalledWith('c-2', 'for the other chat', undefined, 'manual'),
+      );
     });
 
     it('sends what was queued on screen when the running chat is deleted', async () => {
