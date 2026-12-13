@@ -418,6 +418,14 @@ describe('Composer uploading tiles', () => {
     expect(upload).toHaveBeenCalledTimes(1);
   });
 
+  it('never leaves a tile spinning, even when an upload rejects with no Error', async () => {
+    upload.mockImplementationOnce(() => Promise.reject(undefined));
+    drop('IMG_9031.jpg');
+
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('IMG_9031.jpg'));
+    expect(uploading()).toHaveLength(0);
+  });
+
   it('drops the tile of an upload that fails and names it', async () => {
     drop('IMG_9031.jpg');
 

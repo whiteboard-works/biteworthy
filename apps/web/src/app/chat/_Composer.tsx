@@ -78,6 +78,20 @@ export function Composer({
   // Keys of tiles taken back with ×: the upload loop skips them, or drops
   // the result if theirs was already under way.
   const canceled = useRef(new Set<number>());
+  const pendingNow = useRef(pending);
+  pendingNow.current = pending;
+
+  // Leaving the page mid-upload: free the picked photos' previews, and
+  // mark their uploads canceled so whatever lands is dropped.
+  useEffect(
+    () => () => {
+      for (const tile of pendingNow.current) {
+        canceled.current.add(tile.key);
+        releasePreview(tile);
+      }
+    },
+    [],
+  );
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   // dragenter/dragleave fire for every child crossed; the target is up
@@ -163,18 +177,18 @@ export function Composer({
       if (canceled.current.delete(tile.key)) continue;
       try {
         const uploaded = await uploadAttachment(file);
-        if (canceled.current.delete(tile.key)) {
-          forgetPreview(uploaded.id);
-          continue;
-        }
-        setAttachments((current) => [...current, uploaded]);
+        if (canceled.current.has(tile.key)) forgetPreview(uploaded.id);
+        else setAttachments((current) => [...current, uploaded]);
       } catch (e) {
-        if (!canceled.current.delete(tile.key)) {
-          problems.push(`${file.name}: ${(e as Error).message}`);
+        if (!canceled.current.has(tile.key)) {
+          problems.push(`${file.name}: ${e instanceof Error ? e.message : 'Upload failed.'}`);
           setError(problems.join(' '));
         }
+      } finally {
+        // A tile taken back with × was settled then; every other one is
+        // settled here, whatever happened, so Send never waits forever.
+        if (!canceled.current.delete(tile.key)) settle(tile);
       }
-      settle(tile);
     }
   };
 
