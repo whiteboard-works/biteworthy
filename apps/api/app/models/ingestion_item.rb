@@ -548,12 +548,13 @@ class IngestionItem < ApplicationRecord
   end
 
   def create_variants!(target)
+    currency = target.restaurant.currency
     # A size with no price is noise, not a variant — skip it.
     rows = Array(prices_payload).each_with_index.filter_map do |row, index|
       row = row.with_indifferent_access
       next if row[:price_cents].blank?
 
-      { item_id: target.id, size: row[:size], price_cents: row[:price_cents], position: index }
+      { item_id: target.id, size: row[:size], price_cents: row[:price_cents], currency: currency, position: index }
     end
     ItemVariant.insert_all(rows) if rows.any?
   end

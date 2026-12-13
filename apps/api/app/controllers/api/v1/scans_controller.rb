@@ -46,9 +46,11 @@ module Api
         # Live, not the run's status: a scan can add dishes to a restaurant
         # another scan already published. "Public" is the `published` scope
         # (published and not archived), the same one the menu pages read.
+        restaurant = Restaurant.includes(:city).find_by(id: scan[:restaurant_id])
         scan = scan.merge(
-          restaurant_slug:      Restaurant.where(id: scan[:restaurant_id]).pick(:slug),
-          restaurant_published: Restaurant.published.exists?(id: scan[:restaurant_id])
+          restaurant_slug:      restaurant&.slug,
+          restaurant_published: Restaurant.published.exists?(id: scan[:restaurant_id]),
+          currency:             restaurant&.currency || "USD"
         )
         scan = scan.merge(dishes: dishes_for(params[:id])) if scan[:ready]
         render json: scan

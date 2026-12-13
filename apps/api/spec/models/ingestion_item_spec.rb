@@ -285,6 +285,15 @@ RSpec.describe IngestionItem, type: :model do
           .to eq([["small", 450, 0], ["large", 750, 1]])
       end
 
+      it "prices them in the restaurant's local currency" do
+        restaurant.city.update!(country: "BR")
+        item.update!(prices_payload: [{ "size" => nil, "price_cents" => 2490 }])
+
+        promoted = item.promote!
+
+        expect(promoted.item_variants.pluck(:price_cents, :currency)).to eq([[2490, "BRL"]])
+      end
+
       it "skips rows without a price — a bare size is noise, not a variant" do
         item.update!(prices_payload: [
           { "size" => "market", "price_cents" => nil },

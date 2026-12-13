@@ -71,6 +71,7 @@ const readyScan = (dishes: ScanDish[]) => ({
   restaurant_id: 'r1',
   restaurant_slug: 'ninis',
   restaurant_published: true,
+  currency: 'USD',
   dish_count: dishes.length,
   pending_count: dishes.length,
   accepted_count: 0,
@@ -418,6 +419,17 @@ describe('ScanClient', () => {
     await scanAPhoto();
 
     expect(await screen.findByText('Small $4.00 / Large $6.00')).toBeInTheDocument();
+  });
+
+  it("prices dishes in the restaurant's currency", async () => {
+    getScan.mockResolvedValue({
+      ...readyScan([dish({ prices: [{ size: null, price_cents: 2490 }] })]),
+      currency: 'BRL',
+    });
+
+    await scanAPhoto();
+
+    expect(await screen.findByText('R$24.90')).toBeInTheDocument();
   });
 
   it('stops an over-limit batch before uploading anything', async () => {

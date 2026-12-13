@@ -13047,6 +13047,7 @@
           "failed",
           "restaurant_id",
           "restaurant_published",
+          "currency",
           "dish_count",
           "pending_count",
           "accepted_count",
@@ -13094,6 +13095,10 @@
           "restaurant_published": {
             "type": "boolean",
             "description": "The restaurant's live status, not this scan's."
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO 4217 code the restaurant's prices are in (from its city's country)."
           },
           "dish_count": {
             "type": "integer"

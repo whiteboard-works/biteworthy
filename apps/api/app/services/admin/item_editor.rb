@@ -328,7 +328,7 @@ module Admin
         @item.item_variants.create!(
           size: size,
           price_cents: price,
-          currency: (row[:currency] || row["currency"]).presence || "USD",
+          currency: (row[:currency] || row["currency"]).presence || @item.restaurant.currency,
           position: index
         )
       end

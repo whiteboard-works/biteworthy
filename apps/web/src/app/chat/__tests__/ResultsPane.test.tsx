@@ -86,6 +86,7 @@ const scan: ScanStatus = {
   restaurant_id: 'r-1',
   restaurant_slug: 'ninis',
   restaurant_published: true,
+  currency: 'USD',
   dish_count: 2,
   pending_count: 1,
   accepted_count: 1,

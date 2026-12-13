@@ -93,7 +93,7 @@ module Restaurants
             item_id: ingestion_item.item_id,
             size: row[:size],
             price_cents: row[:price_cents],
-            currency: row[:currency] || "USD",
+            currency: row[:currency] || ingestion_item.item.restaurant.currency,
             position: index
           }
         end

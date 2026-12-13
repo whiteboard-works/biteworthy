@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
+import { formatPrice } from '@biteworthy/filter-engine';
 import { useTracker } from '../../../../../../_PostHogProvider';
 import { shrinkForUpload } from '../../../../../../../lib/shrink-image';
 import {
@@ -80,6 +81,7 @@ export function ScanClient({
       : { kind: 'pick' },
   );
   const [error, setError] = useState<string | null>(null);
+  const [currency, setCurrency] = useState('USD');
 
   const fail = (e: unknown) => {
     if (e instanceof NotSignedInError) {
@@ -232,7 +234,8 @@ export function ScanClient({
           scanId={phase.scanId}
           startedAt={phase.startedAt}
           slug={slug}
-          onReady={(dishes, enrichmentFailed) => {
+          onReady={(dishes, enrichmentFailed, scanCurrency) => {
+            setCurrency(scanCurrency);
             const mark = scanMark(phase.scanId);
             if (mark && !mark.ready) {
               tracker.track('scan_ready', {
@@ -280,6 +283,7 @@ export function ScanClient({
           // remaining dish ticked, not the previous selection.
           key={phase.dishes.map((d) => d.id).join()}
           dishes={phase.dishes}
+          currency={currency}
           enrichmentFailed={phase.enrichmentFailed}
           busy={phase.kind === 'accepting'}
           onSubmit={(decisions) =>
@@ -396,7 +400,7 @@ function Progress({
   scanId: string;
   startedAt: number;
   slug: string;
-  onReady: (dishes: ScanDish[], enrichmentFailed: boolean) => void;
+  onReady: (dishes: ScanDish[], enrichmentFailed: boolean, currency: string) => void;
   onFail: (message: string) => void;
   onLost: (message: string) => void;
   onError: (e: unknown) => void;
@@ -435,7 +439,11 @@ function Progress({
         // touches dishes still pending, so accepting early would publish
         // them without it — wait for it to finish.
         if (scan.ready && scan.enrichment_status !== 'pending') {
-          handlers.current.onReady(scan.dishes ?? [], scan.enrichment_status === 'failed');
+          handlers.current.onReady(
+            scan.dishes ?? [],
+            scan.enrichment_status === 'failed',
+            scan.currency,
+          );
           return;
         }
         ready = scan.ready;
@@ -498,12 +506,14 @@ type Decisions = { accept: string[]; reject: string[] };
  */
 function Review({
   dishes,
+  currency,
   enrichmentFailed,
   busy,
   onSubmit,
   onScanAnother,
 }: {
   dishes: ScanDish[];
+  currency: string;
   enrichmentFailed: boolean;
   busy: boolean;
   onSubmit: (decisions: Decisions) => void;
@@ -563,6 +573,7 @@ function Review({
     <DishRow
       key={dish.id}
       dish={dish}
+      currency={currency}
       checked={picked.has(dish.id) && !unsafe(dish)}
       locked={unsafe(dish)}
       onToggle={() => toggle(dish.id)}
@@ -625,11 +636,13 @@ function Review({
 
 function DishRow({
   dish,
+  currency,
   checked,
   locked,
   onToggle,
 }: {
   dish: ScanDish;
+  currency: string;
   checked: boolean;
   locked: boolean;
   onToggle: () => void;
@@ -649,7 +662,9 @@ function DishRow({
           <span className="flex items-baseline justify-between gap-bw-2">
             <span className="font-semibold">{dish.name}</span>
             {dish.prices.length > 0 && (
-              <span className="text-bw-sm text-zinc-600">{formatPrices(dish.prices)}</span>
+              <span className="text-bw-sm text-zinc-600">
+                {formatPrices(dish.prices, currency)}
+              </span>
             )}
           </span>
           {dish.ingredients.length > 0 && (
@@ -664,7 +679,7 @@ function DishRow({
                 : 'No ingredients found'}
             </span>
           )}
-          {editsLiveDish(dish) && <LiveDishChanges dish={dish} />}
+          {editsLiveDish(dish) && <LiveDishChanges dish={dish} currency={currency} />}
         </span>
       </label>
     </li>
@@ -704,7 +719,7 @@ function editsLiveDish(dish: ScanDish): boolean {
   return Boolean(dish.updates_existing_item && !dish.updates_existing_item.no_changes);
 }
 
-function LiveDishChanges({ dish }: { dish: ScanDish }) {
+function LiveDishChanges({ dish, currency }: { dish: ScanDish; currency: string }) {
   const existing = dish.updates_existing_item;
   if (!existing) return null;
   const diff = existing.diff;
@@ -719,7 +734,8 @@ function LiveDishChanges({ dish }: { dish: ScanDish }) {
         )}
         {diff.prices && (
           <span className="block">
-            Price: {formatPrices(diff.prices.from)} → {formatPrices(diff.prices.to)}
+            Price: {formatPrices(diff.prices.from, currency)} →{' '}
+            {formatPrices(diff.prices.to, currency)}
           </span>
         )}
         {(diff.added_ingredients?.length ?? 0) > 0 && (
@@ -735,9 +751,12 @@ function LiveDishChanges({ dish }: { dish: ScanDish }) {
 
 // Every size with its price — accepting replaces all of a live dish's
 // variants, so a size-only change has to be visible too.
-function formatPrices(rows: { size?: string | null; price_cents: number }[] | undefined): string {
+function formatPrices(
+  rows: { size?: string | null; price_cents: number }[] | undefined,
+  currency: string,
+): string {
   const out = (rows ?? []).map((r) => {
-    const money = `$${(r.price_cents / 100).toFixed(2)}`;
+    const money = formatPrice(r.price_cents, currency);
     return r.size ? `${r.size} ${money}` : money;
   });
   return out.join(' / ') || 'none';

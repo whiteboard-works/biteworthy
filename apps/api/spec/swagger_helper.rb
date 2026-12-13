@@ -559,7 +559,7 @@ RSpec.configure do |config|
           },
           ScanStatus: {
             type: :object,
-            required: %w[scan_id status ready failed restaurant_id restaurant_published dish_count pending_count accepted_count rejected_count],
+            required: %w[scan_id status ready failed restaurant_id restaurant_published currency dish_count pending_count accepted_count rejected_count],
             properties: {
               scan_id:           { type: :string, format: :uuid },
               status:            { type: :string, enum: %w[queued extracting resolving staged published failed] },
@@ -570,6 +570,7 @@ RSpec.configure do |config|
               restaurant_id:     { type: :string, format: :uuid },
               restaurant_slug:   { type: :string, nullable: true },
               restaurant_published: { type: :boolean, description: "The restaurant's live status, not this scan's." },
+              currency:          { type: :string, description: "ISO 4217 code the restaurant's prices are in (from its city's country)." },
               dish_count:        { type: :integer },
               pending_count:     { type: :integer },
               accepted_count:    { type: :integer },

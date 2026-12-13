@@ -7154,6 +7154,8 @@ export interface components {
             restaurant_slug?: string | null;
             /** @description The restaurant's live status, not this scan's. */
             restaurant_published: boolean;
+            /** @description ISO 4217 code the restaurant's prices are in (from its city's country). */
+            currency: string;
             dish_count: number;
             pending_count: number;
             accepted_count: number;
