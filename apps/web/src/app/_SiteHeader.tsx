@@ -91,11 +91,11 @@ export function SiteHeader() {
     // Capture the current logout generation so we can ignore responses
     // from fetches that started before the most recent logout.
     const generation = logoutGeneration.current;
-    
+
     // A confirmation belongs to the check that produced it; after a sign-in
     // the old "signed out" must not linger while this one is in flight.
     setConfirmedSignedOut(false);
-    
+
     fetch('/api/auth/session', { credentials: 'same-origin' })
       .then((r) => (r.ok ? r.json() : { signedIn: false, unknown: true }))
       .then((d: { signedIn?: boolean; unknown?: boolean }) => {

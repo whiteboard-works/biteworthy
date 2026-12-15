@@ -169,7 +169,10 @@ export function ItemRow({
           </div>
         )}
         {dislike && (
-          <p data-testid={`item-dislike-${item.id}`} className="mt-1 text-bw-xs font-semibold text-zinc-500">
+          <p
+            data-testid={`item-dislike-${item.id}`}
+            className="mt-1 text-bw-xs font-semibold text-zinc-500"
+          >
             {dislike}
           </p>
         )}

@@ -23,7 +23,12 @@ const MAX_AGE = 60 * 60 * 24 * 180;
 export const GUEST_TASTE_MAX_IDS = 25;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-const LISTS = ['likedIngredientIds', 'dislikedIngredientIds', 'likedTagIds', 'dislikedTagIds'] as const;
+const LISTS = [
+  'likedIngredientIds',
+  'dislikedIngredientIds',
+  'likedTagIds',
+  'dislikedTagIds',
+] as const;
 
 /** As stored: the four lists in `LISTS` order split by `.`, ids by `~`. */
 export function encodeGuestTaste(taste: GuestTaste): string {
@@ -52,7 +57,8 @@ export function parseGuestTaste(raw: string | null | undefined): GuestTaste | nu
 export function guestTasteParams(taste: GuestTaste | null | undefined): Record<string, string> {
   if (!taste) return {};
   const params: Record<string, string> = {};
-  if (taste.likedIngredientIds.length) params.liked_ingredient_ids = taste.likedIngredientIds.join(',');
+  if (taste.likedIngredientIds.length)
+    params.liked_ingredient_ids = taste.likedIngredientIds.join(',');
   if (taste.dislikedIngredientIds.length)
     params.disliked_ingredient_ids = taste.dislikedIngredientIds.join(',');
   if (taste.likedTagIds.length) params.liked_tag_ids = taste.likedTagIds.join(',');
@@ -63,12 +69,14 @@ export function guestTasteParams(taste: GuestTaste | null | undefined): Record<s
 /** The taste this browser remembers (browser only). */
 export function rememberedGuestTaste(): GuestTaste | null {
   const raw = document.cookie.match(new RegExp(`(?:^|; )${GUEST_TASTE_COOKIE}=([^;]*)`))?.[1];
-  return parseGuestTaste(raw ? decodeURIComponent(raw) : null);
+  // No decoding: the encoder only writes hex, `-`, `~` and `.`, and a
+  // hand-edited `%` would make decodeURIComponent throw.
+  return parseGuestTaste(raw);
 }
 
 /** Remember the taste (browser only); null or an empty taste forgets it. */
 export function saveGuestTaste(taste: GuestTaste | null): void {
-  const attrs = '; Path=/; SameSite=Lax';
+  const attrs = `; Path=/; SameSite=Lax${window.location.protocol === 'https:' ? '; Secure' : ''}`;
   const value = taste ? encodeGuestTaste(taste) : '';
   document.cookie = parseGuestTaste(value)
     ? `${GUEST_TASTE_COOKIE}=${value}${attrs}; Max-Age=${MAX_AGE}`

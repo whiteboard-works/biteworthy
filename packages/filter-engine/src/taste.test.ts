@@ -4,7 +4,12 @@
  * `TasteScoring` on the server; these only pick and phrase.
  */
 import { describe, expect, it } from 'vitest';
-import { tasteDislikeLine, tasteReasonLine, topPicksFromScores, type ScoredWireItem } from './taste';
+import {
+  tasteDislikeLine,
+  tasteReasonLine,
+  topPicksFromScores,
+  type ScoredWireItem,
+} from './taste';
 
 describe('topPicksFromScores (server-scored wire items)', () => {
   const wire = (
@@ -83,7 +88,9 @@ describe('tasteDislikeLine', () => {
     expect(tasteDislikeLine([])).toBeNull();
     expect(tasteDislikeLine(undefined)).toBeNull();
     expect(
-      tasteDislikeLine([{ kind: 'disliked_ingredient', ingredient_id: 'i', ingredient_name: null }]),
+      tasteDislikeLine([
+        { kind: 'disliked_ingredient', ingredient_id: 'i', ingredient_name: null },
+      ]),
     ).toBeNull();
   });
 });

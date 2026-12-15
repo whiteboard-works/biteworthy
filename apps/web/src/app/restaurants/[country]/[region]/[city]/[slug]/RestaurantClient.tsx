@@ -394,7 +394,15 @@ export function RestaurantClient({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slug, strictnessOverride, isInitialRender, profileToken, presetSlug, dinersParam, guestTaste]);
+  }, [
+    slug,
+    strictnessOverride,
+    isInitialRender,
+    profileToken,
+    presetSlug,
+    dinersParam,
+    guestTaste,
+  ]);
 
   const overriddenSections = useMemo(
     () => applyOverrides(sections, shownAnyway),

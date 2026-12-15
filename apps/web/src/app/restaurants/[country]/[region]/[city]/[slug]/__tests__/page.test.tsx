@@ -250,7 +250,10 @@ describe('RestaurantPage — who the first render is filtered for', () => {
 
     const page = await run(here);
 
-    expect(mockFetchRestaurantItems).toHaveBeenCalledWith('ninis', expect.objectContaining({ taste }));
+    expect(mockFetchRestaurantItems).toHaveBeenCalledWith(
+      'ninis',
+      expect.objectContaining({ taste }),
+    );
     expect(props(page).guestTaste).toEqual(taste);
   });
 

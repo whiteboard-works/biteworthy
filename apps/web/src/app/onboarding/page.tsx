@@ -174,11 +174,16 @@ function TasteFlow() {
     dispatch({ type: 'CYCLE_TASTE_INGREDIENT', ingredientId: id });
   };
 
-  const done = () => {
-    try {
-      sessionStorage.setItem(ONBOARDED_HINT_KEY, '1');
-    } catch {
-      // Best-effort: the header confirms with its own fetch.
+  const done = (savedToAccount: boolean) => {
+    // Only the account counts as onboarded: someone who signs up with
+    // picks still in the browser should get the header's nudge back here,
+    // where one tap saves them.
+    if (savedToAccount) {
+      try {
+        sessionStorage.setItem(ONBOARDED_HINT_KEY, '1');
+      } catch {
+        // Best-effort: the header confirms with its own fetch.
+      }
     }
     // Funnel marker only, as before: a count, never what was picked.
     tracker.track('profile_set', { taste_signal_count: signalCount });
@@ -192,9 +197,11 @@ function TasteFlow() {
     const keepInBrowser = () => {
       saveGuestTaste(draft);
       storeNames(
-        Object.fromEntries(pickedIngredientIds.flatMap((id) => (names[id] ? [[id, names[id]]] : []))),
+        Object.fromEntries(
+          pickedIngredientIds.flatMap((id) => (names[id] ? [[id, names[id]]] : [])),
+        ),
       );
-      done();
+      done(false);
     };
     try {
       if (signedIn === false) return keepInBrowser();
@@ -203,7 +210,7 @@ function TasteFlow() {
       // back as someone else's picks after they sign out.
       saveGuestTaste(null);
       storeNames(null);
-      done();
+      done(true);
     } catch (err) {
       const message = (err as Error).message;
       // The session ended while the screen was open: keep the picks here
@@ -233,8 +240,8 @@ function TasteFlow() {
         plenty. We rank every menu by them.
       </p>
       <p className="mt-bw-2 text-bw-sm text-zinc-500" data-testid="taste-not-safety">
-        This is about taste. Nothing is hidden, and it is not an allergy filter: for an allergy,
-        ask the restaurant.
+        This is about taste. Nothing is hidden, and it is not an allergy filter: for an allergy, ask
+        the restaurant.
       </p>
 
       {tags.length > 0 && (
@@ -304,7 +311,7 @@ function TasteFlow() {
         </div>
       )}
 
-      {tooMany && (
+      {tooMany && signedIn === false && (
         <p className="mt-bw-3 text-bw-sm text-bite-dark" data-testid="taste-too-many">
           That&rsquo;s a lot of one kind. Only the first {GUEST_TASTE_MAX_IDS} of each are used
           without an account.
@@ -331,7 +338,9 @@ function TasteFlow() {
       </button>
       <button
         type="button"
-        onClick={() => router.replace(safeNext(next, '/restaurants').replace('?from_onboarding=1', '') as Route)}
+        onClick={() =>
+          router.replace(safeNext(next, '/restaurants').replace('?from_onboarding=1', '') as Route)
+        }
         data-testid="skip-taste"
         className="mt-bw-3 w-full text-bw-sm font-semibold text-zinc-500 hover:text-zinc-700"
       >
@@ -366,9 +375,10 @@ function TasteChip({
       data-state={state}
       aria-pressed={state !== 'neutral'}
       onClick={onClick}
-      className={['rounded-full border px-bw-3 py-bw-2 text-bw-sm font-semibold transition', tone].join(
-        ' ',
-      )}
+      className={[
+        'rounded-full border px-bw-3 py-bw-2 text-bw-sm font-semibold transition',
+        tone,
+      ].join(' ')}
     >
       {prefix}
       {label}

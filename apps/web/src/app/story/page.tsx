@@ -70,9 +70,9 @@ function Problem(): ReactElement {
   return (
     <Section eyebrow="The problem" title="The menu wasn’t built for you.">
       <p>
-        If you have celiac, a food allergy, an intolerance, a religious practice, or a way of
-        eating you’ve chosen, you already know the routine: scan the menu twice, quietly interrogate
-        the server, google the place in the parking lot, and hope. Sometimes it’s an awkward
+        If you have celiac, a food allergy, an intolerance, a religious practice, or a way of eating
+        you’ve chosen, you already know the routine: scan the menu twice, quietly interrogate the
+        server, google the place in the parking lot, and hope. Sometimes it’s an awkward
         conversation. Sometimes it’s the social cost of being “the difficult one.” And sometimes —
         for the celiac, the severely allergic — it’s a real medical gamble.
       </p>

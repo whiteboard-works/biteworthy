@@ -42,9 +42,21 @@ vi.mock('../../_PostHogProvider', () => ({
 import OnboardingPage from '../page';
 import { rememberedGuestTaste, saveGuestTaste } from '../../../lib/taste';
 
-const THAI = { id: '33333333-3333-4333-8333-333333333333', slug: 'cuisine-thai', name: 'Thai', family: 'cuisine' };
+const THAI = {
+  id: '33333333-3333-4333-8333-333333333333',
+  slug: 'cuisine-thai',
+  name: 'Thai',
+  family: 'cuisine',
+};
 const OLIVE_ID = '22222222-2222-4222-8222-222222222222';
-const OLIVES = { id: OLIVE_ID, slug: 'olive', name: 'Olives', path: 'olive', aliases: [], allergen: false };
+const OLIVES = {
+  id: OLIVE_ID,
+  slug: 'olive',
+  name: 'Olives',
+  path: 'olive',
+  aliases: [],
+  allergen: false,
+};
 const emptyProfile = {
   liked_ingredient_ids: [],
   disliked_ingredient_ids: [],
@@ -85,7 +97,9 @@ describe('OnboardingPage (taste-first)', () => {
     it('keeps a like and a dislike in this browser and goes to the menus, with no account', async () => {
       await ready();
       fireEvent.click(await screen.findByTestId('taste-tag-cuisine-thai'));
-      fireEvent.change(screen.getByLabelText('taste-ingredient-search'), { target: { value: 'oliv' } });
+      fireEvent.change(screen.getByLabelText('taste-ingredient-search'), {
+        target: { value: 'oliv' },
+      });
       const olives = await screen.findByTestId('taste-ing-olive');
       fireEvent.click(olives); // love
       fireEvent.click(olives); // skip
@@ -93,7 +107,9 @@ describe('OnboardingPage (taste-first)', () => {
 
       fireEvent.click(screen.getByTestId('save-taste'));
 
-      await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/restaurants?from_onboarding=1'));
+      await waitFor(() =>
+        expect(mockReplace).toHaveBeenCalledWith('/restaurants?from_onboarding=1'),
+      );
       expect(mockSaveTaste).not.toHaveBeenCalled();
       expect(rememberedGuestTaste()).toEqual({
         likedIngredientIds: [],
@@ -106,7 +122,12 @@ describe('OnboardingPage (taste-first)', () => {
     });
 
     it('opens with the picks already in this browser, named, so a save cannot drop them', async () => {
-      saveGuestTaste({ likedIngredientIds: [], dislikedIngredientIds: [OLIVE_ID], likedTagIds: [], dislikedTagIds: [] });
+      saveGuestTaste({
+        likedIngredientIds: [],
+        dislikedIngredientIds: [OLIVE_ID],
+        likedTagIds: [],
+        dislikedTagIds: [],
+      });
       window.localStorage.setItem('bw_taste_names', JSON.stringify({ [OLIVE_ID]: 'Olives' }));
 
       await ready();
@@ -121,15 +142,21 @@ describe('OnboardingPage (taste-first)', () => {
       await ready();
       fireEvent.click(screen.getByTestId('save-taste'));
       await waitFor(() =>
-        expect(mockReplace).toHaveBeenCalledWith('/restaurants/usa/colorado/durango/ninis?profile=vegan'),
+        expect(mockReplace).toHaveBeenCalledWith(
+          '/restaurants/usa/colorado/durango/ninis?profile=vegan',
+        ),
       );
     });
 
     it('refuses a next that leaves the site', async () => {
-      mockGet.mockImplementation((key: string) => (key === 'next' ? 'https://evil.example/' : null));
+      mockGet.mockImplementation((key: string) =>
+        key === 'next' ? 'https://evil.example/' : null,
+      );
       await ready();
       fireEvent.click(screen.getByTestId('save-taste'));
-      await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/restaurants?from_onboarding=1'));
+      await waitFor(() =>
+        expect(mockReplace).toHaveBeenCalledWith('/restaurants?from_onboarding=1'),
+      );
     });
   });
 
@@ -167,14 +194,21 @@ describe('OnboardingPage (taste-first)', () => {
     });
 
     it('carries picks made before signing up into the account, then clears the browser copy', async () => {
-      saveGuestTaste({ likedIngredientIds: [], dislikedIngredientIds: [OLIVE_ID], likedTagIds: [], dislikedTagIds: [] });
+      saveGuestTaste({
+        likedIngredientIds: [],
+        dislikedIngredientIds: [OLIVE_ID],
+        likedTagIds: [],
+        dislikedTagIds: [],
+      });
       mockFetchProfile.mockResolvedValue(emptyProfile);
       await ready();
       await screen.findByTestId(`taste-picked-${OLIVE_ID}`);
       fireEvent.click(screen.getByTestId('save-taste'));
 
       await waitFor(() => expect(mockReplace).toHaveBeenCalled());
-      expect(mockSaveTaste.mock.calls[0]![0]).toMatchObject({ disliked_ingredient_ids: [OLIVE_ID] });
+      expect(mockSaveTaste.mock.calls[0]![0]).toMatchObject({
+        disliked_ingredient_ids: [OLIVE_ID],
+      });
       expect(rememberedGuestTaste()).toBeNull();
     });
 
