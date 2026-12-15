@@ -35,7 +35,7 @@ the filter, the taxonomy and the allergen data stay in the API, unsurfaced
 as safe: the copy has to say it is about taste, not allergies.
 
 - [x] API: an anonymous caller's likes and dislikes rank the menu (`liked_*_ids` / `disliked_*_ids` on the items endpoint), a like or dislike covers everything under it in the taxonomy, and each dish names what it has that the caller dislikes (`taste_dislikes`).
-- [ ] Web: onboarding becomes "what do you like, what don't you like", works signed out (kept in the browser), and the menu page leads with the ranked picks and the "has …" labels.
+- [x] Web: onboarding becomes "what do you like, what don't you like", works signed out (kept in the browser), and the menu page leads with the ranked picks and the "has …" labels.
 - [ ] Web: take diet presets, strict mode, confidence, "who's eating" and the diet pages off the screens; rewrite the home page, `/privacy` and the disclaimers for taste.
 - [ ] Time a full run, signed out, from opening the site at a new restaurant to a picked dish, against the five-minute target; fix whatever step is slowest.
 - [ ] Mobile and the chat/MCP `get_menu` tool still speak avoid lists and strictness; decide whether they follow.
