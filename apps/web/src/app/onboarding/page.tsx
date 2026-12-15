@@ -128,10 +128,12 @@ function TasteFlow() {
   // the picks are seen working on the dish list they were choosing from.
   const next = safeNext(useSearchParams().get('next'), '/restaurants?from_onboarding=1');
   const [draft, dispatch] = useReducer(tasteReducer, initialDraft);
-  // What each picked usual order added, so unpicking takes back only that.
+  // What each picked usual order stands for.
   const [orders, setOrders] = useState<
     Record<string, { tagIds: string[]; ingredientIds: string[] }>
   >({});
+  // The likes a dish added (not ones already there), across all picked dishes.
+  const [fromOrders, setFromOrders] = useState<string[]>([]);
   const [busy, setBusy] = useState<string[]>([]);
   const [tagsLoaded, setTagsLoaded] = useState(false);
   // null until we know; the save path depends on it.
@@ -236,12 +238,16 @@ function TasteFlow() {
       // Take back only what no other picked dish also stands for.
       const others = Object.entries(orders).filter(([slug]) => slug !== order.slug);
       const kept = new Set(others.flatMap(([, ids]) => [...ids.tagIds, ...ids.ingredientIds]));
+      // And only what a dish added: a like that was there before stays.
+      const mine = (id: string) => fromOrders.includes(id) && !kept.has(id);
+      const gone = [...picked.tagIds, ...picked.ingredientIds].filter(mine);
       setOrders(Object.fromEntries(others));
+      setFromOrders((prev) => prev.filter((id) => !gone.includes(id)));
       dispatch({
         type: 'USUAL_ORDER',
         on: false,
-        tagIds: picked.tagIds.filter((id) => !kept.has(id)),
-        ingredientIds: picked.ingredientIds.filter((id) => !kept.has(id)),
+        tagIds: picked.tagIds.filter(mine),
+        ingredientIds: picked.ingredientIds.filter(mine),
       });
       return;
     }
@@ -256,6 +262,11 @@ function TasteFlow() {
       ...prev,
       ...Object.fromEntries(ingredients.map((r) => [r.id, r.name])),
     }));
+    const liked = [...draft.likedTagIds, ...draft.likedIngredientIds];
+    setFromOrders((prev) => [
+      ...prev,
+      ...[...ids.tagIds, ...ids.ingredientIds].filter((id) => !liked.includes(id)),
+    ]);
     setOrders((prev) => ({ ...prev, [order.slug]: ids }));
     dispatch({ type: 'USUAL_ORDER', on: true, ...ids });
     setBusy((prev) => prev.filter((slug) => slug !== order.slug));
@@ -445,11 +456,11 @@ function TasteFlow() {
       <button
         type="button"
         onClick={save}
-        disabled={saving || signedIn === null}
+        disabled={saving || signedIn === null || busy.length > 0}
         data-testid="save-taste"
         className={[
           'mt-bw-6 w-full rounded-bw-md bg-bite px-bw-4 py-bw-3 font-bold text-white',
-          saving || signedIn === null ? 'opacity-60' : 'hover:bg-bite-dark',
+          saving || signedIn === null || busy.length > 0 ? 'opacity-60' : 'hover:bg-bite-dark',
         ].join(' ')}
       >
         {saving ? 'Saving…' : 'See menus →'}

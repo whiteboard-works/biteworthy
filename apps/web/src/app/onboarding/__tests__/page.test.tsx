@@ -274,6 +274,34 @@ describe('OnboardingPage (taste-first)', () => {
     );
   });
 
+  it('keeps a like that was there before the dish was picked and unpicked', async () => {
+    mockFetchTags.mockResolvedValue([
+      { id: ITALIAN_ID, slug: 'italian', name: 'Italian', family: 'cuisine' },
+    ]);
+    mockSearchIngredients.mockResolvedValue([]);
+    await ready();
+    fireEvent.click(await screen.findByTestId('taste-tag-italian'));
+    const pasta = screen.getByTestId('usual-order-pasta');
+    await waitFor(() => expect(pasta).toBeEnabled());
+
+    fireEvent.click(pasta);
+    await waitFor(() => expect(pasta).toHaveAttribute('data-state', 'liked'));
+    fireEvent.click(pasta);
+
+    expect(screen.getByTestId('taste-tag-italian')).toHaveAttribute('data-state', 'liked');
+  });
+
+  it('does not save while a picked dish is still being looked up', async () => {
+    mockSearchIngredients.mockReturnValue(new Promise(() => {}));
+    await ready();
+    const tacos = screen.getByTestId('usual-order-tacos');
+    await waitFor(() => expect(tacos).toBeEnabled());
+
+    fireEvent.click(tacos);
+
+    await waitFor(() => expect(screen.getByTestId('save-taste')).toBeDisabled());
+  });
+
   it('does not offer a save over picks it could not load', async () => {
     mockFetchProfile.mockRejectedValue(new Error('fetchProfile failed: 500'));
     render(<OnboardingPage />);
