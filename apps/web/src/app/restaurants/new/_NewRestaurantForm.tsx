@@ -6,6 +6,8 @@ import type { Route } from 'next';
 import {
   brandRestaurant,
   createRestaurant,
+  GUEST_RESTAURANT_LIMIT,
+  TOO_MANY_REQUESTS,
   type City,
   type DuplicateCandidate,
 } from '../../../lib/cities';
@@ -148,9 +150,12 @@ function ImageField({
 export function NewRestaurantForm({
   cities,
   loadFailed = false,
+  guest = false,
 }: {
   cities: City[];
   loadFailed?: boolean;
+  /** A guest account: it cannot set a logo or banner, so those fields are left out. */
+  guest?: boolean;
 }) {
   const router = useRouter();
   const [citySlug, setCitySlug] = useState(cities.length === 1 ? cities[0]!.slug : '');
@@ -230,7 +235,14 @@ export function NewRestaurantForm({
         router.push('/login?next=%2Frestaurants%2Fnew');
         return;
       }
-      setError('Something went wrong adding that restaurant. Try again.');
+      const reason = (err as Error).message;
+      setError(
+        reason === GUEST_RESTAURANT_LIMIT
+          ? 'That is three places today, the most without an account. Make a free account to add more.'
+          : reason === TOO_MANY_REQUESTS
+            ? 'Too many requests just now. Wait a minute and try again.'
+            : 'Something went wrong adding that restaurant. Try again.',
+      );
     } finally {
       setSubmitting(false);
     }
@@ -304,24 +316,28 @@ export function NewRestaurantForm({
         />
       </label>
 
-      <ImageField
-        slot="logo"
-        label="Logo"
-        hint="Square works best. Shown beside the name on cards and the page."
-        file={logo}
-        disabled={submitting}
-        onChange={setLogo}
-        onError={setError}
-      />
-      <ImageField
-        slot="banner"
-        label="Banner"
-        hint="Wide (about 8:3). Runs across the top of the restaurant page."
-        file={banner}
-        disabled={submitting}
-        onChange={setBanner}
-        onError={setError}
-      />
+      {!guest && (
+        <>
+          <ImageField
+            slot="logo"
+            label="Logo"
+            hint="Square works best. Shown beside the name on cards and the page."
+            file={logo}
+            disabled={submitting}
+            onChange={setLogo}
+            onError={setError}
+          />
+          <ImageField
+            slot="banner"
+            label="Banner"
+            hint="Wide (about 8:3). Runs across the top of the restaurant page."
+            file={banner}
+            disabled={submitting}
+            onChange={setBanner}
+            onError={setError}
+          />
+        </>
+      )}
 
       {brandingFailed ? (
         <div

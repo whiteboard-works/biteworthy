@@ -21,6 +21,8 @@ at a time has worked.
 
 ---
 
+2026-12-16 02:00 (UTC) — Scanning without an account on the web: `GuestGate` on `/restaurants/new` and on a draft's scan screen, `POST /api/auth/guest` sets the HttpOnly `bw_guest` cookie (one day), and `proxyAuthed({ guest: true })` lets only the scan, upload-ticket and restaurant-create proxies fall back to it. An anonymous visitor on an already-public restaurant's scan screen still goes to login. Login, signup and logout clear `bw_guest`. Depends on `WEB_PROXY_SECRET` being set on both sides for the per-IP guest limit to tell visitors apart.
+
 2026-12-16 00:30 (UTC) — Guest accounts in the API so a menu can be scanned before signup: `users.guest`, `POST /api/v1/auth/guest` (records the 13+ and Terms affirmations), `allow_guest` opt-in on scans, attachments and restaurant create (a guest gets 403 `guest_not_allowed` everywhere else, 401 at `/mcp`, and may scan only a restaurant it created), guest scan quotas in `Ingestion::StartRun`, a per-IP throttle. Env knobs: `GUEST_ACCOUNTS_PER_DAY`, `INGESTION_RUNS_PER_GUEST_PER_DAY`, `INGESTION_GUEST_RUNS_PER_DAY`. Not done: web flow, guest cleanup, guest-to-account upgrade.
 
 2026-12-15 23:30 (UTC) — Personal-menu pitch on the web: home page rewritten (remembers / picks / fast scan / works with an AI assistant) with a signed-in "Your menu" of rated dishes; onboarding leads with "What do you usually order?" (`lib/usual-orders.ts`, a fixed list) and links to the chat. Ratings are the order log by owner decision; no new table. Next: anonymous scanning behind caps.

@@ -101,6 +101,15 @@ export default function PrivacyPage(): ReactElement {
               2026); anything saved earlier stays on your account until you delete it.
             </li>
             <li>
+              <strong>Scanning a menu without an account:</strong> if you choose &ldquo;continue
+              without an account&rdquo;, we create a guest account with no email address or name
+              and keep its sign-in token in a first-party cookie for one day. It records that you
+              confirmed you are 13 or older and agreed to the Terms, and it owns the restaurant
+              you add and the menu photos, PDFs or text you scan, which become part of the shared
+              menu graph. Your IP address is used to limit how many guest accounts one connection
+              can make in a day.
+            </li>
+            <li>
               <strong>Likes and dislikes without an account:</strong> if you tell us what you like
               and don&apos;t before signing up, your browser keeps those picks in a first-party
               cookie (the internal ids of the ingredients and tags, nothing else) for up to 180

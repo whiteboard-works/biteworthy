@@ -13,7 +13,7 @@
  * Bearer header on logout.
  */
 import { NextResponse, type NextRequest } from 'next/server';
-import { SESSION_COOKIE } from '../../../../lib/server-auth';
+import { GUEST_COOKIE, SESSION_COOKIE } from '../../../../lib/server-auth';
 import { getServerJwt } from '../../../../lib/server-auth';
 import { buildAuthCookieOptions } from '../../../../lib/cookie-options';
 
@@ -229,6 +229,9 @@ function clearFilterCookies(response: NextResponse): void {
   for (const name of ['bw_diners', 'bw_strictness']) {
     response.cookies.set({ name, value: '', path: '/', maxAge: 0 });
   }
+  // And the guest account's token: a real session replaces it. Expired
+  // with the options it was set with, or a domain-scoped cookie survives.
+  response.cookies.set(buildAuthCookieOptions(GUEST_COOKIE, '', 0));
 }
 
 function extractBearer(header: string | null): string | null {

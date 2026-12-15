@@ -5,17 +5,17 @@ import { FeatureRow } from '../_FeatureRow';
 /**
  * Finding 4 in `docs/plans/ux-exploration-2026-08-15.md`: the homepage's
  * "📸 Scan the menu" tile was an inert card, so an anonymous visitor had
- * no path to the headline feature. The tile must link into /chat (which
- * login-bounces signed-out visitors); the other tiles stay plain cards.
+ * no path to the headline feature. The tile must link to the
+ * add-a-restaurant page, which works with no account; the other tiles
+ * stay plain cards.
  */
 describe('FeatureRow', () => {
-  it('links the scan tile to /chat with the beta hint', () => {
+  it('links the scan tile to the add-a-restaurant page, which needs no account', () => {
     render(<FeatureRow />);
     const link = screen.getByTestId('feature-scan-link');
-    expect(link).toHaveAttribute('href', '/chat');
+    expect(link).toHaveAttribute('href', '/restaurants/new');
     expect(link).toHaveTextContent('Any menu, in under a minute');
-    // Copy must read correctly in BOTH auth states — signed-in visitors
-    // land straight in /chat, so no "sign in to …" phrasing.
+    // Copy must read correctly in BOTH auth states: no "sign in to …" phrasing.
     expect(link).toHaveTextContent(/free during the beta — start a scan/i);
   });
 

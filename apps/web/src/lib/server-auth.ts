@@ -46,3 +46,17 @@ export async function getServerUserId(): Promise<string | null> {
     return null;
   }
 }
+
+/**
+ * A guest account's JWT (see `app/api/auth/guest`), kept apart from the
+ * session cookie on purpose: the API refuses a guest everywhere but the
+ * scan flow, so only the scan proxies and pages may read this. Nothing
+ * else on the site treats its holder as signed in.
+ */
+export const GUEST_COOKIE = 'bw_guest';
+
+export async function getGuestJwt(): Promise<string | null> {
+  const jar = await cookies();
+  const value = jar.get(GUEST_COOKIE)?.value;
+  return value && value.length > 0 ? value : null;
+}

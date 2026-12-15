@@ -63,6 +63,10 @@ export type CreateRestaurantResult =
   | { kind: 'created'; slug: string; web_path: string }
   | { kind: 'duplicate'; candidates: DuplicateCandidate[] };
 
+/** `createRestaurant` rejects with this message when a guest has added its three for the day. */
+export const GUEST_RESTAURANT_LIMIT = 'guest_restaurant_limit';
+export const TOO_MANY_REQUESTS = 'too_many_requests';
+
 export async function createRestaurant(
   input: {
     name: string;
@@ -84,6 +88,13 @@ export async function createRestaurant(
     return { kind: 'duplicate', candidates: body.candidates };
   }
   if (res.status === 401) throw new NotSignedInError();
+  // The general API throttle also answers 429, to accounts as well.
+  if (res.status === 429) {
+    const body = (await res.json().catch(() => ({}))) as { code?: string };
+    throw new Error(
+      body.code === 'guest_quota_exceeded' ? GUEST_RESTAURANT_LIMIT : TOO_MANY_REQUESTS,
+    );
+  }
   if (!res.ok) throw new Error(`createRestaurant failed: ${res.status}`);
   const body = (await res.json()) as { slug: string; web_path: string };
   return { kind: 'created', slug: body.slug, web_path: body.web_path };

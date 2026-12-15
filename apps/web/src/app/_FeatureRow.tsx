@@ -5,11 +5,9 @@ import Link from 'next/link';
 /**
  * The landing page's four promises: remembers, recommends, ingests
  * fast, works with an AI assistant. The 📸 scan tile links into
- * /chat — before this the headline feature was unreachable for an
- * anonymous visitor (finding 4, `docs/plans/ux-exploration-2026-08-15.md`):
- * both store CTAs say "coming soon" and the Chat nav link was hidden
- * until signed in. /chat itself bounces signed-out visitors through
- * /login?next=%2Fchat, so the tile can link unconditionally.
+ * /restaurants/new, which a visitor with no account can use (it offers
+ * a guest account), so the headline feature is one tap from the landing
+ * page in either auth state.
  */
 export function FeatureRow(): ReactElement {
   const features: { title: string; body: string; emoji: string; href?: Route }[] = [
@@ -27,7 +25,7 @@ export function FeatureRow(): ReactElement {
       emoji: '📸',
       title: 'Any menu, in under a minute',
       body: 'Camera, photo library, or a link to a PDF or online menu. Multi-page menus are fine.',
-      href: '/chat',
+      href: '/restaurants/new',
     },
     {
       emoji: '🤖',
@@ -56,9 +54,7 @@ export function FeatureRow(): ReactElement {
               className="rounded-bw-lg bg-white p-bw-6 shadow-sm transition-shadow hover:shadow-md"
             >
               {inner}
-              {/* Reads correctly in both auth states — signed-out
-                  visitors get the login bounce, signed-in ones land
-                  straight in chat. */}
+              {/* Reads correctly in both auth states: neither needs to sign in first. */}
               <p className="mt-bw-3 text-bw-xs text-zinc-500">
                 Free during the beta — start a scan →
               </p>
