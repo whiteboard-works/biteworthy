@@ -20,7 +20,6 @@ import { buildAuthCookieOptions } from '../../../../lib/cookie-options';
 import { API_BASE } from '../../../../lib/api-base';
 import { edgeHeaders } from '../../../../lib/edge-headers';
 import { serverLog } from '../../../../lib/server-log';
-import { DINER_SELECTION_COOKIE, STRICTNESS_COOKIE } from '../../../../lib/diners';
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
 const ACTIONS = new Set(['login', 'signup', 'logout', 'forgot', 'reset']);
@@ -225,7 +224,9 @@ async function handleLogout() {
  * session changes hands: on sign-out, and again on sign-in or sign-up.
  */
 function clearFilterCookies(response: NextResponse): void {
-  for (const name of [DINER_SELECTION_COOKIE, STRICTNESS_COOKIE]) {
+  // Left by the old "who's eating" and strictness controls; still cleared
+  // so a browser that has them stops sending them.
+  for (const name of ['bw_diners', 'bw_strictness']) {
     response.cookies.set({ name, value: '', path: '/', maxAge: 0 });
   }
 }

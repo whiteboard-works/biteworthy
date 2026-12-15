@@ -20,7 +20,7 @@ describe('SiteDisclaimer', () => {
     render(<SiteDisclaimer />);
 
     expect(screen.getByTestId('site-disclaimer')).toHaveTextContent(
-      /planning aid, not a guarantee/,
+      /ranks menus by taste.*for an allergy or a diet, ask the restaurant/,
     );
     expect(screen.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/terms');
   });

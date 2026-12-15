@@ -25,8 +25,8 @@ export function FeatureRow(): ReactElement {
     },
     {
       emoji: '✓',
-      title: 'See only safe dishes',
-      body: 'Hidden items each say why — "Contains dairy (cheese)" — so you never wonder. Tap "show anyway" to override one for this meal.',
+      title: 'See your best bets',
+      body: 'The dishes most likely to suit you come first, each saying why. One with something you would rather skip says so: "Has olives".',
     },
   ];
   return (

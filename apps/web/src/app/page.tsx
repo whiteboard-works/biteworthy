@@ -4,7 +4,7 @@ import { buildLandingMetadata } from '../lib/landing-meta';
 import { fetchRestaurants, type RestaurantSummary } from '../lib/restaurants';
 import { FeatureRow } from './_FeatureRow';
 import { Footer } from './_Footer';
-import { HeroCta, MarketingExtras, TryADiet } from './_HeroCta';
+import { HeroCta, MarketingExtras } from './_HeroCta';
 import { RestaurantCards } from './_RestaurantCards';
 import { WaitlistSection } from './_waitlist-form';
 
@@ -39,8 +39,7 @@ export const revalidate = 300;
  * account.
  */
 
-const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL ?? 'https://bite-worthy.com';
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://bite-worthy.com';
 
 export const metadata: Metadata = buildLandingMetadata({ siteUrl: SITE_URL });
 
@@ -67,7 +66,7 @@ async function BrowseRestaurants(): Promise<ReactElement> {
   return (
     <section className="mx-auto max-w-5xl px-bw-6 py-bw-16">
       <div className="flex flex-wrap items-end justify-between gap-bw-3">
-        <h2 className="text-bw-2xl font-bold text-zinc-900">Menus you can filter right now</h2>
+        <h2 className="text-bw-2xl font-bold text-zinc-900">Menus you can try right now</h2>
         {restaurants.length > 0 && (
           <a
             href="/restaurants"
@@ -99,20 +98,12 @@ function Hero(): ReactElement {
       <h1 className="mt-bw-3 text-bw-4xl font-bold leading-[1.05] text-zinc-900 md:text-[56px]">
         Scan any menu,
         <br />
-        see only what you can eat.
+        find the dish you&rsquo;ll love.
       </h1>
       <p className="mt-bw-6 max-w-2xl text-bw-lg text-zinc-700">
-        A pocket food filter for celiac, allergies, vegan, and every other dietary need.
-        Snap a photo of a menu — or paste a link — and BiteWorthy hides the dishes that
-        aren&rsquo;t safe for you. With <span className="font-bold">why</span>, every time.
+        Tell BiteWorthy a few things you like and a few you don&rsquo;t. Snap a photo of any menu,
+        or paste a link, and it ranks every dish for you in minutes. No account needed.
       </p>
-
-      {/* "Value before signup" — the zero-commitment path comes first, the
-          signup CTA is secondary. A signed-out visitor can see a real,
-          filtered Durango menu before ever making an account. */}
-      <div className="mt-bw-8">
-        <TryADiet />
-      </div>
 
       <div className="mt-bw-6 flex flex-wrap items-center gap-bw-3">
         <HeroCta />
@@ -129,9 +120,7 @@ function Hero(): ReactElement {
         </a>
       </p>
 
-      <p className="mt-bw-4 text-bw-xs text-zinc-500">
-        Free during the Durango beta. No ads.
-      </p>
+      <p className="mt-bw-4 text-bw-xs text-zinc-500">Free during the Durango beta. No ads.</p>
 
       <WaitlistSection />
     </section>

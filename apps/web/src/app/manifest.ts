@@ -15,7 +15,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'BiteWorthy',
     short_name: 'BiteWorthy',
     description:
-      'A pocket food filter for allergies, intolerances, and dietary needs. Find what you can eat at any restaurant.',
+      "Scan any restaurant menu, say a few things you like and a few you don't, and see the menu ranked for you. No account needed.",
     start_url: '/',
     display: 'standalone',
     background_color: colors.bg,

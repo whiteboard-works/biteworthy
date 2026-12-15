@@ -13,7 +13,7 @@
  * the browser, because restaurant links carry the chosen diet as
  * `?profile=celiac` and shared filters as `?p=`.
  */
-const EXACT = new Set(['/', '/signup', '/story', '/press', '/updates', '/durango', '/restaurants']);
+const EXACT = new Set(['/', '/signup', '/story', '/press', '/updates', '/restaurants']);
 
 // /restaurants/<country>[/<region>[/<city>[/<restaurant>[/items/<dish>]]]],
 // and never /restaurants/new.

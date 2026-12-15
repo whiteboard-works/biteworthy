@@ -166,7 +166,7 @@ Recorded: `apps/api/spec/cassettes/extract_menu_job/` replays in CI. Kept as the
 
 ### 6. Seed Durango restaurants — ✅ **DONE** (the seed run's fixes landed 2026-10-05 as #765)
 
-**Unlocks:** real restaurants on `bite-worthy.com` and `/durango/[diet]`. Durango is seeded and published (the seed run's pipeline fixes landed as #765). Growth is per city now: see *Multi-city* in `roadmap.md`. Kept as the run book for the next city.
+**Unlocks:** real restaurants on `bite-worthy.com` (the `/durango/[diet]` pages were removed 2026-12-15). Durango is seeded and published (the seed run's pipeline fixes landed as #765). Growth is per city now: see *Multi-city* in `roadmap.md`. Kept as the run book for the next city.
 
 - Research + populate `docs/seeds/durango.csv` (gitignored). Columns documented in `docs/seeds/durango.csv.example`. Find each restaurant's menu URL (PDF or web) — independent restaurants only, no chains.
 - Confirm Anthropic billing tier covers ~$15 (~$0.50 × 30).

@@ -23,6 +23,6 @@ describe('FeatureRow', () => {
     render(<FeatureRow />);
     expect(screen.getAllByRole('link')).toHaveLength(1);
     expect(screen.getByText('Say what you like')).toBeInTheDocument();
-    expect(screen.getByText('See only safe dishes')).toBeInTheDocument();
+    expect(screen.getByText('See your best bets')).toBeInTheDocument();
   });
 });
