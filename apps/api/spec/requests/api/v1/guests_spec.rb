@@ -68,6 +68,13 @@ RSpec.describe "Guest accounts", type: :request do
       expect(Review.count).to eq(0)
     end
 
+    it "cannot delete itself to reset the caps" do
+      headers = guest_headers
+
+      expect { delete "/api/v1/auth/signup", headers: headers }.not_to change(User, :count)
+      expect(response).to have_http_status(:forbidden)
+    end
+
     it "is refused at the MCP door, where its token would carry every scope" do
       post "/mcp", params: { jsonrpc: "2.0", id: 1, method: "tools/list" }, headers: guest_headers, as: :json
 
