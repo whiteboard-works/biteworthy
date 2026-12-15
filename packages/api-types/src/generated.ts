@@ -6338,6 +6338,7 @@ export interface paths {
                             } | null;
                             taste_score?: number | null;
                             taste_reasons?: Record<string, never>[];
+                            taste_dislikes?: Record<string, never>[];
                             favorited: boolean;
                             detected_ingredients: {
                                 slug: string | null;

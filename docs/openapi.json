@@ -11200,6 +11200,12 @@
                         "type": "object"
                       }
                     },
+                    "taste_dislikes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
                     "favorited": {
                       "type": "boolean"
                     },

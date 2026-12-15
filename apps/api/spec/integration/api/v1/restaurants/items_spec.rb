@@ -270,6 +270,8 @@ RSpec.describe "restaurants/items", type: :request do
                  },
                  taste_score:    { type: :number, nullable: true },
                  taste_reasons:  { type: :array, items: { type: :object } },
+                 # Shared with the list serializer; the detail is not scored, so always empty.
+                 taste_dislikes: { type: :array, items: { type: :object } },
                  favorited:      { type: :boolean },
                  detected_ingredients: {
                    type: :array,
