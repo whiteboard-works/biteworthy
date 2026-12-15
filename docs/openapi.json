@@ -10660,7 +10660,7 @@
           "name": "liked_ingredient_ids",
           "in": "query",
           "required": false,
-          "description": "Anonymous callers only: comma-separated ids (at most 50) of what the caller likes or dislikes. They rank the menu and never hide a dish; an id covers everything under it in the taxonomy. Ignored when signed in, where the saved profile's taste is used.",
+          "description": "Anonymous callers only: comma-separated ids (at most 50) of ingredients the caller likes. They rank the menu and never hide a dish; an id covers everything under it in the taxonomy. Ignored when signed in, where the saved profile's taste is used.",
           "schema": {
             "type": "string"
           }
@@ -10669,7 +10669,7 @@
           "name": "liked_tag_ids",
           "in": "query",
           "required": false,
-          "description": "Anonymous callers only: comma-separated ids (at most 50) of what the caller likes or dislikes. They rank the menu and never hide a dish; an id covers everything under it in the taxonomy. Ignored when signed in, where the saved profile's taste is used.",
+          "description": "Anonymous callers only: comma-separated ids (at most 50) of tags (cuisines, flavours) the caller likes. They rank the menu and never hide a dish; an id covers everything under it in the taxonomy. Ignored when signed in, where the saved profile's taste is used.",
           "schema": {
             "type": "string"
           }
@@ -10678,7 +10678,7 @@
           "name": "disliked_ingredient_ids",
           "in": "query",
           "required": false,
-          "description": "Anonymous callers only: comma-separated ids (at most 50) of what the caller likes or dislikes. They rank the menu and never hide a dish; an id covers everything under it in the taxonomy. Ignored when signed in, where the saved profile's taste is used.",
+          "description": "Anonymous callers only: comma-separated ids (at most 50) of ingredients the caller dislikes. They rank the menu and never hide a dish; an id covers everything under it in the taxonomy. Ignored when signed in, where the saved profile's taste is used.",
           "schema": {
             "type": "string"
           }
@@ -10687,7 +10687,7 @@
           "name": "disliked_tag_ids",
           "in": "query",
           "required": false,
-          "description": "Anonymous callers only: comma-separated ids (at most 50) of what the caller likes or dislikes. They rank the menu and never hide a dish; an id covers everything under it in the taxonomy. Ignored when signed in, where the saved profile's taste is used.",
+          "description": "Anonymous callers only: comma-separated ids (at most 50) of tags (cuisines, flavours) the caller dislikes. They rank the menu and never hide a dish; an id covers everything under it in the taxonomy. Ignored when signed in, where the saved profile's taste is used.",
           "schema": {
             "type": "string"
           }

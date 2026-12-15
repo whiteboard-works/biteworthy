@@ -79,6 +79,41 @@ RSpec.describe "GET /api/v1/restaurants/:id/items (taste ranking)", type: :reque
       expect(salad["taste_dislikes"].pluck("ingredient_name")).to eq(["Kalamata Olives"])
     end
 
+    it "lets the more specific pick win when a like and a dislike overlap" do
+      cheese = create(:ingredient, slug: "cheese", name: "Cheese", path: "cheese")
+      blue   = create(:ingredient, slug: "cheese-blue", name: "Blue Cheese", path: "cheese.blue")
+      brie   = create(:ingredient, slug: "cheese-brie", name: "Brie", path: "cheese.brie")
+      create(:item, :published, :confirmed, restaurant: restaurant, name: "Wedge Salad", ingredients: [blue])
+      create(:item, :published, :confirmed, restaurant: restaurant, name: "Baked Brie", ingredients: [brie])
+
+      get "/api/v1/restaurants/#{restaurant.id}/items",
+          params: { liked_ingredient_ids: cheese.id, disliked_ingredient_ids: blue.id }
+
+      items = response.parsed_body["items"].index_by { |i| i["name"] }
+      expect(items["Wedge Salad"]["taste_score"]).to be < 0
+      expect(items["Wedge Salad"]["taste_reasons"]).to eq([])
+      expect(items["Wedge Salad"]["taste_dislikes"].pluck("ingredient_name")).to eq(["Blue Cheese"])
+      expect(items["Baked Brie"]["taste_score"]).to be > 0
+
+      # And the other way round: dislike the family, like one member.
+      get "/api/v1/restaurants/#{restaurant.id}/items",
+          params: { disliked_ingredient_ids: cheese.id, liked_ingredient_ids: blue.id }
+
+      items = response.parsed_body["items"].index_by { |i| i["name"] }
+      expect(items["Wedge Salad"]["taste_score"]).to be > 0
+      expect(items["Wedge Salad"]["taste_dislikes"]).to eq([])
+      expect(items["Baked Brie"]["taste_score"]).to be < 0
+    end
+
+    it "treats an id sent as both liked and disliked as saying nothing" do
+      get "/api/v1/restaurants/#{restaurant.id}/items",
+          params: { liked_ingredient_ids: basil.id, disliked_ingredient_ids: basil.id }
+
+      curry = response.parsed_body["items"].find { |i| i["name"] == "Spicy Basil Curry" }
+      expect(curry["taste_reasons"]).to eq([])
+      expect(curry["taste_dislikes"]).to eq([])
+    end
+
     it "leaves dishes that score the same in menu order, not A to Z" do
       section = create(:menu_section, menu: create(:menu, restaurant: restaurant))
       create(:item, :published, :confirmed, restaurant: restaurant, menu_section: section, position: 1, name: "Zucchini Fries")

@@ -53,12 +53,17 @@ RSpec.describe "restaurants/items", type: :request do
                            "Signed-in only (401 otherwise); 404 when an id is not one of " \
                            "the caller's diners, rather than filtering without them."
 
-    %i[liked_ingredient_ids liked_tag_ids disliked_ingredient_ids disliked_tag_ids].each do |taste_param|
+    {
+      liked_ingredient_ids:    "ingredients the caller likes",
+      liked_tag_ids:           "tags (cuisines, flavours) the caller likes",
+      disliked_ingredient_ids: "ingredients the caller dislikes",
+      disliked_tag_ids:        "tags (cuisines, flavours) the caller dislikes"
+    }.each do |taste_param, what|
       parameter name: taste_param, in: :query, type: :string, required: false,
-                description: "Anonymous callers only: comma-separated ids (at most 50) of what the " \
-                             "caller likes or dislikes. They rank the menu and never hide a dish; " \
-                             "an id covers everything under it in the taxonomy. Ignored when " \
-                             "signed in, where the saved profile's taste is used."
+                description: "Anonymous callers only: comma-separated ids (at most 50) of #{what}. " \
+                             "They rank the menu and never hide a dish; an id covers everything " \
+                             "under it in the taxonomy. Ignored when signed in, where the saved " \
+                             "profile's taste is used."
     end
 
     get("List published items at this restaurant with per-item filter status") do

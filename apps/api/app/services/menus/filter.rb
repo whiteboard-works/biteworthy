@@ -334,12 +334,34 @@ module Menus
     def scoreable(signals)
       return nil if signals.nil?
 
+      liked_ingredients, disliked_ingredients =
+        taste_subtrees(Ingredient, signals.liked_ingredient_ids, signals.disliked_ingredient_ids)
+      liked_tags, disliked_tags = taste_subtrees(Tag, signals.liked_tag_ids, signals.disliked_tag_ids)
+
       TasteScoring::Signals.new(
-        liked_ingredient_ids:    Subtree.ingredient_ids(signals.liked_ingredient_ids)    - avoid_ingredient_ids,
-        liked_tag_ids:           Subtree.tag_ids(signals.liked_tag_ids)                  - avoid_tag_ids,
-        disliked_ingredient_ids: Subtree.ingredient_ids(signals.disliked_ingredient_ids) - avoid_ingredient_ids,
-        disliked_tag_ids:        Subtree.tag_ids(signals.disliked_tag_ids)               - avoid_tag_ids
+        liked_ingredient_ids:    liked_ingredients    - avoid_ingredient_ids,
+        liked_tag_ids:           liked_tags           - avoid_tag_ids,
+        disliked_ingredient_ids: disliked_ingredients - avoid_ingredient_ids,
+        disliked_tag_ids:        disliked_tags        - avoid_tag_ids
       )
+    end
+
+    # Both lists widened to their subtrees, with the more specific pick
+    # winning where they overlap: liking cheese and disliking blue cheese
+    # leaves blue cheese (and what is under it) disliked only, instead of
+    # the two cancelling out. An id on both lists says nothing either way.
+    def taste_subtrees(model, liked, disliked)
+      both     = liked & disliked
+      liked    = liked - both
+      disliked = disliked - both
+      expand   = ->(ids) { model == Ingredient ? Subtree.ingredient_ids(ids) : Subtree.tag_ids(ids) }
+      liked_all    = expand.call(liked)
+      disliked_all = expand.call(disliked)
+      return [ liked_all, disliked_all ] unless liked_all.intersect?(disliked_all)
+
+      liked_inside    = expand.call(liked & disliked_all)
+      disliked_inside = expand.call(disliked & liked_all)
+      [ (liked_all - disliked_inside) | liked_inside, (disliked_all - liked_inside) | (disliked_inside - liked_inside) ]
     end
 
     # False once a saved diner is at the table.
