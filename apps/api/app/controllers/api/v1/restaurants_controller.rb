@@ -55,16 +55,18 @@ module Api
       end
 
       def create
-        return render_guest_restaurant_limit if guest_restaurant_limit_reached?
-
-        result = ::Restaurants::Create.call(
-          name:        params.require(:name),
-          city_slug:   params.require(:city_slug),
-          creator:     current_user,
-          street:      params[:street],
-          postal_code: params[:postal_code],
-          force:       params[:force].to_s == "true"
-        )
+        result = nil
+        # One at a time per guest, so parallel requests cannot pass the count together.
+        Restaurant.transaction do
+          if current_user.guest?
+            Restaurant.connection.execute(
+              Restaurant.sanitize_sql_array(["SELECT pg_advisory_xact_lock(hashtext(?))", "guest-restaurants-#{current_user.id}"])
+            )
+            next if guest_restaurant_limit_reached?
+          end
+          result = create_restaurant
+        end
+        return render_guest_restaurant_limit if result.nil?
 
         if result.duplicate?
           render json: { error: "possible_duplicate", candidates: result.candidates }, status: :conflict
@@ -79,12 +81,22 @@ module Api
 
       private
 
+      def create_restaurant
+        ::Restaurants::Create.call(
+          name:        params.require(:name),
+          city_slug:   params.require(:city_slug),
+          creator:     current_user,
+          street:      params[:street],
+          postal_code: params[:postal_code],
+          force:       params[:force].to_s == "true"
+        )
+      end
+
       # A guest adds the place they are sitting in, not a directory.
       GUEST_RESTAURANTS_PER_DAY = 3
 
       def guest_restaurant_limit_reached?
-        current_user.guest? &&
-          current_user.created_restaurants.where(created_at: 24.hours.ago..).count >= GUEST_RESTAURANTS_PER_DAY
+        current_user.created_restaurants.where(created_at: 24.hours.ago..).count >= GUEST_RESTAURANTS_PER_DAY
       end
 
       def render_guest_restaurant_limit

@@ -68,9 +68,28 @@ RSpec.describe "Guest accounts", type: :request do
       expect(Review.count).to eq(0)
     end
 
+    it "is refused at the MCP door, where its token would carry every scope" do
+      post "/mcp", params: { jsonrpc: "2.0", id: 1, method: "tools/list" }, headers: guest_headers, as: :json
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it "may scan only a restaurant it added, published or not" do
+      headers = guest_headers
+      guest = User.find_by!(guest: true)
+
+      post "/api/v1/scans", params: { restaurant: restaurant.slug, source_text: "Tacos $3" }, headers: headers, as: :json
+      expect(response).to have_http_status(:forbidden)
+
+      own = create(:restaurant, :published, created_by_user: guest)
+      post "/api/v1/scans", params: { restaurant: own.slug, source_text: "Tacos $3" }, headers: headers, as: :json
+      expect(response).to have_http_status(:created)
+    end
+
     it "may start a scan, and gets the guest quota of three a day" do
       headers = guest_headers
       guest = User.find_by!(guest: true)
+      restaurant.update!(created_by_user: guest)
       create_list(:ingestion_run, 2, user: guest, restaurant: restaurant)
 
       post "/api/v1/scans", params: { restaurant: restaurant.slug, source_text: "Tacos $3" }, headers: headers, as: :json
@@ -85,6 +104,7 @@ RSpec.describe "Guest accounts", type: :request do
       stub_const("Ingestion::StartRun::GUEST_DAILY_RUNS_TOTAL_DEFAULT", 2)
       create_list(:ingestion_run, 2, user: create(:user, guest: true), restaurant: restaurant)
       headers = guest_headers
+      restaurant.update!(created_by_user: User.where(guest: true).order(:created_at).last)
 
       post "/api/v1/scans", params: { restaurant: restaurant.slug, source_text: "Tacos $3" }, headers: headers, as: :json
 

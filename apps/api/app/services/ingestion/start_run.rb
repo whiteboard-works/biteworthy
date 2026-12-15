@@ -75,6 +75,10 @@ module Ingestion
     # candidates the caller could actually scan, by the same rule.
     def self.can_target?(restaurant, user)
       return true if user&.is_admin?
+      # A guest scans the place they added and nothing else: accepting a
+      # scan of someone else's restaurant edits live dishes, and a guest
+      # is nobody anyone can hold to that.
+      return restaurant.created_by_user_id == user.id if user&.guest?
       return true if restaurant.status == "published"
 
       restaurant.draft_created_by?(user)
@@ -238,9 +242,10 @@ module Ingestion
       return yield if @user&.is_admin?
 
       ActiveRecord::Base.transaction do
+        # Guests share one lock, because they share one daily total.
         ActiveRecord::Base.connection.execute(
           ActiveRecord::Base.sanitize_sql_array(
-            ["SELECT pg_advisory_xact_lock(hashtext(?))", @user.id]
+            ["SELECT pg_advisory_xact_lock(hashtext(?))", @user.guest? ? "guest-scans" : @user.id]
           )
         )
         block.call

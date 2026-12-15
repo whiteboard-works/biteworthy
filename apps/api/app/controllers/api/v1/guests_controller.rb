@@ -25,25 +25,35 @@ module Api
                         status: :unprocessable_entity
         end
 
-        if User.where(guest: true, created_at: 24.hours.ago..).count >= daily_limit
+        user = create_guest_within_limit
+        if user.nil?
           return render json: { error: "Scanning without an account is full for today. Sign up to scan now.",
                                 code: "guest_limit_reached" }, status: :too_many_requests
         end
 
-        password = Devise.friendly_token(32)
-        user = User.create!(
-          guest:             true,
-          # `.invalid` is reserved (RFC 2606): mail to it can never be delivered.
-          email:             "guest-#{SecureRandom.hex(12)}@guest.bite-worthy.invalid",
-          password:          password,
-          age_confirmed_at:  Time.current,
-          terms_accepted_at: Time.current
-        )
         attach_jwt_header(user)
         render json: { guest: true }, status: :created
       end
 
       private
+
+      # Count and create under one lock, or parallel requests all read the
+      # same count and all create.
+      def create_guest_within_limit
+        User.transaction do
+          User.connection.execute("SELECT pg_advisory_xact_lock(hashtext('guest-accounts'))")
+          next nil if User.where(guest: true, created_at: 24.hours.ago..).count >= daily_limit
+
+          User.create!(
+            guest:             true,
+            # `.invalid` is reserved (RFC 2606): mail to it can never be delivered.
+            email:             "guest-#{SecureRandom.hex(12)}@guest.bite-worthy.invalid",
+            password:          Devise.friendly_token(32),
+            age_confirmed_at:  Time.current,
+            terms_accepted_at: Time.current
+          )
+        end
+      end
 
       def affirmed?(key)
         ActiveModel::Type::Boolean.new.cast(params[key])
