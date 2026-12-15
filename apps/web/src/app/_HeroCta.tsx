@@ -45,7 +45,7 @@ export function HeroCta() {
 
   return (
     <Link href="/onboarding" data-testid="cta-web" className={CTA_CLASS}>
-      Pick what you like →
+      Start your menu →
     </Link>
   );
 }

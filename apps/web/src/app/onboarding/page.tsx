@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useEffect, useReducer, useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { Route } from 'next';
 import {
@@ -8,6 +9,8 @@ import {
   onboardingReducer,
   tasteStateOf,
   toTastePayload,
+  type DraftProfile,
+  type OnboardingAction,
   type TasteState,
 } from '@biteworthy/filter-engine';
 import {
@@ -21,6 +24,7 @@ import {
 import { fetchProfile, NotSignedInError } from '../../lib/profile';
 import { safeNext } from '../../lib/safe-next';
 import { rememberedGuestTaste, saveGuestTaste, GUEST_TASTE_MAX_IDS } from '../../lib/taste';
+import { USUAL_ORDERS, type UsualOrder } from '../../lib/usual-orders';
 import { useTracker } from '../_PostHogProvider';
 
 /**
@@ -42,6 +46,34 @@ import { useTracker } from '../_PostHogProvider';
 // Ingredient names for the picks, which the cookie (ids only) cannot
 // show. Display only; nothing reads it but this screen.
 const NAMES_KEY = 'bw_taste_names';
+
+/**
+ * A "usual order" stands for several likes at once. Picking it likes
+ * them all (and un-skips any of them); unpicking it takes those likes
+ * back, including one another picked dish also stood for.
+ */
+type UsualOrderAction = {
+  type: 'USUAL_ORDER';
+  on: boolean;
+  tagIds: string[];
+  ingredientIds: string[];
+};
+
+function tasteReducer(draft: DraftProfile, action: OnboardingAction | UsualOrderAction) {
+  if (action.type !== 'USUAL_ORDER') return onboardingReducer(draft, action);
+  const without = (ids: string[], drop: string[]) => ids.filter((id) => !drop.includes(id));
+  const likes = (ids: string[], more: string[]) =>
+    action.on ? [...new Set([...ids, ...more])] : without(ids, more);
+  return {
+    ...draft,
+    likedTagIds: likes(draft.likedTagIds, action.tagIds),
+    likedIngredientIds: likes(draft.likedIngredientIds, action.ingredientIds),
+    dislikedTagIds: action.on ? without(draft.dislikedTagIds, action.tagIds) : draft.dislikedTagIds,
+    dislikedIngredientIds: action.on
+      ? without(draft.dislikedIngredientIds, action.ingredientIds)
+      : draft.dislikedIngredientIds,
+  };
+}
 
 function loadNames(): Record<string, string> {
   try {
@@ -76,7 +108,8 @@ function TasteFlow() {
   // The menu they came from ("Tell us what you like" on a menu page), so
   // the picks are seen working on the dish list they were choosing from.
   const next = safeNext(useSearchParams().get('next'), '/restaurants?from_onboarding=1');
-  const [draft, dispatch] = useReducer(onboardingReducer, initialDraft);
+  const [draft, dispatch] = useReducer(tasteReducer, initialDraft);
+  const [orders, setOrders] = useState<string[]>([]);
   // null until we know; the save path depends on it.
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -133,7 +166,8 @@ function TasteFlow() {
   }, []);
 
   useEffect(() => {
-    fetchTags()
+    // `prep` is not shown as chips; the usual orders need it (fried, grilled).
+    fetchTags(['cuisine', 'flavor', 'prep'])
       .then(setTags)
       .catch(() => {
         // The chips are a shortcut; the ingredient search still works.
@@ -168,6 +202,31 @@ function TasteFlow() {
     draft.likedTagIds,
     draft.dislikedTagIds,
   ].some((ids) => ids.length > GUEST_TASTE_MAX_IDS);
+
+  const toggleOrder = async (order: UsualOrder) => {
+    const on = !orders.includes(order.slug);
+    setOrders((prev) => (on ? [...prev, order.slug] : prev.filter((slug) => slug !== order.slug)));
+    // The list names ingredients; the taxonomy has their ids. One the
+    // search cannot find is skipped.
+    const found = await Promise.all(
+      order.ingredients.map((name) =>
+        searchIngredients(name)
+          .then((results) => results.find((r) => r.name === name))
+          .catch(() => undefined),
+      ),
+    );
+    const ingredients = found.filter((r) => r !== undefined);
+    setNames((prev) => ({
+      ...prev,
+      ...Object.fromEntries(ingredients.map((r) => [r.id, r.name])),
+    }));
+    dispatch({
+      type: 'USUAL_ORDER',
+      on,
+      tagIds: tags.filter((t) => order.tags.includes(t.slug)).map((t) => t.id),
+      ingredientIds: ingredients.map((r) => r.id),
+    });
+  };
 
   const cycleIngredient = (id: string, name: string) => {
     setNames((prev) => ({ ...prev, [id]: name }));
@@ -234,30 +293,47 @@ function TasteFlow() {
 
   return (
     <main className="mx-auto max-w-2xl px-bw-6 py-bw-12">
-      <h1 className="text-bw-2xl font-bold">What do you like?</h1>
+      <h1 className="text-bw-2xl font-bold">What do you usually order?</h1>
       <p className="mt-bw-2 text-bw-base text-zinc-700">
-        Tap once for something you love, twice for something you&rsquo;d rather skip. A few is
-        plenty. We rank every menu by them.
-      </p>
-      <p className="mt-bw-2 text-bw-sm text-zinc-500" data-testid="taste-not-safety">
-        This is about taste. Nothing is hidden, and it is not an allergy filter: for an allergy, ask
-        the restaurant.
+        Tap a few. BiteWorthy uses them to pick for you at places you have never been.
       </p>
 
       {/* Locked until the saved picks are in: loading them replaces the
           draft, so a tap made before then would be lost. */}
       <fieldset disabled={signedIn === null} className="m-0 min-w-0 border-0 p-0">
+        <div className="mt-bw-4 flex flex-wrap gap-bw-2" data-testid="usual-orders">
+          {USUAL_ORDERS.map((order) => (
+            <TasteChip
+              key={order.slug}
+              label={order.label}
+              state={orders.includes(order.slug) ? 'liked' : 'neutral'}
+              onClick={() => void toggleOrder(order)}
+              testId={`usual-order-${order.slug}`}
+            />
+          ))}
+        </div>
+
+        <h2 className="mt-bw-8 text-bw-lg font-bold">Fine-tune it</h2>
+        <p className="mt-bw-2 text-bw-base text-zinc-700">
+          Tap once for something you love, twice for something you&rsquo;d rather skip.
+        </p>
+        <p className="mt-bw-2 text-bw-sm text-zinc-500" data-testid="taste-not-safety">
+          This is about taste. Nothing is hidden, and it is not an allergy filter: for an allergy,
+          ask the restaurant.
+        </p>
         {tags.length > 0 && (
           <div className="mt-bw-4 flex flex-wrap gap-bw-2" data-testid="taste-tags">
-            {tags.map((t) => (
-              <TasteChip
-                key={t.id}
-                label={t.name}
-                state={tasteStateOf(t.id, draft.likedTagIds, draft.dislikedTagIds)}
-                onClick={() => dispatch({ type: 'CYCLE_TASTE_TAG', tagId: t.id })}
-                testId={`taste-tag-${t.slug}`}
-              />
-            ))}
+            {tags
+              .filter((t) => t.family !== 'prep')
+              .map((t) => (
+                <TasteChip
+                  key={t.id}
+                  label={t.name}
+                  state={tasteStateOf(t.id, draft.likedTagIds, draft.dislikedTagIds)}
+                  onClick={() => dispatch({ type: 'CYCLE_TASTE_TAG', tagId: t.id })}
+                  testId={`taste-tag-${t.slug}`}
+                />
+              ))}
           </div>
         )}
 
@@ -350,6 +426,16 @@ function TasteFlow() {
       >
         Skip for now
       </button>
+      <p className="mt-bw-6 text-center text-bw-sm text-zinc-600">
+        Harder to put in a tap, like &ldquo;nothing too sweet&rdquo;?{' '}
+        <Link
+          href="/chat"
+          data-testid="taste-to-chat"
+          className="font-bold text-bite hover:text-bite-dark"
+        >
+          Tell the chat (free account) →
+        </Link>
+      </p>
     </main>
   );
 }

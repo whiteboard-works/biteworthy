@@ -57,6 +57,8 @@ const OLIVES = {
   aliases: [],
   allergen: false,
 };
+const ITALIAN_ID = '44444444-4444-4444-8444-444444444444';
+const MOZZ_ID = '55555555-5555-4555-8555-555555555555';
 const emptyProfile = {
   liked_ingredient_ids: [],
   disliked_ingredient_ids: [],
@@ -89,7 +91,7 @@ async function ready() {
 describe('OnboardingPage (taste-first)', () => {
   it('says it is about taste and is not an allergy filter', async () => {
     await ready();
-    expect(screen.getByText('What do you like?')).toBeInTheDocument();
+    expect(screen.getByText('What do you usually order?')).toBeInTheDocument();
     expect(screen.getByTestId('taste-not-safety')).toHaveTextContent('it is not an allergy filter');
   });
 
@@ -222,6 +224,40 @@ describe('OnboardingPage (taste-first)', () => {
       await waitFor(() => expect(mockReplace).toHaveBeenCalled());
       expect(rememberedGuestTaste()?.likedTagIds).toEqual([THAI.id]);
     });
+  });
+
+  // A usual order stands for several likes: its tags come from the loaded
+  // tags, its ingredients are looked up by name, and one the taxonomy
+  // lacks is skipped. Unpicking takes them back.
+  it('turns a usual order into likes, and takes them back when unpicked', async () => {
+    mockFetchTags.mockResolvedValue([
+      THAI,
+      { id: ITALIAN_ID, slug: 'italian', name: 'Italian', family: 'cuisine' },
+    ]);
+    mockSearchIngredients.mockImplementation(async (q: string) =>
+      q === 'Mozzarella'
+        ? [{ ...OLIVES, id: MOZZ_ID, slug: 'mozzarella', name: 'Mozzarella' }]
+        : [],
+    );
+    await ready();
+    const pizza = screen.getByTestId('usual-order-pizza');
+
+    fireEvent.click(pizza);
+    await waitFor(() => expect(screen.getByTestId(`taste-picked-${MOZZ_ID}`)).toBeInTheDocument());
+    expect(pizza).toHaveAttribute('data-state', 'liked');
+    fireEvent.click(screen.getByTestId('save-taste'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalled());
+    expect(rememberedGuestTaste()).toEqual({
+      likedIngredientIds: [MOZZ_ID],
+      dislikedIngredientIds: [],
+      likedTagIds: [ITALIAN_ID],
+      dislikedTagIds: [],
+    });
+
+    fireEvent.click(pizza);
+    await waitFor(() =>
+      expect(screen.queryByTestId(`taste-picked-${MOZZ_ID}`)).not.toBeInTheDocument(),
+    );
   });
 
   it('does not offer a save over picks it could not load', async () => {

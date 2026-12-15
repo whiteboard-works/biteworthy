@@ -3,7 +3,8 @@ import type { ReactElement } from 'react';
 import Link from 'next/link';
 
 /**
- * The landing page's three-up feature row. The 📸 scan tile links into
+ * The landing page's four promises: remembers, recommends, ingests
+ * fast, works with an AI assistant. The 📸 scan tile links into
  * /chat — before this the headline feature was unreachable for an
  * anonymous visitor (finding 4, `docs/plans/ux-exploration-2026-08-15.md`):
  * both store CTAs say "coming soon" and the Chat nav link was hidden
@@ -13,25 +14,30 @@ import Link from 'next/link';
 export function FeatureRow(): ReactElement {
   const features: { title: string; body: string; emoji: string; href?: Route }[] = [
     {
+      emoji: '⭐',
+      title: 'It remembers what you ordered',
+      body: 'Rate a dish after you eat it. Your ratings become your own menu, kept across every restaurant.',
+    },
+    {
+      emoji: '🎯',
+      title: 'It picks for you somewhere new',
+      body: 'Open any menu and the dishes most likely to suit you come first, each saying why. One with something you would rather skip says so: "Has olives".',
+    },
+    {
       emoji: '📸',
-      title: 'Scan the menu',
-      body: 'Camera, photo library, or paste a link to a PDF / online menu. Multi-page menus are fine — the AI reads each page in seconds.',
+      title: 'Any menu, in under a minute',
+      body: 'Camera, photo library, or a link to a PDF or online menu. Multi-page menus are fine.',
       href: '/chat',
     },
     {
-      emoji: '🥗',
-      title: 'Say what you like',
-      body: 'One screen: a few things you love, a few you would rather skip. No account needed.',
-    },
-    {
-      emoji: '✓',
-      title: 'See your best bets',
-      body: 'The dishes most likely to suit you come first, each saying why. One with something you would rather skip says so: "Has olives".',
+      emoji: '🤖',
+      title: 'Works with your AI assistant',
+      body: 'Connect BiteWorthy to an assistant like Claude from your settings and ask it what to order.',
     },
   ];
   return (
     <section className="bg-bite-light/30 px-bw-6 py-bw-16">
-      <div className="mx-auto grid max-w-5xl gap-bw-8 md:grid-cols-3">
+      <div className="mx-auto grid max-w-5xl gap-bw-8 md:grid-cols-2">
         {features.map((f) => {
           const inner = (
             <>
