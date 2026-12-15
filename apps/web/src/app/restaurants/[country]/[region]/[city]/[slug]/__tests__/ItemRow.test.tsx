@@ -188,3 +188,20 @@ describe('ItemRow — name + description + open link', () => {
     expect(screen.getByText('3 reviews')).toBeInTheDocument();
   });
 });
+
+describe('ItemRow — what the dish has that the reader dislikes', () => {
+  it('names it on the dish, which stays a normal visible dish', () => {
+    renderRow({
+      taste_dislikes: [
+        { kind: 'disliked_ingredient', ingredient_id: 'ing-1', ingredient_name: 'Kalamata Olives' },
+      ],
+    });
+    expect(screen.getByTestId('item-dislike-item-1')).toHaveTextContent('Has kalamata olives');
+    expect(screen.getByTestId('item-item-1').className).not.toContain('opacity-60');
+  });
+
+  it('says nothing on a dish with no dislike', () => {
+    renderRow({ taste_dislikes: [] });
+    expect(screen.queryByTestId('item-dislike-item-1')).not.toBeInTheDocument();
+  });
+});

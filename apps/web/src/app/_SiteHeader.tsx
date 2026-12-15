@@ -91,11 +91,11 @@ export function SiteHeader() {
     // Capture the current logout generation so we can ignore responses
     // from fetches that started before the most recent logout.
     const generation = logoutGeneration.current;
-    
+
     // A confirmation belongs to the check that produced it; after a sign-in
     // the old "signed out" must not linger while this one is in flight.
     setConfirmedSignedOut(false);
-    
+
     fetch('/api/auth/session', { credentials: 'same-origin' })
       .then((r) => (r.ok ? r.json() : { signedIn: false, unknown: true }))
       .then((d: { signedIn?: boolean; unknown?: boolean }) => {
@@ -359,13 +359,13 @@ export function SiteHeader() {
           className="flex items-center justify-between gap-bw-3 border-b border-warn/40 bg-warn/10 px-bw-6 py-bw-2 text-bw-sm text-zinc-800"
         >
           <span>
-            Your food filter isn&rsquo;t set up yet —{' '}
+            Menus aren&rsquo;t ranked for you yet —{' '}
             <Link
               href="/onboarding"
               data-testid="profile-nudge-cta"
               className="font-bold text-bite hover:text-bite-dark"
             >
-              set it up →
+              tell us what you like →
             </Link>
           </span>
           <button

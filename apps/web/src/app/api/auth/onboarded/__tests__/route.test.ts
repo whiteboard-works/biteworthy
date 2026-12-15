@@ -14,7 +14,7 @@ vi.mock('../../../../../lib/server-auth', () => ({
 
 import { GET } from '../route';
 
-function mockProfileFetch(body: { disclaimer_acknowledged_at?: string | null }, ok = true) {
+function mockProfileFetch(body: Record<string, string | string[] | null>, ok = true) {
   return vi.spyOn(globalThis, 'fetch').mockResolvedValue({
     ok,
     json: async () => body,
@@ -45,6 +45,28 @@ describe('GET /api/auth/onboarded', () => {
   it('reports onboarded:false when onboarding has not been completed', async () => {
     mockGetServerJwt.mockResolvedValue('jwt-1');
     mockProfileFetch({ disclaimer_acknowledged_at: null });
+    expect(await (await GET()).json()).toEqual({ onboarded: false });
+  });
+
+  // Taste-first onboarding has no disclaimer step: a pick is what counts.
+  it.each(['liked_ingredient_ids', 'liked_tag_ids', 'disliked_ingredient_ids', 'disliked_tag_ids'])(
+    'reports onboarded:true for a profile with only %s',
+    async (list) => {
+      mockGetServerJwt.mockResolvedValue('jwt-1');
+      mockProfileFetch({ disclaimer_acknowledged_at: null, [list]: ['id-1'] });
+      expect(await (await GET()).json()).toEqual({ onboarded: true });
+    },
+  );
+
+  it('reports onboarded:false when every taste list is empty and there is no stamp', async () => {
+    mockGetServerJwt.mockResolvedValue('jwt-1');
+    mockProfileFetch({
+      disclaimer_acknowledged_at: null,
+      liked_ingredient_ids: [],
+      liked_tag_ids: [],
+      disliked_ingredient_ids: [],
+      disliked_tag_ids: [],
+    });
     expect(await (await GET()).json()).toEqual({ onboarded: false });
   });
 

@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactElement } from 'react';
-import { formatPriceRange } from '@biteworthy/filter-engine';
+import { formatPriceRange, tasteDislikeLine } from '@biteworthy/filter-engine';
 import type { RestaurantItem } from '../../../../../../lib/restaurants';
 import { HiddenReasonChip } from './SectionList';
 
@@ -106,6 +106,9 @@ export function ItemRow({
   const persistent = item.overridden_by_user === true;
   const reviewsCount = item.reviews_count ?? 0;
   const price = formatPriceRange(item.variants);
+  // Taste, not safety: the dish stays where it is on the menu's list of
+  // things to eat, with what the reader said they would rather skip named.
+  const dislike = tasteDislikeLine(item.taste_dislikes);
   const itemHref = `${basePath}/items/${encodeURIComponent(item.id)}${presetSlug ? `?profile=${encodeURIComponent(presetSlug)}` : ''}`;
   return (
     <li
@@ -164,6 +167,14 @@ export function ItemRow({
           <div className="mt-1 flex">
             <InfoChip testId={`item-price-${item.id}`}>{price}</InfoChip>
           </div>
+        )}
+        {dislike && (
+          <p
+            data-testid={`item-dislike-${item.id}`}
+            className="mt-1 text-bw-xs font-semibold text-zinc-500"
+          >
+            {dislike}
+          </p>
         )}
         {item.description && <p className="mt-1 text-bw-sm text-zinc-500">{item.description}</p>}
         {reviewsCount > 0 && (

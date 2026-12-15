@@ -30,6 +30,11 @@ vi.mock('../../../../../../../lib/diners-server', () => ({
   fetchDinersServer: () => mockFetchDinersServer(),
 }));
 
+const mockReadGuestTasteCookie = vi.fn();
+vi.mock('../../../../../../../lib/taste-server', () => ({
+  readGuestTasteCookie: () => mockReadGuestTasteCookie(),
+}));
+
 const mockGetServerJwt = vi.fn();
 vi.mock('../../../../../../../lib/server-auth', () => ({
   getServerJwt: () => mockGetServerJwt(),
@@ -69,6 +74,7 @@ beforeEach(() => {
   mockGetServerJwt.mockReset().mockResolvedValue(null);
   mockReadSelectionCookie.mockReset().mockResolvedValue(null);
   mockReadStrictnessCookie.mockReset().mockResolvedValue(null);
+  mockReadGuestTasteCookie.mockReset().mockResolvedValue(null);
   mockFetchDinersServer.mockReset().mockResolvedValue([]);
   mockNotFound.mockClear();
   mockPermanentRedirect.mockClear();
@@ -227,6 +233,44 @@ describe('RestaurantPage — who the first render is filtered for', () => {
     expect(mockFetchRestaurantItems).toHaveBeenCalledWith(
       'ninis',
       expect.objectContaining({ diners: undefined }),
+    );
+  });
+
+  // Taste-first: a visitor with no account says what they like, and the
+  // very first response is ranked for them.
+  it("ranks a signed-out reader's menu by the taste their browser remembers", async () => {
+    const taste = {
+      likedIngredientIds: ['11111111-1111-4111-8111-111111111111'],
+      dislikedIngredientIds: [],
+      likedTagIds: [],
+      dislikedTagIds: [],
+    };
+    mockGetServerJwt.mockResolvedValue(null);
+    mockReadGuestTasteCookie.mockResolvedValue(taste);
+
+    const page = await run(here);
+
+    expect(mockFetchRestaurantItems).toHaveBeenCalledWith(
+      'ninis',
+      expect.objectContaining({ taste }),
+    );
+    expect(props(page).guestTaste).toEqual(taste);
+  });
+
+  it('leaves the browser taste out once signed in, where the saved profile ranks', async () => {
+    mockGetServerJwt.mockResolvedValue('jwt');
+    mockReadGuestTasteCookie.mockResolvedValue({
+      likedIngredientIds: ['11111111-1111-4111-8111-111111111111'],
+      dislikedIngredientIds: [],
+      likedTagIds: [],
+      dislikedTagIds: [],
+    });
+
+    await run(here);
+
+    expect(mockFetchRestaurantItems).toHaveBeenCalledWith(
+      'ninis',
+      expect.objectContaining({ taste: null }),
     );
   });
 

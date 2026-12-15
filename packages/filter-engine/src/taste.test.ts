@@ -4,7 +4,12 @@
  * `TasteScoring` on the server; these only pick and phrase.
  */
 import { describe, expect, it } from 'vitest';
-import { tasteReasonLine, topPicksFromScores, type ScoredWireItem } from './taste';
+import {
+  tasteDislikeLine,
+  tasteReasonLine,
+  topPicksFromScores,
+  type ScoredWireItem,
+} from './taste';
 
 describe('topPicksFromScores (server-scored wire items)', () => {
   const wire = (
@@ -58,5 +63,34 @@ describe('tasteReasonLine', () => {
     );
     expect(tasteReasonLine([{ kind: 'liked_tag', tag_id: 't1', tag_name: null }])).toBeNull();
     expect(tasteReasonLine(undefined)).toBeNull();
+  });
+});
+
+describe('topPicksFromScores with a lower minimum', () => {
+  it('shows a single match when the caller asks for it (a taste of two or three things)', () => {
+    const one = { id: 'a', name: 'a', status: 'visible' as const, taste_score: 1 };
+    expect(topPicksFromScores([one], 5, 1)).toEqual([one]);
+    expect(topPicksFromScores([one])).toEqual([]);
+  });
+});
+
+describe('tasteDislikeLine', () => {
+  it('names what the dish has that the reader dislikes', () => {
+    expect(
+      tasteDislikeLine([
+        { kind: 'disliked_ingredient', ingredient_id: 'i', ingredient_name: 'Kalamata Olives' },
+        { kind: 'disliked_tag', tag_id: 't', tag_name: 'Spicy' },
+      ]),
+    ).toBe('Has kalamata olives & spicy');
+  });
+
+  it('says nothing when there is nothing, or nothing with a name', () => {
+    expect(tasteDislikeLine([])).toBeNull();
+    expect(tasteDislikeLine(undefined)).toBeNull();
+    expect(
+      tasteDislikeLine([
+        { kind: 'disliked_ingredient', ingredient_id: 'i', ingredient_name: null },
+      ]),
+    ).toBeNull();
   });
 });

@@ -16,6 +16,7 @@ import {
   readSelectionCookie,
   readStrictnessCookie,
 } from '../../../../../../lib/diners-server';
+import { readGuestTasteCookie } from '../../../../../../lib/taste-server';
 import { resolveMenuItems } from './_resolve-items';
 import { RestaurantClient } from './RestaurantClient';
 
@@ -97,11 +98,15 @@ export default async function RestaurantPage({
   let selection = jwt ? await readSelectionCookie() : null;
   const strictness = (await readStrictnessCookie(slug)) ?? undefined;
   let dinersDropped = false;
+  // A signed-out reader's likes and dislikes, kept in their browser. They
+  // rank this first response; signed in, the saved profile does instead.
+  const guestTaste = jwt ? null : await readGuestTasteCookie();
 
   const fetchItems = (token: string | undefined, preset: string | undefined) =>
     fetchRestaurantItems(slug, {
       profileToken: token,
       presetSlug: preset,
+      taste: guestTaste,
       diners: selection ? selectionParam(selection) : undefined,
       strictness,
       jwt: jwt ?? undefined,
@@ -155,6 +160,7 @@ export default async function RestaurantPage({
       presetInvalid={presetInvalid}
       shareTokenInvalid={shareTokenInvalid}
       signedIn={Boolean(jwt)}
+      guestTaste={guestTaste}
       viewerId={viewerId}
       initialSelection={selection}
       initialStrictness={strictness ?? null}

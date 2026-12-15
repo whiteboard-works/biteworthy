@@ -33,6 +33,7 @@ import {
   type RestaurantItem,
   type RestaurantItemsResponse,
 } from '../../../../../../lib/restaurants';
+import type { GuestTaste } from '../../../../../../lib/taste';
 import { BrandingEditor, canEditBranding, type BrandingUrls } from '../../../../../_BrandingEditor';
 import { ClaimSection } from './ClaimSection';
 import { FilterControls, ShareTokenNotice } from './FilterControls';
@@ -69,6 +70,7 @@ export function RestaurantClient({
   presetInvalid = false,
   shareTokenInvalid = false,
   signedIn = false,
+  guestTaste = null,
   viewerId = null,
   initialSelection = null,
   initialStrictness = null,
@@ -95,6 +97,8 @@ export function RestaurantClient({
   shareTokenInvalid?: boolean;
   /** Gates the save button — the favorite endpoint is authed. */
   signedIn?: boolean;
+  /** A signed-out reader's likes and dislikes, already applied to `initialItems`. */
+  guestTaste?: GuestTaste | null;
   /**
    * The signed-in user's id (unverified, from the session cookie), or
    * null. Only decides whether the owner's branding editor renders; the
@@ -303,6 +307,7 @@ export function RestaurantClient({
         profileToken: profileToken ?? undefined,
         presetSlug: presetSlug ?? undefined,
         diners: dinersParam,
+        taste: guestTaste,
       })
         .then((res) => {
           if (cancelled) return;
@@ -389,7 +394,15 @@ export function RestaurantClient({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slug, strictnessOverride, isInitialRender, profileToken, presetSlug, dinersParam]);
+  }, [
+    slug,
+    strictnessOverride,
+    isInitialRender,
+    profileToken,
+    presetSlug,
+    dinersParam,
+    guestTaste,
+  ]);
 
   const overriddenSections = useMemo(
     () => applyOverrides(sections, shownAnyway),
