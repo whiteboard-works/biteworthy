@@ -1,5 +1,12 @@
 [
   {
+    "version": "2026.12.15.1",
+    "date": "2026-12-15",
+    "notes": [
+      "BiteWorthy is now your personal menu. The diet and allergy screens are gone; the home page shows the dishes you rated, and onboarding asks what you usually order."
+    ]
+  },
+  {
     "version": "2026.12.15",
     "date": "2026-12-15",
     "notes": [
