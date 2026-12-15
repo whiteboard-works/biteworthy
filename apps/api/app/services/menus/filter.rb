@@ -346,22 +346,23 @@ module Menus
       )
     end
 
-    # Both lists widened to their subtrees, with the more specific pick
-    # winning where they overlap: liking cheese and disliking blue cheese
-    # leaves blue cheese (and what is under it) disliked only, instead of
-    # the two cancelling out. An id on both lists says nothing either way.
+    # Both lists widened to their subtrees, each node following the
+    # nearest pick above it: dislike dairy, like cheese, dislike blue
+    # cheese leaves brie liked and blue cheese disliked, rather than the
+    # overlaps cancelling out. An id on both lists says nothing either way.
     def taste_subtrees(model, liked, disliked)
-      both     = liked & disliked
-      liked    = liked - both
-      disliked = disliked - both
-      expand   = ->(ids) { model == Ingredient ? Subtree.ingredient_ids(ids) : Subtree.tag_ids(ids) }
-      liked_all    = expand.call(liked)
-      disliked_all = expand.call(disliked)
-      return [ liked_all, disliked_all ] unless liked_all.intersect?(disliked_all)
+      both  = liked & disliked
+      picks = (liked - both).map { |id| [ id, :liked ] } + (disliked - both).map { |id| [ id, :disliked ] }
+      lists = picks.map { |id, _| [ id ] }
+      under = model == Ingredient ? Subtree.ingredient_ids_each(lists) : Subtree.tag_ids_each(lists)
 
-      liked_inside    = expand.call(liked & disliked_all)
-      disliked_inside = expand.call(disliked & liked_all)
-      [ (liked_all - disliked_inside) | liked_inside, (disliked_all - liked_inside) | (disliked_inside - liked_inside) ]
+      # A pick under another has the smaller subtree, so widest first
+      # lets the nearer pick overwrite the farther one.
+      side_of = {}
+      picks.zip(under).sort_by { |_, ids| -ids.size }.each do |(_, side), ids|
+        ids.each { |id| side_of[id] = side }
+      end
+      side_of.keys.partition { |id| side_of[id] == :liked }
     end
 
     # False once a saved diner is at the table.

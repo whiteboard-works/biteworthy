@@ -105,6 +105,26 @@ RSpec.describe "GET /api/v1/restaurants/:id/items (taste ranking)", type: :reque
       expect(items["Baked Brie"]["taste_score"]).to be < 0
     end
 
+    it "follows the nearest pick through three levels, in both directions" do
+      dairy  = create(:ingredient, slug: "dairy", name: "Dairy", path: "dairy")
+      cheese = create(:ingredient, slug: "dairy-cheese", name: "Cheese", path: "dairy.cheese")
+      blue   = create(:ingredient, slug: "dairy-cheese-blue", name: "Blue Cheese", path: "dairy.cheese.blue")
+      brie   = create(:ingredient, slug: "dairy-cheese-brie", name: "Brie", path: "dairy.cheese.brie")
+      milk   = create(:ingredient, slug: "dairy-milk", name: "Milk", path: "dairy.milk")
+      { "Wedge Salad" => blue, "Baked Brie" => brie, "Milkshake" => milk }.each do |name, ingredient|
+        create(:item, :published, :confirmed, restaurant: restaurant, name: name, ingredients: [ingredient])
+      end
+      score = lambda do |params|
+        get "/api/v1/restaurants/#{restaurant.id}/items", params: params
+        response.parsed_body["items"].to_h { |i| [i["name"], i["taste_score"] <=> 0] }
+      end
+
+      expect(score.call(disliked_ingredient_ids: "#{dairy.id},#{blue.id}", liked_ingredient_ids: cheese.id))
+        .to include("Wedge Salad" => -1, "Baked Brie" => 1, "Milkshake" => -1)
+      expect(score.call(liked_ingredient_ids: "#{dairy.id},#{blue.id}", disliked_ingredient_ids: cheese.id))
+        .to include("Wedge Salad" => 1, "Baked Brie" => -1, "Milkshake" => 1)
+    end
+
     it "treats an id sent as both liked and disliked as saying nothing" do
       get "/api/v1/restaurants/#{restaurant.id}/items",
           params: { liked_ingredient_ids: basil.id, disliked_ingredient_ids: basil.id }
