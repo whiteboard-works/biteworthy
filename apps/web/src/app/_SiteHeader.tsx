@@ -359,13 +359,13 @@ export function SiteHeader() {
           className="flex items-center justify-between gap-bw-3 border-b border-warn/40 bg-warn/10 px-bw-6 py-bw-2 text-bw-sm text-zinc-800"
         >
           <span>
-            Your food filter isn&rsquo;t set up yet —{' '}
+            Menus aren&rsquo;t ranked for you yet —{' '}
             <Link
               href="/onboarding"
               data-testid="profile-nudge-cta"
               className="font-bold text-bite hover:text-bite-dark"
             >
-              set it up →
+              tell us what you like →
             </Link>
           </span>
           <button

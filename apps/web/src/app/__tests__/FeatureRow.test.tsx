@@ -22,7 +22,7 @@ describe('FeatureRow', () => {
   it('keeps the other two tiles as plain cards, not links', () => {
     render(<FeatureRow />);
     expect(screen.getAllByRole('link')).toHaveLength(1);
-    expect(screen.getByText('Pick your filter')).toBeInTheDocument();
+    expect(screen.getByText('Say what you like')).toBeInTheDocument();
     expect(screen.getByText('See only safe dishes')).toBeInTheDocument();
   });
 });

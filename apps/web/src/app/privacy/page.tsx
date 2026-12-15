@@ -54,7 +54,7 @@ export const metadata: Metadata = buildLegalMetadata({
   siteUrl: SITE_URL,
 });
 
-const LAST_UPDATED = '2026-11-29';
+const LAST_UPDATED = '2026-12-15';
 
 export default function PrivacyPage(): ReactElement {
   return (
@@ -102,6 +102,15 @@ export default function PrivacyPage(): ReactElement {
               internal ids only, not their names or what they avoid), and one remembering the
               strictness you switched a restaurant&apos;s menu to, which is cleared when you close
               your browser. Both are cleared when you sign in or out.
+            </li>
+            <li>
+              <strong>Likes and dislikes without an account:</strong> if you tell us what you like
+              and don&apos;t before signing up, your browser keeps those picks in a first-party
+              cookie (the internal ids of the ingredients and tags, nothing else) for up to 180
+              days. They are sent to our servers with a menu request so the menu can be ranked, and
+              are not saved to any account or profile. The cookie is removed when you save your picks to an account.
+              The names of the ingredients you picked are kept in your browser&apos;s local storage
+              so the screen can show them; they are never sent anywhere.
             </li>
             <li>
               <strong>Reviews:</strong> the rating, body, and optional photo you submit on a dish.

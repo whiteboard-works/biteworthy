@@ -20,8 +20,8 @@ export function FeatureRow(): ReactElement {
     },
     {
       emoji: '🥗',
-      title: 'Pick your filter',
-      body: 'Four steps to a working profile. Pick a preset (Celiac, Tree Nut, Vegan, Halal, …) or build your own avoid list.',
+      title: 'Say what you like',
+      body: 'One screen: a few things you love, a few you would rather skip. No account needed.',
     },
     {
       emoji: '✓',
