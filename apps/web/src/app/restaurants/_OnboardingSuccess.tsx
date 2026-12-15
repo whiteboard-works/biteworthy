@@ -39,7 +39,11 @@ export function OnboardingSuccess() {
       data-testid="onboarding-success"
     >
       <p className="text-bw-sm font-semibold text-ok-dark">
-        ✓ Got it. Pick a restaurant and its menu is ranked for you.
+        ✓ Got it. Pick a restaurant and its menu is ranked for you, or{' '}
+        <Link href="/restaurants/new" data-testid="scan-first-menu" className="underline">
+          scan the menu in front of you
+        </Link>
+        . No account needed.
         {guest && (
           <>
             {' '}

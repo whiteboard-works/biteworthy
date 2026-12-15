@@ -1,5 +1,12 @@
 [
   {
+    "version": "2026.12.15.2",
+    "date": "2026-12-15",
+    "notes": [
+      "Scan a menu without an account: add the place you are at and scan its menu before signing up (three scans a day as a guest)."
+    ]
+  },
+  {
     "version": "2026.12.15.1",
     "date": "2026-12-15",
     "notes": [
