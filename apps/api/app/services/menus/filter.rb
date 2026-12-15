@@ -89,7 +89,7 @@ module Menus
         return nil if taste.blank?
 
         TasteScoring::Signals.new(**TASTE_PARAMS.index_with do |key|
-          taste[key].to_s.split(",").grep(ProfileToken::UUID).first(MAX_GUEST_TASTE_IDS)
+          taste[key].to_s.downcase.split(",").grep(ProfileToken::UUID).first(MAX_GUEST_TASTE_IDS)
         end)
       end
       private :guest_taste

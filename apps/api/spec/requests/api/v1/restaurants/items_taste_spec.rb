@@ -73,7 +73,8 @@ RSpec.describe "GET /api/v1/restaurants/:id/items (taste ranking)", type: :reque
       kalamata = create(:ingredient, slug: "olive-kalamata", name: "Kalamata Olives", path: "olive.kalamata")
       create(:item, :published, :confirmed, restaurant: restaurant, name: "Greek Salad", ingredients: [kalamata])
 
-      get "/api/v1/restaurants/#{restaurant.id}/items", params: { disliked_ingredient_ids: olives.id }
+      # Upper case, as some clients print ids: it must still find the subtree.
+      get "/api/v1/restaurants/#{restaurant.id}/items", params: { disliked_ingredient_ids: olives.id.upcase }
 
       salad = response.parsed_body["items"].find { |i| i["name"] == "Greek Salad" }
       expect(salad["taste_dislikes"].pluck("ingredient_name")).to eq(["Kalamata Olives"])
