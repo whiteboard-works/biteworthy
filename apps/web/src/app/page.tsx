@@ -17,32 +17,12 @@ export const revalidate = 300;
  * The landing page, and for a signed-in visitor their personal menu
  * (`YourMenu`, the one client-fetched section). The pitch since
  * 2026-12-15: a personal menu that remembers what you ordered and picks
- * for you somewhere new. Everything below this paragraph is history.
+ * for you somewhere new.
  *
- * Phase 5.5 — marketing landing.
- *
- * Pure SSR. No client components. Tailwind only — colors flow from
- * `@biteworthy/ui-tokens` via `tailwind.config.ts`'s extended palette
- * (`bite`, `bite-light`, `bite-dark`).
- *
- * The structure is deliberately conservative:
- *
- *   1. Hero — value prop in one sentence + subhead + CTAs.
- *   2. Three-up — "Scan", "Pick filter", "See safe dishes."
- *   3. Local-first note — Durango is the launch market.
- *   4. Footer — privacy / terms (placeholders until 5.9), GitHub.
- *
- * App Store + Play Store CTAs render as "Coming soon" badges until
- * Phase 5.9 lands the real store URLs. "Try the web app" deep-links
- * straight to /onboarding so a curious visitor lands in the
- * profile-creation flow — the existing 6-tap path from Phase 3.2 +
- * 3.8 takes over from there.
- *
- * "Value before signup" — that onboarding CTA is now secondary. The
- * primary hero action is `TryADiet`: diet chips linking straight to
- * the zero-signup, already-filtered `/durango/<diet>` pages, so a
- * signed-out visitor sees a real filtered menu before ever making an
- * account.
+ * Order: hero, the signed-in "Your menu", live restaurants, the four
+ * promises (`FeatureRow`), the Durango note, footer. Everything else is
+ * server-rendered and cached (`revalidate`), so the page stays fast for
+ * the signed-out majority.
  */
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://bite-worthy.com';

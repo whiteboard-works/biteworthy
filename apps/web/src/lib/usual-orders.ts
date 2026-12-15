@@ -107,7 +107,7 @@ export const USUAL_ORDERS: UsualOrder[] = [
     ingredients: ['Soy Sauce', 'Ginger', 'Broccoli'],
   },
   {
-    slug: 'bibimbap',
+    slug: 'korean-bbq',
     label: 'Korean barbecue',
     tags: ['korean', 'grilled'],
     ingredients: ['Beef', 'Cabbage'],

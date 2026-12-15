@@ -49,8 +49,8 @@ const NAMES_KEY = 'bw_taste_names';
 
 /**
  * A "usual order" stands for several likes at once. Picking it likes
- * them all (and un-skips any of them); unpicking it takes those likes
- * back, including one another picked dish also stood for.
+ * them all (and un-skips any of them); unpicking it takes back the ones
+ * the caller names.
  */
 type UsualOrderAction = {
   type: 'USUAL_ORDER';
@@ -58,6 +58,25 @@ type UsualOrderAction = {
   tagIds: string[];
   ingredientIds: string[];
 };
+
+// The list names ingredients; the taxonomy has their ids. Looked up once
+// per name. One the search cannot find is skipped; a failed lookup is
+// retried on the next tap.
+const ingredientLookups = new Map<string, Promise<IngredientSearchResult | undefined>>();
+
+function ingredientNamed(name: string): Promise<IngredientSearchResult | undefined> {
+  const cached = ingredientLookups.get(name);
+  if (cached) return cached;
+  // 100 (the API's most), because a short name like "Rice" matches many.
+  const lookup = searchIngredients(name, {}, 100)
+    .then((results) => results.find((r) => r.name === name))
+    .catch(() => {
+      ingredientLookups.delete(name);
+      return undefined;
+    });
+  ingredientLookups.set(name, lookup);
+  return lookup;
+}
 
 function tasteReducer(draft: DraftProfile, action: OnboardingAction | UsualOrderAction) {
   if (action.type !== 'USUAL_ORDER') return onboardingReducer(draft, action);
@@ -109,7 +128,12 @@ function TasteFlow() {
   // the picks are seen working on the dish list they were choosing from.
   const next = safeNext(useSearchParams().get('next'), '/restaurants?from_onboarding=1');
   const [draft, dispatch] = useReducer(tasteReducer, initialDraft);
-  const [orders, setOrders] = useState<string[]>([]);
+  // What each picked usual order added, so unpicking takes back only that.
+  const [orders, setOrders] = useState<
+    Record<string, { tagIds: string[]; ingredientIds: string[] }>
+  >({});
+  const [busy, setBusy] = useState<string[]>([]);
+  const [tagsLoaded, setTagsLoaded] = useState(false);
   // null until we know; the save path depends on it.
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -171,7 +195,8 @@ function TasteFlow() {
       .then(setTags)
       .catch(() => {
         // The chips are a shortcut; the ingredient search still works.
-      });
+      })
+      .finally(() => setTagsLoaded(true));
   }, []);
 
   useEffect(() => {
@@ -204,28 +229,36 @@ function TasteFlow() {
   ].some((ids) => ids.length > GUEST_TASTE_MAX_IDS);
 
   const toggleOrder = async (order: UsualOrder) => {
-    const on = !orders.includes(order.slug);
-    setOrders((prev) => (on ? [...prev, order.slug] : prev.filter((slug) => slug !== order.slug)));
-    // The list names ingredients; the taxonomy has their ids. One the
-    // search cannot find is skipped.
-    const found = await Promise.all(
-      order.ingredients.map((name) =>
-        searchIngredients(name)
-          .then((results) => results.find((r) => r.name === name))
-          .catch(() => undefined),
-      ),
-    );
+    // One lookup at a time per dish, so two quick taps cannot finish out of order.
+    if (busy.includes(order.slug)) return;
+    const picked = orders[order.slug];
+    if (picked) {
+      // Take back only what no other picked dish also stands for.
+      const others = Object.entries(orders).filter(([slug]) => slug !== order.slug);
+      const kept = new Set(others.flatMap(([, ids]) => [...ids.tagIds, ...ids.ingredientIds]));
+      setOrders(Object.fromEntries(others));
+      dispatch({
+        type: 'USUAL_ORDER',
+        on: false,
+        tagIds: picked.tagIds.filter((id) => !kept.has(id)),
+        ingredientIds: picked.ingredientIds.filter((id) => !kept.has(id)),
+      });
+      return;
+    }
+    setBusy((prev) => [...prev, order.slug]);
+    const found = await Promise.all(order.ingredients.map(ingredientNamed));
     const ingredients = found.filter((r) => r !== undefined);
+    const ids = {
+      tagIds: tags.filter((t) => order.tags.includes(t.slug)).map((t) => t.id),
+      ingredientIds: ingredients.map((r) => r.id),
+    };
     setNames((prev) => ({
       ...prev,
       ...Object.fromEntries(ingredients.map((r) => [r.id, r.name])),
     }));
-    dispatch({
-      type: 'USUAL_ORDER',
-      on,
-      tagIds: tags.filter((t) => order.tags.includes(t.slug)).map((t) => t.id),
-      ingredientIds: ingredients.map((r) => r.id),
-    });
+    setOrders((prev) => ({ ...prev, [order.slug]: ids }));
+    dispatch({ type: 'USUAL_ORDER', on: true, ...ids });
+    setBusy((prev) => prev.filter((slug) => slug !== order.slug));
   };
 
   const cycleIngredient = (id: string, name: string) => {
@@ -301,17 +334,22 @@ function TasteFlow() {
       {/* Locked until the saved picks are in: loading them replaces the
           draft, so a tap made before then would be lost. */}
       <fieldset disabled={signedIn === null} className="m-0 min-w-0 border-0 p-0">
-        <div className="mt-bw-4 flex flex-wrap gap-bw-2" data-testid="usual-orders">
+        {/* A dish stands for tags too, so it waits for them to load. */}
+        <fieldset
+          disabled={!tagsLoaded}
+          className="m-0 mt-bw-4 flex min-w-0 flex-wrap gap-bw-2 border-0 p-0"
+          data-testid="usual-orders"
+        >
           {USUAL_ORDERS.map((order) => (
             <TasteChip
               key={order.slug}
               label={order.label}
-              state={orders.includes(order.slug) ? 'liked' : 'neutral'}
+              state={orders[order.slug] ? 'liked' : 'neutral'}
               onClick={() => void toggleOrder(order)}
               testId={`usual-order-${order.slug}`}
             />
           ))}
-        </div>
+        </fieldset>
 
         <h2 className="mt-bw-8 text-bw-lg font-bold">Fine-tune it</h2>
         <p className="mt-bw-2 text-bw-base text-zinc-700">

@@ -21,9 +21,13 @@ export function YourMenu(): ReactElement | null {
 
   useEffect(() => {
     let active = true;
-    fetchMyReviews({ limit: SHOWN })
+    // The session check first: most visitors are signed out, and asking
+    // for their reviews would be a 401 on every landing-page view.
+    fetch('/api/auth/session', { credentials: 'same-origin' })
+      .then((res) => (res.ok ? res.json() : { signedIn: false }))
+      .then((d: { signedIn?: boolean }) => (d.signedIn ? fetchMyReviews({ limit: SHOWN }) : null))
       .then((r) => {
-        if (!active) return;
+        if (!active || !r) return;
         setReviews(r.reviews);
         setTotal(r.total);
       })
@@ -61,16 +65,17 @@ export function YourMenu(): ReactElement | null {
       ) : (
         <ul className="mt-bw-4 grid gap-bw-3 sm:grid-cols-2">
           {reviews.map((r) => {
+            const stars = Math.max(0, Math.min(5, Math.round(r.rating)));
             const body = (
               <>
                 <p className="font-bold text-zinc-900">{r.item.name}</p>
                 <p className="text-bw-sm text-zinc-600">{r.item.restaurant.name}</p>
                 <p
                   className="mt-bw-1 text-bw-sm text-bite"
-                  aria-label={`You rated it ${r.rating} of 5`}
+                  aria-label={`You rated it ${stars} of 5`}
                 >
-                  {'★'.repeat(r.rating)}
-                  <span className="text-zinc-300">{'★'.repeat(5 - r.rating)}</span>
+                  {'★'.repeat(stars)}
+                  <span className="text-zinc-300">{'★'.repeat(5 - stars)}</span>
                 </p>
               </>
             );

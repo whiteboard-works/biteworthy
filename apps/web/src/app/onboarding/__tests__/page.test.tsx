@@ -242,6 +242,20 @@ describe('OnboardingPage (taste-first)', () => {
     await ready();
     const pizza = screen.getByTestId('usual-order-pizza');
 
+    await waitFor(() => expect(pizza).toBeEnabled());
+    // Margherita also stands for Italian and mozzarella: unpicking pizza keeps them.
+    const margherita = screen.getByTestId('usual-order-margherita');
+    fireEvent.click(margherita);
+    await waitFor(() => expect(margherita).toHaveAttribute('data-state', 'liked'));
+    fireEvent.click(pizza);
+    await waitFor(() => expect(pizza).toHaveAttribute('data-state', 'liked'));
+    fireEvent.click(pizza);
+    expect(screen.getByTestId(`taste-picked-${MOZZ_ID}`)).toBeInTheDocument();
+    fireEvent.click(margherita);
+    await waitFor(() =>
+      expect(screen.queryByTestId(`taste-picked-${MOZZ_ID}`)).not.toBeInTheDocument(),
+    );
+
     fireEvent.click(pizza);
     await waitFor(() => expect(screen.getByTestId(`taste-picked-${MOZZ_ID}`)).toBeInTheDocument());
     expect(pizza).toHaveAttribute('data-state', 'liked');

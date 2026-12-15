@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 
 const mockFetchMyReviews = vi.fn();
@@ -25,8 +25,17 @@ const review = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+function stubSession(signedIn: boolean) {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ signedIn }) }));
+}
+
 beforeEach(() => {
   mockFetchMyReviews.mockReset();
+  stubSession(true);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 describe('YourMenu', () => {
@@ -56,10 +65,18 @@ describe('YourMenu', () => {
     expect(await screen.findByTestId('your-menu-empty')).toHaveTextContent('Rate a dish');
   });
 
-  it('renders nothing for a signed-out visitor', async () => {
-    mockFetchMyReviews.mockRejectedValue(new Error('fetchMyReviews: 401'));
+  it('renders nothing for a signed-out visitor, and never asks for their reviews', async () => {
+    stubSession(false);
     const { container } = render(<YourMenu />);
-    await waitFor(() => expect(mockFetchMyReviews).toHaveBeenCalled());
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(mockFetchMyReviews).not.toHaveBeenCalled();
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('survives a rating outside 1 to 5', async () => {
+    mockFetchMyReviews.mockResolvedValue({ reviews: [review({ rating: 9 })], total: 1 });
+    render(<YourMenu />);
+    expect(await screen.findByLabelText('You rated it 5 of 5')).toBeInTheDocument();
   });
 });
