@@ -246,11 +246,13 @@ export {
 // ─── Top Picks selection over server-supplied scores (Phase 8.4) ───
 
 export {
+  tasteDislikeLine,
   tasteReasonLine,
   topPicksFromScores,
   MIN_POSITIVE_PICKS,
   TOP_PICKS_COUNT,
   type ScoredWireItem,
+  type TasteDislike,
   type TasteReason,
 } from './taste';
 

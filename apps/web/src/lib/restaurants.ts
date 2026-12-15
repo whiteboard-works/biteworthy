@@ -16,9 +16,11 @@ import type {
   ItemSection,
   ItemVariant,
   Strictness,
+  TasteDislike,
   TasteReason,
 } from '@biteworthy/filter-engine';
 import { api } from './api';
+import { guestTasteParams, type GuestTaste } from './taste';
 
 export type {
   FilteredItem,
@@ -135,6 +137,8 @@ export interface RestaurantItem extends FilterableItem {
   taste_score?: number | null;
   /** Which liked tags/ingredients matched — the "because you like…" line. */
   taste_reasons?: TasteReason[];
+  /** What the dish has that the reader dislikes. It sinks the dish, never hides it. */
+  taste_dislikes?: TasteDislike[];
   /** Set by GET show when the caller is authed; false anonymously. */
   favorited?: boolean;
   /**
@@ -203,6 +207,11 @@ export interface FetchItemsOptions extends FetchOptions {
    * lib/diners `selectionParam`). Signed-in only — the API 401s otherwise.
    */
   diners?: string | null;
+  /**
+   * A signed-out reader's likes and dislikes (lib/taste), for ranking.
+   * The API ignores them for a signed-in caller, whose saved taste ranks.
+   */
+  taste?: GuestTaste | null;
 }
 
 export async function fetchRestaurant(
@@ -267,6 +276,7 @@ function itemsQuery(opts: FetchItemsOptions): string {
   if (opts.presetSlug) params.set('profile', opts.presetSlug);
   if (opts.strictness) params.set('strictness', opts.strictness);
   if (opts.diners) params.set('diners', opts.diners);
+  for (const [key, value] of Object.entries(guestTasteParams(opts.taste))) params.set(key, value);
   const qs = params.toString();
   return qs ? `?${qs}` : '';
 }

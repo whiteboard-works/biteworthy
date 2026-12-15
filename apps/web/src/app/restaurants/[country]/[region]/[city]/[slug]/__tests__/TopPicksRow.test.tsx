@@ -184,7 +184,7 @@ describe('TopPicksRow', () => {
     expect(screen.queryByTestId('why-these-explainer')).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('why-these'));
     expect(screen.getByTestId('why-these-explainer')).toHaveTextContent(
-      /passed your dietary filter/,
+      /about taste only: it says nothing about allergens/,
     );
   });
 
@@ -200,7 +200,7 @@ describe('TopPicksRow', () => {
     expect(link).toHaveAttribute('href', '/restaurants/usa/colorado/durango/ninis/items/curry');
   });
 
-  it('offers an "Improve my picks" link into the standalone taste step', () => {
+  it('offers an "Improve my picks" link to the taste screen and back to this menu', () => {
     render(
       <TopPicksRow
         items={threePicks}
@@ -208,7 +208,10 @@ describe('TopPicksRow', () => {
         signedIn
       />,
     );
-    expect(screen.getByTestId('improve-picks')).toHaveAttribute('href', '/onboarding?step=taste');
+    expect(screen.getByTestId('improve-picks')).toHaveAttribute(
+      'href',
+      `/onboarding?next=${encodeURIComponent('/restaurants/usa/colorado/durango/ninis')}`,
+    );
   });
 
   // Below the MIN_POSITIVE_PICKS threshold the row used to render nothing
@@ -216,28 +219,26 @@ describe('TopPicksRow', () => {
   // saw no explanation for the missing section. Each empty case now
   // says why, tailored to what would actually unlock it.
   describe('empty state explains why, instead of silently rendering nothing', () => {
-    it('signed-out visitor is told how to unlock best bets', () => {
-      // Real anonymous payloads carry null scores on every item (the
-      // server never scores an unauthenticated request) — this is that
-      // shape, not a hypothetical "signed out with picks" state.
+    it('signed-out visitor with nothing picked is sent to the taste screen, no account needed', () => {
+      // An anonymous payload with no taste sent carries null scores on
+      // every item.
       const anonymous = threePicks.map(({ taste_score: _score, taste_reasons: _r, ...rest }) => ({
         ...rest,
         taste_score: null,
       }));
       render(<TopPicksRow items={anonymous} basePath="/restaurants/usa/colorado/durango/ninis" />);
       expect(screen.queryByTestId('top-picks')).not.toBeInTheDocument();
-      const notice = screen.getByTestId('top-picks-signed-out');
-      expect(notice).toHaveTextContent(
-        'Sign in and save a few dishes you like to see your best bets here.',
+      expect(screen.getByTestId('top-picks-no-taste')).toHaveTextContent(
+        'Tell us a few things you like and we’ll rank this menu for you. No account needed.',
       );
-      expect(screen.getByTestId('top-picks-sign-in-link')).toHaveAttribute(
+      expect(screen.getByTestId('top-picks-taste-link')).toHaveAttribute(
         'href',
-        '/login?next=%2Frestaurants%2Fusa%2Fcolorado%2Fdurango%2Fninis',
+        `/onboarding?next=${encodeURIComponent('/restaurants/usa/colorado/durango/ninis')}`,
       );
     });
 
-    // Coming back from sign-in without the filter would show dishes it hid.
-    it('keeps the diet preset on the sign-in round trip', () => {
+    // Coming back from the taste screen without the filter would show dishes it hid.
+    it('keeps the diet preset on the trip to the taste screen', () => {
       const anonymous = threePicks.map(({ taste_score: _s, taste_reasons: _r, ...rest }) => ({
         ...rest,
         taste_score: null,
@@ -249,13 +250,13 @@ describe('TopPicksRow', () => {
           presetSlug="celiac"
         />,
       );
-      expect(screen.getByTestId('top-picks-sign-in-link')).toHaveAttribute(
+      expect(screen.getByTestId('top-picks-taste-link')).toHaveAttribute(
         'href',
-        `/login?next=${encodeURIComponent('/restaurants/usa/colorado/durango/ninis?profile=celiac')}`,
+        `/onboarding?next=${encodeURIComponent('/restaurants/usa/colorado/durango/ninis?profile=celiac')}`,
       );
     });
 
-    it('keeps a share link token on the sign-in round trip', () => {
+    it('keeps a share link token on the trip to the taste screen', () => {
       const anonymous = threePicks.map(({ taste_score: _s, taste_reasons: _r, ...rest }) => ({
         ...rest,
         taste_score: null,
@@ -267,10 +268,16 @@ describe('TopPicksRow', () => {
           profileToken="tok123"
         />,
       );
-      expect(screen.getByTestId('top-picks-sign-in-link')).toHaveAttribute(
+      expect(screen.getByTestId('top-picks-taste-link')).toHaveAttribute(
         'href',
-        `/login?next=${encodeURIComponent('/restaurants/usa/colorado/durango/ninis?p=tok123')}`,
+        `/onboarding?next=${encodeURIComponent('/restaurants/usa/colorado/durango/ninis?p=tok123')}`,
       );
+    });
+
+    it('a signed-out visitor whose picks the server scored sees them, with no account', () => {
+      render(<TopPicksRow items={threePicks} basePath="/restaurants/usa/colorado/durango/ninis" />);
+      expect(screen.getByTestId('top-picks')).toBeInTheDocument();
+      expect(screen.queryByTestId('top-picks-no-taste')).not.toBeInTheDocument();
     });
 
     it('signed-in visitor with no taste signals anywhere is nudged to rate dishes', () => {
@@ -290,17 +297,30 @@ describe('TopPicksRow', () => {
       );
     });
 
-    it('signed-in visitor already partway there gets a quiet nudge, not a full banner', () => {
+    it('shows the row for a single match: a taste of two or three things rarely matches three dishes', () => {
       render(
         <TopPicksRow
-          items={threePicks.slice(0, 2)}
+          items={threePicks.slice(0, 1)}
+          basePath="/restaurants/usa/colorado/durango/ninis"
+          signedIn
+        />,
+      );
+      expect(screen.getByTestId('top-picks')).toBeInTheDocument();
+    });
+
+    it('a scored menu with no match gets a quiet line, not a banner', () => {
+      render(
+        <TopPicksRow
+          items={threePicks.map((item) => ({ ...item, taste_score: 0, taste_reasons: [] }))}
           basePath="/restaurants/usa/colorado/durango/ninis"
           signedIn
         />,
       );
       expect(screen.queryByTestId('top-picks')).not.toBeInTheDocument();
       expect(screen.queryByTestId('top-picks-no-signals')).not.toBeInTheDocument();
-      expect(screen.getByTestId('top-picks-almost')).toBeInTheDocument();
+      expect(screen.getByTestId('top-picks-almost')).toHaveTextContent(
+        'Nothing here matches what you like yet.',
+      );
     });
   });
 });
