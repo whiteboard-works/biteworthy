@@ -7,6 +7,12 @@
 > archived under `archive/strategy-2026/`; what is still open from it is
 > under *Growth bets* in `roadmap.md`.
 
+> **Superseded in part, 2026-12-15.** The owner set a new north star:
+> a taste-first app (likes and dislikes rank a scanned menu; no allergen
+> or safety claims on the screens). It is written up under *Taste-first*
+> in `roadmap.md`. The thesis and convictions below describe the product
+> before that decision and have not been rewritten yet.
+
 ## The thesis
 
 Strip away the stack and BiteWorthy is **an accessibility tool wearing a

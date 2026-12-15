@@ -6088,6 +6088,14 @@ export interface paths {
                 profile_token?: string;
                 /** @description Who the menu is for: comma-separated diner ids from `/api/v1/profile/diners`, with `me` for the caller. The avoid lists of everyone named are combined and the strictest setting applies (`strictness` can raise it, not lower it); leaving out `me` leaves out the caller's own avoids and taste ranking. Signed-in only (401 otherwise); 404 when an id is not one of the caller's diners, rather than filtering without them. */
                 diners?: string;
+                /** @description Anonymous callers only: comma-separated ids (at most 50) of what the caller likes or dislikes. They rank the menu and never hide a dish; an id covers everything under it in the taxonomy. Ignored when signed in, where the saved profile's taste is used. */
+                liked_ingredient_ids?: string;
+                /** @description Anonymous callers only: comma-separated ids (at most 50) of what the caller likes or dislikes. They rank the menu and never hide a dish; an id covers everything under it in the taxonomy. Ignored when signed in, where the saved profile's taste is used. */
+                liked_tag_ids?: string;
+                /** @description Anonymous callers only: comma-separated ids (at most 50) of what the caller likes or dislikes. They rank the menu and never hide a dish; an id covers everything under it in the taxonomy. Ignored when signed in, where the saved profile's taste is used. */
+                disliked_ingredient_ids?: string;
+                /** @description Anonymous callers only: comma-separated ids (at most 50) of what the caller likes or dislikes. They rank the menu and never hide a dish; an id covers everything under it in the taxonomy. Ignored when signed in, where the saved profile's taste is used. */
+                disliked_tag_ids?: string;
             };
             header?: never;
             path: {
@@ -6111,6 +6119,14 @@ export interface paths {
                     profile_token?: string;
                     /** @description Who the menu is for: comma-separated diner ids from `/api/v1/profile/diners`, with `me` for the caller. The avoid lists of everyone named are combined and the strictest setting applies (`strictness` can raise it, not lower it); leaving out `me` leaves out the caller's own avoids and taste ranking. Signed-in only (401 otherwise); 404 when an id is not one of the caller's diners, rather than filtering without them. */
                     diners?: string;
+                    /** @description Anonymous callers only: comma-separated ids (at most 50) of what the caller likes or dislikes. They rank the menu and never hide a dish; an id covers everything under it in the taxonomy. Ignored when signed in, where the saved profile's taste is used. */
+                    liked_ingredient_ids?: string;
+                    /** @description Anonymous callers only: comma-separated ids (at most 50) of what the caller likes or dislikes. They rank the menu and never hide a dish; an id covers everything under it in the taxonomy. Ignored when signed in, where the saved profile's taste is used. */
+                    liked_tag_ids?: string;
+                    /** @description Anonymous callers only: comma-separated ids (at most 50) of what the caller likes or dislikes. They rank the menu and never hide a dish; an id covers everything under it in the taxonomy. Ignored when signed in, where the saved profile's taste is used. */
+                    disliked_ingredient_ids?: string;
+                    /** @description Anonymous callers only: comma-separated ids (at most 50) of what the caller likes or dislikes. They rank the menu and never hide a dish; an id covers everything under it in the taxonomy. Ignored when signed in, where the saved profile's taste is used. */
+                    disliked_tag_ids?: string;
                 };
                 header?: never;
                 path: {
@@ -6182,6 +6198,16 @@ export interface paths {
                                     }[];
                                 }[];
                                 taste_score?: number | null;
+                                taste_dislikes?: {
+                                    /** @enum {string} */
+                                    kind: "disliked_tag" | "disliked_ingredient";
+                                    /** Format: uuid */
+                                    tag_id?: string;
+                                    tag_name?: string | null;
+                                    /** Format: uuid */
+                                    ingredient_id?: string;
+                                    ingredient_name?: string | null;
+                                }[];
                                 taste_reasons?: {
                                     /** @enum {string} */
                                     kind: "liked_tag" | "liked_ingredient";

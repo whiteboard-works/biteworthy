@@ -32,18 +32,25 @@ module Menus
     :source,
     :preset_slug,
     :party,
+    :guest_taste,
     keyword_init: true
   )
 
   class Filter
     DEFAULT_STRICTNESS = "balanced"
+    TASTE_PARAMS = %i[liked_ingredient_ids liked_tag_ids disliked_ingredient_ids disliked_tag_ids].freeze
+    MAX_GUEST_TASTE_IDS = 50
 
     class << self
       # Raises ProfileToken::InvalidTokenError for a malformed token and
       # ActiveRecord::RecordNotFound for an unknown preset slug or diner,
       # and Party::SignInRequired for `diners:` without a user — callers
       # decide how to surface each.
-      def build(user: nil, profile_token: nil, preset_slug: nil, strictness: nil, diners: nil)
+      #
+      # `taste:` is an anonymous caller's likes and dislikes, as the four
+      # `TASTE_PARAMS` of comma-separated ids. It only ranks, and a
+      # signed-in caller's saved profile is used instead.
+      def build(user: nil, profile_token: nil, preset_slug: nil, strictness: nil, diners: nil, taste: nil)
         override = normalize_strictness(strictness)
         party    = Party.resolve(user: user, selection: diners)
 
@@ -71,8 +78,21 @@ module Menus
         elsif filter.source.in?(%w[profile_token preset])
           filter = with_own_avoids(filter, user&.profile)
         end
+        filter.guest_taste = guest_taste(taste) if user.nil?
         resolve_subtrees(filter)
       end
+
+      # Ids arrive straight off a query string and end up in a `uuid[]`
+      # cast, so anything that is not a UUID is dropped here, and the
+      # lists are capped: nobody likes more than fifty things by hand.
+      def guest_taste(taste)
+        return nil if taste.blank?
+
+        TasteScoring::Signals.new(**TASTE_PARAMS.index_with do |key|
+          taste[key].to_s.split(",").grep(ProfileToken::UUID).first(MAX_GUEST_TASTE_IDS)
+        end)
+      end
+      private :guest_taste
 
       # Everyone picked adds their avoids; nobody's are dropped. Strictness
       # is the strictest at the table, and never below what a share token
@@ -282,8 +302,14 @@ module Menus
     #
     # No taste at all when diners were picked and the caller is not one of
     # them: their likes say nothing about a menu read for someone else.
+    #
+    # An anonymous caller's come from the request instead (`guest_taste`).
+    #
+    # Liking or disliking a node covers everything under it, the same as
+    # avoiding one: "I don't like olives" has to find the kalamata.
     def taste_signals_for(user)
-      return nil unless user&.profile
+      return scoreable(guest_taste) if user.nil?
+      return nil unless user.profile
       return nil if party && party.none? { |member| member.id == Party::ME }
 
       p        = user.profile
@@ -297,11 +323,22 @@ module Menus
       disliked_ingredient_ids = p.disliked_ingredient_ids | (implicit.disliked_ingredient_ids - p.liked_ingredient_ids)
       disliked_tag_ids        = p.disliked_tag_ids        | (implicit.disliked_tag_ids - p.liked_tag_ids)
 
+      scoreable(TasteScoring::Signals.new(
+        liked_ingredient_ids:    liked_ingredient_ids,
+        liked_tag_ids:           liked_tag_ids,
+        disliked_ingredient_ids: disliked_ingredient_ids,
+        disliked_tag_ids:        disliked_tag_ids
+      ))
+    end
+
+    def scoreable(signals)
+      return nil if signals.nil?
+
       TasteScoring::Signals.new(
-        liked_ingredient_ids:    liked_ingredient_ids    - avoid_ingredient_ids,
-        liked_tag_ids:           liked_tag_ids           - avoid_tag_ids,
-        disliked_ingredient_ids: disliked_ingredient_ids - avoid_ingredient_ids,
-        disliked_tag_ids:        disliked_tag_ids        - avoid_tag_ids
+        liked_ingredient_ids:    Subtree.ingredient_ids(signals.liked_ingredient_ids)    - avoid_ingredient_ids,
+        liked_tag_ids:           Subtree.tag_ids(signals.liked_tag_ids)                  - avoid_tag_ids,
+        disliked_ingredient_ids: Subtree.ingredient_ids(signals.disliked_ingredient_ids) - avoid_ingredient_ids,
+        disliked_tag_ids:        Subtree.tag_ids(signals.disliked_tag_ids)               - avoid_tag_ids
       )
     end
 

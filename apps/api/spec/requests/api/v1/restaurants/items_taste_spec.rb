@@ -40,6 +40,73 @@ RSpec.describe "GET /api/v1/restaurants/:id/items (taste ranking)", type: :reque
     end
   end
 
+  # The taste-first flow: someone who has never made an account says what
+  # they like and do not like, and the menu is ranked for them.
+  describe "anonymous caller sending their taste" do
+    it "ranks by the likes sent and names them" do
+      get "/api/v1/restaurants/#{restaurant.id}/items",
+          params: { liked_tag_ids: spicy_tag.id, liked_ingredient_ids: basil.id }
+
+      body = response.parsed_body
+      expect(body["items"].pluck("name")).to eq(["Spicy Basil Curry", "Plain Noodles"])
+      expect(body["items"].first["taste_score"]).to be_within(0.00005).of(3.0)
+      expect(body["items"].first["taste_reasons"].pluck("kind")).to eq(%w[liked_tag liked_ingredient])
+      expect(body["filter"]["source"]).to eq("none")
+    end
+
+    it "sinks a dish with something disliked, says what, and keeps it visible" do
+      get "/api/v1/restaurants/#{restaurant.id}/items", params: { disliked_ingredient_ids: basil.id }
+
+      body  = response.parsed_body
+      curry = body["items"].last
+      expect(curry["name"]).to eq("Spicy Basil Curry")
+      expect(curry["taste_score"]).to be < 0
+      expect(curry["status"]).to eq("visible")
+      expect(curry["taste_dislikes"]).to eq([
+        { "kind" => "disliked_ingredient", "ingredient_id" => basil.id, "ingredient_name" => "Basil" }
+      ])
+      expect(body["items"].first["taste_dislikes"]).to eq([])
+    end
+
+    it "counts a dislike for everything under it in the taxonomy" do
+      olives   = create(:ingredient, slug: "olive", name: "Olives", path: "olive")
+      kalamata = create(:ingredient, slug: "olive-kalamata", name: "Kalamata Olives", path: "olive.kalamata")
+      create(:item, :published, :confirmed, restaurant: restaurant, name: "Greek Salad", ingredients: [kalamata])
+
+      get "/api/v1/restaurants/#{restaurant.id}/items", params: { disliked_ingredient_ids: olives.id }
+
+      salad = response.parsed_body["items"].find { |i| i["name"] == "Greek Salad" }
+      expect(salad["taste_dislikes"].pluck("ingredient_name")).to eq(["Kalamata Olives"])
+    end
+
+    it "leaves dishes that score the same in menu order, not A to Z" do
+      section = create(:menu_section, menu: create(:menu, restaurant: restaurant))
+      create(:item, :published, :confirmed, restaurant: restaurant, menu_section: section, position: 1, name: "Zucchini Fries")
+      create(:item, :published, :confirmed, restaurant: restaurant, menu_section: section, position: 2, name: "Apple Pie")
+
+      get "/api/v1/restaurants/#{restaurant.id}/items", params: { liked_ingredient_ids: basil.id }
+
+      names = response.parsed_body["items"].pluck("name")
+      expect(names.first).to eq("Spicy Basil Curry")
+      expect(names.index("Zucchini Fries")).to be < names.index("Apple Pie")
+    end
+
+    it "drops anything that is not an id instead of failing the menu" do
+      get "/api/v1/restaurants/#{restaurant.id}/items",
+          params: { liked_ingredient_ids: "olives,#{basil.id},'; DROP TABLE items;--" }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body["items"].first["name"]).to eq("Spicy Basil Curry")
+    end
+
+    it "is ignored for a signed-in caller, whose saved taste is the one used" do
+      get "/api/v1/restaurants/#{restaurant.id}/items",
+          params: { liked_tag_ids: spicy_tag.id }, headers: headers
+
+      expect(response.parsed_body["items"].pluck("taste_score").uniq).to eq([nil])
+    end
+  end
+
   describe "signed-in user with no taste signals (zero-signal no-op)" do
     it "behaves exactly like the legacy payload" do
       get "/api/v1/restaurants/#{restaurant.id}/items", headers: headers

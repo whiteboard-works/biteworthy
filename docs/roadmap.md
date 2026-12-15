@@ -21,6 +21,25 @@ Three kinds of work remain, each with its own section below:
 - **Launch** — what only a person can do before the app is in the stores. See *Launch* below and [`launch-readiness.md`](launch-readiness.md) for the step-by-step.
 - **Growth bets** — the strategy's unscheduled ideas, kept here so the reasoning is not lost with the archived planning docs.
 
+## Taste-first (active, 2026-12-15)
+
+**North star (owner, 2026-12-15):** scan a menu at a restaurant the app has
+never seen and, within five minutes, it is imported, ranked by a few likes
+and dislikes ("I like onions, I don't like olives"), and a dish is picked.
+Simple, fun, quick, and no account needed to try it.
+
+The app stops leading with allergens and diets. The screens and copy change;
+the filter, the taxonomy and the allergen data stay in the API, unsurfaced
+(a reframe, not a deletion). A dislike sinks a dish and is named on it
+("has olives"); it never hides one. Nothing in this arc may describe a dish
+as safe: the copy has to say it is about taste, not allergies.
+
+- [x] API: an anonymous caller's likes and dislikes rank the menu (`liked_*_ids` / `disliked_*_ids` on the items endpoint), a like or dislike covers everything under it in the taxonomy, and each dish names what it has that the caller dislikes (`taste_dislikes`).
+- [ ] Web: onboarding becomes "what do you like, what don't you like", works signed out (kept in the browser), and the menu page leads with the ranked picks and the "has …" labels.
+- [ ] Web: take diet presets, strict mode, confidence, "who's eating" and the diet pages off the screens; rewrite the home page, `/privacy` and the disclaimers for taste.
+- [ ] Time a full run, signed out, from opening the site at a new restaurant to a picked dish, against the five-minute target; fix whatever step is slowest.
+- [ ] Mobile and the chat/MCP `get_menu` tool still speak avoid lists and strictness; decide whether they follow.
+
 ## Multi-city (in progress)
 
 Biteworthy launched as Durango-only; Salt Lake City is next.

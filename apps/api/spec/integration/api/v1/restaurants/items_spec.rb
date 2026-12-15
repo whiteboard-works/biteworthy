@@ -53,6 +53,14 @@ RSpec.describe "restaurants/items", type: :request do
                            "Signed-in only (401 otherwise); 404 when an id is not one of " \
                            "the caller's diners, rather than filtering without them."
 
+    %i[liked_ingredient_ids liked_tag_ids disliked_ingredient_ids disliked_tag_ids].each do |taste_param|
+      parameter name: taste_param, in: :query, type: :string, required: false,
+                description: "Anonymous callers only: comma-separated ids (at most 50) of what the " \
+                             "caller likes or dislikes. They rank the menu and never hide a dish; " \
+                             "an id covers everything under it in the taxonomy. Ignored when " \
+                             "signed in, where the saved profile's taste is used."
+    end
+
     get("List published items at this restaurant with per-item filter status") do
       tags "Restaurants"
       produces "application/json"
@@ -119,8 +127,25 @@ RSpec.describe "restaurants/items", type: :request do
                        },
                        # Phase 8.2 — taste ranks, never hides. Null /
                        # empty unless the signed-in caller's profile
-                       # carries taste signals.
+                       # carries taste signals, or an anonymous caller
+                       # sent the taste params.
                        taste_score: { type: :number, nullable: true },
+                       # What the dish has that the caller dislikes. It
+                       # lowers the score and is named; it never hides.
+                       taste_dislikes: {
+                         type: :array,
+                         items: {
+                           type: :object,
+                           required: %w[kind],
+                           properties: {
+                             kind:            { type: :string, enum: %w[disliked_tag disliked_ingredient] },
+                             tag_id:          { type: :string, format: :uuid },
+                             tag_name:        { type: :string, nullable: true },
+                             ingredient_id:   { type: :string, format: :uuid },
+                             ingredient_name: { type: :string, nullable: true }
+                           }
+                         }
+                       },
                        taste_reasons: {
                          type: :array,
                          items: {
