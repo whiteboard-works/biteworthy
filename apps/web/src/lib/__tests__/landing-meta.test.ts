@@ -4,8 +4,8 @@ import { buildLandingMetadata } from '../landing-meta';
 describe('buildLandingMetadata', () => {
   it('builds the canonical title + description (deterministic strings)', () => {
     const meta = buildLandingMetadata({ siteUrl: 'https://bite-worthy.com' });
-    expect(meta.title).toBe('BiteWorthy — Scan any menu, see only what you can eat');
-    expect(meta.description).toMatch(/celiac, allergies, vegan/);
+    expect(meta.title).toBe("BiteWorthy — Scan any menu, find the dish you'll love");
+    expect(meta.description).toMatch(/ranked for you\. No account needed/);
   });
 
   it('strips trailing slashes from siteUrl when composing OG URL + image', () => {

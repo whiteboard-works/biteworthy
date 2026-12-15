@@ -153,7 +153,7 @@ describe('ChatClient', () => {
     getConversation.mockResolvedValue(answered('Ninis has 12 dishes you can eat.'));
 
     render(<ChatClient />);
-    expect(await screen.findByTestId('site-disclaimer')).toHaveTextContent(/always confirm with/i);
+    expect(await screen.findByTestId('site-disclaimer')).toHaveTextContent(/ask the restaurant/i);
 
     await type('hi');
 

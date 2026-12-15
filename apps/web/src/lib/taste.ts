@@ -1,7 +1,7 @@
 /**
  * What a visitor with no account likes and dislikes, kept in this browser.
  *
- * A cookie, like the "who's eating" table (lib/diners), because the menu
+ * A cookie, because the menu
  * page is rendered on the server and has to rank on the first response.
  * It holds ingredient and tag ids and nothing else, is not HttpOnly (the
  * taste screen writes it), and is ignored once the reader signs in: their

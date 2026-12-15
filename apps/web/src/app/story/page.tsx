@@ -8,8 +8,8 @@ import { buildLegalMetadata } from '../../lib/legal-meta';
  *
  * Pure SSR, Tailwind only, same `bite` / `bw-*` tokens as the landing.
  * Voice is warm and plain — this is the page you send someone to explain
- * *why* the app exists, not how it works. The product principle ("safety
- * filters, taste ranks; always show why") is the spine.
+ * *why* the app exists, not how it works. Taste-first since 2026-12-15:
+ * it ranks by what you like and says plainly that it is not an allergy filter.
  *
  * Copy uses real typographic glyphs (’ “ ” — …) rather than HTML
  * entities; the curly characters aren't ASCII, so they don't trip
@@ -21,7 +21,7 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://bite-worthy.com';
 export const metadata: Metadata = buildLegalMetadata({
   pageTitle: 'Our story',
   description:
-    'Why BiteWorthy exists: a pocket food filter that gives people with allergies, celiac, and every other dietary need back the freedom to walk into a restaurant and just eat.',
+    'Why BiteWorthy exists: scan any menu and see it ranked by what you like, so a new restaurant takes five minutes, not homework.',
   path: '/story',
   siteUrl: SITE_URL,
 });
@@ -31,12 +31,10 @@ export default function StoryPage(): ReactElement {
     <main className="bg-white">
       <Hero />
       <Problem />
-      <Inversion />
-      <Principle />
-      <Trust />
+      <HowItWorks />
+      <Honest />
       <Crowd />
       <Durango />
-      <Horizon />
       <ClosingCTA />
       <Footer />
     </main>
@@ -51,16 +49,11 @@ function Hero(): ReactElement {
         data-testid="story-headline"
         className="mt-bw-3 text-bw-3xl font-bold leading-[1.1] text-zinc-900 md:text-bw-4xl"
       >
-        Eating out shouldn’t take a leap of faith.
+        A new menu shouldn’t be homework.
       </h1>
       <p className="mt-bw-6 text-bw-lg text-zinc-700">
-        For about a third of us, a menu isn’t a list of choices. It’s a wall of text hiding the two
-        or three things we can actually eat — and the quiet work of finding them falls on us, every
-        single time.
-      </p>
-      <p className="mt-bw-4 text-bw-lg text-zinc-700">
-        BiteWorthy is a pocket food filter that flips the menu around: scan it, and see only what’s
-        yours.
+        You sit down somewhere you have never been. Forty dishes, five minutes, and a server on the
+        way. Most of us end up ordering the thing we always order.
       </p>
     </section>
   );
@@ -68,82 +61,40 @@ function Hero(): ReactElement {
 
 function Problem(): ReactElement {
   return (
-    <Section eyebrow="The problem" title="The menu wasn’t built for you.">
+    <Section eyebrow="The problem" title="You already know what you like.">
       <p>
-        If you have celiac, a food allergy, an intolerance, a religious practice, or a way of eating
-        you’ve chosen, you already know the routine: scan the menu twice, quietly interrogate the
-        server, google the place in the parking lot, and hope. Sometimes it’s an awkward
-        conversation. Sometimes it’s the social cost of being “the difficult one.” And sometimes —
-        for the celiac, the severely allergic — it’s a real medical gamble.
+        You love garlic and anything off a grill. You would rather skip olives and you have never
+        once enjoyed cilantro. None of that is written on the menu in a way you can scan, so you
+        read every line, twice, and guess.
+      </p>
+      <p>The menu knows what is in each dish. You know your own taste. Nobody joins the two.</p>
+    </Section>
+  );
+}
+
+function HowItWorks(): ReactElement {
+  return (
+    <Section eyebrow="What we built" title="Scan it, and the menu sorts itself.">
+      <p>
+        Tell BiteWorthy a few things you love and a few you would rather skip. Point your phone at a
+        menu, or paste a link to one. A few minutes later every dish is ranked for you, the best
+        bets on top, each one saying why it is there.
       </p>
       <p>
-        That work never shows up on the bill. But it’s the reason so many people order the same safe
-        thing every time, or just stay home.
+        Nothing is hidden. A dish with something you would rather skip drops down the list and says
+        so (“Has olives”), because sometimes you want it anyway.
       </p>
     </Section>
   );
 }
 
-function Inversion(): ReactElement {
+function Honest(): ReactElement {
   return (
-    <Section eyebrow="The idea" title="So we turned the menu inside out.">
+    <Section eyebrow="What it is not" title="It ranks by taste. It is not an allergy filter.">
       <p>
-        Point your phone at any menu — the laminated one on the table, a PDF, a photo, a link. A few
-        seconds later you’re looking at the same menu, rewritten for you: the dishes you can eat,
-        front and center, and the ones you can’t, set aside.
-      </p>
-      <p>
-        No chains-only database. No waiting for a restaurant to fill out a form. If a place isn’t
-        listed yet, you scan it — and now it exists for the next person who eats the way you do.
-      </p>
-    </Section>
-  );
-}
-
-function Principle(): ReactElement {
-  return (
-    <section className="bg-bite-light/30 px-bw-6 py-bw-16">
-      <div className="mx-auto max-w-3xl">
-        <p className="text-bite text-bw-sm font-bold uppercase tracking-[0.2em]">What we believe</p>
-        <blockquote
-          data-testid="story-principle"
-          className="mt-bw-4 border-l-4 border-bite pl-bw-5 text-bw-2xl font-bold leading-snug text-zinc-900"
-        >
-          Safety filters. Taste ranks.
-        </blockquote>
-        <div className="mt-bw-6 space-y-bw-4 text-bw-base text-zinc-700">
-          <p>
-            These are two different questions, and we never let them blur.{' '}
-            <span className="font-semibold text-zinc-900">Can I eat this?</span> is about safety —
-            it’s honest and absolute, and it decides what’s shown and what’s hidden.{' '}
-            <span className="font-semibold text-zinc-900">Will I love this?</span> is about taste —
-            it only changes the order, lifting your likely favorites to the top.
-          </p>
-          <p>
-            Taste never hides a safe dish. Safety never gets softened into a suggestion. Mixing up
-            “you might not enjoy this” with “this could hurt you” is the one mistake we refuse to
-            make.
-          </p>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Trust(): ReactElement {
-  return (
-    <Section eyebrow="Why you can trust it" title="Every hidden dish tells you why.">
-      <p>
-        BiteWorthy never just says “no.” A hidden item always shows its reason —{' '}
-        <span className="italic">“Contains dairy (cheese)”</span> — so you’re never guessing, and
-        you can overrule us for a single meal if you know better.
-      </p>
-      <p>
-        Behind each call is a confidence level and a source: was this confirmed by a person, read by
-        AI, or set by the restaurant itself? Turn on{' '}
-        <span className="font-semibold text-zinc-900">strict mode</span> and you’ll only see dishes
-        that are fully confirmed — the setting we built for the people for whom a mistake means the
-        ER.
+        We read menus with AI, and menus leave things out. Kitchens change recipes. So BiteWorthy
+        will help you find a dish you will enjoy, and it will not tell you a dish is free of
+        anything. For an allergy or a medical diet, ask the restaurant.
       </p>
     </Section>
   );
@@ -151,17 +102,10 @@ function Trust(): ReactElement {
 
 function Crowd(): ReactElement {
   return (
-    <Section eyebrow="Built together" title="Every scan helps the next person.">
+    <Section eyebrow="How it grows" title="Every scan helps the next person.">
       <p>
-        The map of what’s safe to eat doesn’t exist anywhere — menus live as photos and PDFs nobody
-        keeps current. So we’re building it together. Anyone can scan a menu and verify it, and that
-        work quietly improves the app for the next diner with the same allergy.
-      </p>
-      <p>
-        Community-added details start as{' '}
-        <span className="font-semibold text-zinc-900">suggested</span> and stay invisible to
-        strict-mode users until a human confirms them — so contributing is an act of care, and the
-        people who most need certainty stay protected.
+        A menu you scan stays in BiteWorthy for the next diner who walks in. Spot a wrong ingredient
+        and you can suggest a fix; restaurant owners can claim their page and correct it themselves.
       </p>
     </Section>
   );
@@ -169,30 +113,10 @@ function Crowd(): ReactElement {
 
 function Durango(): ReactElement {
   return (
-    <Section eyebrow="Where we’re starting" title="Durango first. On purpose.">
+    <Section eyebrow="Where we are" title="Starting in Durango, Colorado.">
       <p>
-        We’re seeding the launch with independent Durango restaurants — real local places, not
-        chains, not delivery apps. A small town with a finite set of menus is exactly where a tool
-        like this can become genuinely complete, and where word travels.
-      </p>
-      <p>Other towns follow, once Durango proves the model.</p>
-    </Section>
-  );
-}
-
-function Horizon(): ReactElement {
-  return (
-    <Section eyebrow="Where it’s going" title="Toward a simple question, always answered.">
-      <p>
-        Picture walking down a street and seeing, at a glance, which few of the forty places around
-        you are both safe <span className="italic">and</span> something you’d love. Picture pointing
-        your phone at a menu in a language you don’t read, in a city you’ve never visited, and
-        getting a safe, ranked answer anyway.
-      </p>
-      <p>
-        That’s the whole point. Not more time on your phone — less. The question{' '}
-        <span className="font-semibold text-zinc-900">“can I eat here?”</span> answered before you
-        even have to ask.
+        We are adding independent restaurants first, in the town we live in, and other towns as
+        people scan them. Any menu anywhere can be scanned today.
       </p>
     </Section>
   );
@@ -212,7 +136,7 @@ function ClosingCTA(): ReactElement {
           data-testid="story-cta"
           className="rounded-bw-md bg-bite px-bw-6 py-bw-3 text-bw-base font-bold text-white shadow-sm hover:bg-bite-dark"
         >
-          Try the web app →
+          Pick what you like →
         </a>
         <a
           href="/"

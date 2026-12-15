@@ -36,7 +36,6 @@ export function SectionBlock({
   showHeading = true,
   basePath,
   presetSlug,
-  sharedTable = false,
   shownAnyway,
   onToggleOverride,
   onSetPersistentOverride,
@@ -45,7 +44,6 @@ export function SectionBlock({
   showHeading?: boolean;
   basePath: string;
   presetSlug: string | null;
-  sharedTable?: boolean;
   shownAnyway: Set<string>;
   onToggleOverride: (itemId: string) => void;
   onSetPersistentOverride: (itemId: string, next: boolean) => void;
@@ -69,7 +67,6 @@ export function SectionBlock({
             item={item}
             basePath={basePath}
             presetSlug={presetSlug}
-            sharedTable={sharedTable}
             photoPlaceholder={visiblePlaceholders}
             overridden={shownAnyway.has(item.id) || item.overridden_by_user === true}
             onToggleOverride={onToggleOverride}
@@ -79,7 +76,7 @@ export function SectionBlock({
         {section.visible.length === 0 && section.hidden.length > 0 && (
           <li className="col-span-full py-bw-2 text-bw-sm text-zinc-500">
             {/* "here", not "in this section" — the heading may be suppressed. */}
-            Every item here is hidden by your filter.
+            Every dish here is hidden for you.
           </li>
         )}
       </ul>
@@ -92,7 +89,7 @@ export function SectionBlock({
           aria-controls={`hidden-${section.id ?? 'none'}`}
           className="mt-bw-2 text-bw-sm font-semibold text-bite hover:text-bite-dark"
         >
-          {hiddenOpen ? '▾ Hide' : '▸ Show'} items hidden by your filter ({section.hidden.length})
+          {hiddenOpen ? '▾ Hide' : '▸ Show'} hidden dishes ({section.hidden.length})
         </button>
       )}
 
@@ -107,7 +104,6 @@ export function SectionBlock({
               item={item}
               basePath={basePath}
               presetSlug={presetSlug}
-              sharedTable={sharedTable}
               hidden
               photoPlaceholder={hiddenPlaceholders}
               overridden={false}
@@ -129,7 +125,6 @@ export function SectionList({
   sections,
   basePath,
   presetSlug,
-  sharedTable = false,
   shownAnyway,
   onToggleOverride,
   onSetPersistentOverride,
@@ -137,7 +132,6 @@ export function SectionList({
   sections: ItemSection<RestaurantItem>[];
   basePath: string;
   presetSlug: string | null;
-  sharedTable?: boolean;
   shownAnyway: Set<string>;
   onToggleOverride: (itemId: string) => void;
   onSetPersistentOverride: (itemId: string, next: boolean) => void;
@@ -169,7 +163,6 @@ export function SectionList({
           showHeading={!loneFallbackSection}
           basePath={basePath}
           presetSlug={presetSlug}
-          sharedTable={sharedTable}
           shownAnyway={shownAnyway}
           onToggleOverride={onToggleOverride}
           onSetPersistentOverride={onSetPersistentOverride}

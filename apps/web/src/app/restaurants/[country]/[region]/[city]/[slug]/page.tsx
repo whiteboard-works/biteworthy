@@ -5,17 +5,6 @@ import { getServerJwt, getServerUserId } from '../../../../../../lib/server-auth
 import { edgeHeaders } from '../../../../../../lib/edge-headers';
 import { toQueryString } from '../../../../../../lib/query-string';
 import { locationRedirectKind } from '../../../../../../lib/restaurant-path';
-import {
-  isDefaultSelection,
-  pruneSelection,
-  sameSelection,
-  selectionParam,
-} from '../../../../../../lib/diners';
-import {
-  fetchDinersServer,
-  readSelectionCookie,
-  readStrictnessCookie,
-} from '../../../../../../lib/diners-server';
 import { readGuestTasteCookie } from '../../../../../../lib/taste-server';
 import { resolveMenuItems } from './_resolve-items';
 import { RestaurantClient } from './RestaurantClient';
@@ -95,11 +84,6 @@ export default async function RestaurantPage({
   // Applied to this first fetch so the reader's own menu is never on
   // screen under someone else's name while a second request catches up.
   // Diners belong to an account, so a leftover table is ignored signed out.
-  let selection = jwt ? await readSelectionCookie() : null;
-  const strictness = (await readStrictnessCookie(slug)) ?? undefined;
-  let dinersDropped = false;
-  // A signed-out reader's likes and dislikes, kept in their browser. They
-  // rank this first response; signed in, the saved profile does instead.
   const guestTaste = jwt ? null : await readGuestTasteCookie();
 
   const fetchItems = (token: string | undefined, preset: string | undefined) =>
@@ -107,8 +91,6 @@ export default async function RestaurantPage({
       profileToken: token,
       presetSlug: preset,
       taste: guestTaste,
-      diners: selection ? selectionParam(selection) : undefined,
-      strictness,
       jwt: jwt ?? undefined,
       edgeHeaders: edge,
     });
@@ -119,21 +101,7 @@ export default async function RestaurantPage({
   }).catch(() => null);
   // Bad filter params fall back instead of 404ing a live page — the
   // chain (and why only 422/404 classify) lives in _resolve-items.ts.
-  let resolved = await resolveMenuItems(fetchItems, profileToken, presetSlug);
-  if (!resolved.items && selection && jwt) {
-    // The API refuses a table naming a diner who no longer exists, rather
-    // than filter without them. Check that is what happened (any other
-    // failure stays a failure), then render for whoever is left and say so.
-    const diners = await fetchDinersServer(jwt, edge).catch(() => null);
-    const kept = diners ? pruneSelection(selection, diners) : null;
-    // Not a length check: a lone deleted diner prunes to the reader, which
-    // is the same length and a different table.
-    if (kept && !sameSelection(kept, selection)) {
-      dinersDropped = true;
-      selection = isDefaultSelection(kept) ? null : kept;
-      resolved = await resolveMenuItems(fetchItems, profileToken, presetSlug);
-    }
-  }
+  const resolved = await resolveMenuItems(fetchItems, profileToken, presetSlug);
   const { items: initialItems, shareTokenInvalid, presetInvalid } = resolved;
   const restaurant = await restaurantPromise;
 
@@ -160,11 +128,7 @@ export default async function RestaurantPage({
       presetInvalid={presetInvalid}
       shareTokenInvalid={shareTokenInvalid}
       signedIn={Boolean(jwt)}
-      guestTaste={guestTaste}
       viewerId={viewerId}
-      initialSelection={selection}
-      initialStrictness={strictness ?? null}
-      dinersDropped={dinersDropped}
     />
   );
 }

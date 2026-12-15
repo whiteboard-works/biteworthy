@@ -47,16 +47,6 @@ vi.mock('../../../../lib/onboarding', () => ({
   searchIngredients: (...a: unknown[]) => mockSearchIngredients(...a),
 }));
 
-// The diners section has its own tests (Diners.test.tsx); here it only
-// needs to load without reaching the network.
-vi.mock('../../../../lib/diners', () => ({
-  fetchDiners: async () => ({ diners: [], max: 10 }),
-  createDiner: vi.fn(),
-  updateDiner: vi.fn(),
-  deleteDiner: vi.fn(),
-  DINER_NAME_MAX_LENGTH: 40,
-}));
-
 const mockListTokens = vi.fn();
 const mockCreateToken = vi.fn();
 const mockRevokeToken = vi.fn();
@@ -156,32 +146,46 @@ beforeEach(() => {
     full_access_scope: '*',
   });
   mockCreateToken.mockReset().mockResolvedValue({
-    id: 't-1', name: 'Claude Code', scopes: ['discovery:read'], secret: 'bw_mcp_x',
-    created_at: '2026-08-14T00:00:00Z', last_used_at: null,
+    id: 't-1',
+    name: 'Claude Code',
+    scopes: ['discovery:read'],
+    secret: 'bw_mcp_x',
+    created_at: '2026-08-14T00:00:00Z',
+    last_used_at: null,
   });
   mockRevokeToken.mockReset().mockResolvedValue(undefined);
   mockFetchMe.mockReset().mockResolvedValue(structuredClone(ME));
-  mockUpdateMyHandle.mockReset().mockResolvedValue({ ...structuredClone(ME), handle: 'chosen_name' });
-  mockUpdateMyBio.mockReset().mockImplementation((bio: string) =>
-    Promise.resolve({ ...structuredClone(ME), bio: bio.trim() || null }),
-  );
+  mockUpdateMyHandle
+    .mockReset()
+    .mockResolvedValue({ ...structuredClone(ME), handle: 'chosen_name' });
+  mockUpdateMyBio
+    .mockReset()
+    .mockImplementation((bio: string) =>
+      Promise.resolve({ ...structuredClone(ME), bio: bio.trim() || null }),
+    );
 });
 
 afterEach(() => localStorage.clear());
 
-describe('ProfileSettingsPage — dietary preferences', () => {
+describe('ProfileSettingsPage — taste and hidden ingredients', () => {
   it('renders the current preferences with resolved names', async () => {
     render(<ProfileSettingsPage />);
 
-    // Avoid ingredients by NAME (not UUID), preset, strictness, taste.
+    // Hidden ingredients by NAME (not UUID), and taste. No preset,
+    // strictness, disclaimer line or "who's eating" since the taste-first swap.
     expect(await screen.findByText('Cheese')).toBeInTheDocument();
     expect(screen.getByText('Wheat')).toBeInTheDocument();
     expect(screen.getByTestId('pref-avoid-tags')).toHaveTextContent('Fried');
-    expect(screen.getByTestId('pref-preset')).toHaveTextContent('Vegan');
     // Taste shows both tag (Thai) and ingredient (Basil) love signals.
     expect(screen.getByTestId('pref-taste')).toHaveTextContent('Thai');
     expect(screen.getByTestId('pref-taste')).toHaveTextContent('Basil');
-    expect(screen.getByTestId('set-strictness-balanced')).toHaveAttribute('aria-pressed', 'true');
+    for (const gone of ['pref-preset', 'set-strictness-balanced', 'disclaimer-status', 'diners']) {
+      expect(screen.queryByTestId(gone)).not.toBeInTheDocument();
+    }
+    expect(screen.getByTestId('edit-taste-link')).toHaveAttribute(
+      'href',
+      '/onboarding?next=%2Fprofile%2Fsettings',
+    );
   });
 
   // A city slug, not an id, and the one field — the same partial-patch
@@ -200,19 +204,16 @@ describe('ProfileSettingsPage — dietary preferences', () => {
 
     mockUpdateProfile.mockResolvedValueOnce({
       ...structuredClone(PROFILE),
-      home_city: { id: 'c-2', slug: 'salt-lake-city', name: 'Salt Lake City', region: 'UT', country: 'US' },
+      home_city: {
+        id: 'c-2',
+        slug: 'salt-lake-city',
+        name: 'Salt Lake City',
+        region: 'UT',
+        country: 'US',
+      },
     });
     fireEvent.change(select, { target: { value: '' } });
     await waitFor(() => expect(mockUpdateProfile).toHaveBeenCalledWith({ home_city_slug: null }));
-  });
-
-  it('changes strictness via a partial patch', async () => {
-    render(<ProfileSettingsPage />);
-    fireEvent.click(await screen.findByTestId('set-strictness-strict'));
-
-    await waitFor(() =>
-      expect(mockUpdateProfile).toHaveBeenCalledWith({ strictness: 'strict' }),
-    );
   });
 
   // Sends the one change, never a rebuilt array. This page holds a profile
@@ -248,19 +249,16 @@ describe('ProfileSettingsPage — dietary preferences', () => {
     );
   });
 
-  it('applies a dietary preset additively by slug', async () => {
-    render(<ProfileSettingsPage />);
-    fireEvent.click(await screen.findByTestId('preset-toggle'));
-    fireEvent.click(await screen.findByTestId('apply-preset-keto'));
-
-    await waitFor(() =>
-      expect(mockUpdateProfile).toHaveBeenCalledWith({ dietary_profile_slug: 'keto' }),
-    );
-  });
-
   it('adds a searched ingredient as an addition, not a replacement', async () => {
     mockSearchIngredients.mockResolvedValue([
-      { id: 'ing-peanut', slug: 'peanut', name: 'Peanut', path: 'peanut', aliases: [], allergen: true },
+      {
+        id: 'ing-peanut',
+        slug: 'peanut',
+        name: 'Peanut',
+        path: 'peanut',
+        aliases: [],
+        allergen: true,
+      },
     ]);
     render(<ProfileSettingsPage />);
     fireEvent.change(await screen.findByLabelText('avoid-ingredient-search'), {
@@ -383,7 +381,12 @@ describe('ProfileSettingsPage — my reviews', () => {
             id: 'item-1',
             name: 'Carne Asada Taco',
             status: 'published',
-            restaurant: { id: 'r1', slug: 'ninis', name: 'Ninis', web_path: '/restaurants/usa/colorado/durango/ninis' },
+            restaurant: {
+              id: 'r1',
+              slug: 'ninis',
+              name: 'Ninis',
+              web_path: '/restaurants/usa/colorado/durango/ninis',
+            },
           },
           rating: 5,
           body: 'Best in town.',
@@ -399,7 +402,12 @@ describe('ProfileSettingsPage — my reviews', () => {
             id: 'item-2',
             name: 'Bean Burrito',
             status: 'published',
-            restaurant: { id: 'r1', slug: 'ninis', name: 'Ninis', web_path: '/restaurants/usa/colorado/durango/ninis' },
+            restaurant: {
+              id: 'r1',
+              slug: 'ninis',
+              name: 'Ninis',
+              web_path: '/restaurants/usa/colorado/durango/ninis',
+            },
           },
           rating: 2,
           body: 'spammy',
@@ -433,7 +441,12 @@ describe('ProfileSettingsPage — my reviews', () => {
             id: 'item-x',
             name: 'Old Taco',
             status: 'removed',
-            restaurant: { id: 'r1', slug: 'ninis', name: 'Ninis', web_path: '/restaurants/usa/colorado/durango/ninis' },
+            restaurant: {
+              id: 'r1',
+              slug: 'ninis',
+              name: 'Ninis',
+              web_path: '/restaurants/usa/colorado/durango/ninis',
+            },
           },
           rating: 3,
           body: null,
@@ -460,7 +473,12 @@ describe('ProfileSettingsPage — my reviews', () => {
         id: `i-${id}`,
         name: `Dish ${id}`,
         status: 'published',
-        restaurant: { id: 'r1', slug: 'ninis', name: 'Ninis', web_path: '/restaurants/usa/colorado/durango/ninis' },
+        restaurant: {
+          id: 'r1',
+          slug: 'ninis',
+          name: 'Ninis',
+          web_path: '/restaurants/usa/colorado/durango/ninis',
+        },
       },
       rating: 4,
       body: null,
@@ -477,7 +495,9 @@ describe('ProfileSettingsPage — my reviews', () => {
 
     const more = await screen.findByTestId('my-reviews-load-more');
     expect(more).toHaveTextContent('Show more (2)');
-    expect(screen.getByTestId('my-reviews').querySelector('h2')).toHaveTextContent('My reviews (3)');
+    expect(screen.getByTestId('my-reviews').querySelector('h2')).toHaveTextContent(
+      'My reviews (3)',
+    );
 
     fireEvent.click(more);
     await waitFor(() => expect(screen.getByTestId('my-review-c')).toBeInTheDocument());
@@ -578,8 +598,20 @@ describe('ProfileSettingsPage — access tokens', () => {
   it('says plainly which existing tokens hold everything', async () => {
     mockListTokens.mockResolvedValue({
       tokens: [
-        { id: 't-1', name: 'ops', scopes: ['*'], created_at: '2026-08-14T00:00:00Z', last_used_at: null },
-        { id: 't-2', name: 'reader', scopes: ['discovery:read'], created_at: '2026-08-14T00:00:00Z', last_used_at: null },
+        {
+          id: 't-1',
+          name: 'ops',
+          scopes: ['*'],
+          created_at: '2026-08-14T00:00:00Z',
+          last_used_at: null,
+        },
+        {
+          id: 't-2',
+          name: 'reader',
+          scopes: ['discovery:read'],
+          created_at: '2026-08-14T00:00:00Z',
+          last_used_at: null,
+        },
       ],
       scopes: ['discovery:read', 'profile:write'],
       full_access_scope: '*',

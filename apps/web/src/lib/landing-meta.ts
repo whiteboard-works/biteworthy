@@ -16,9 +16,9 @@ export interface LandingMetaInput {
   siteUrl: string;
 }
 
-const TITLE = 'BiteWorthy — Scan any menu, see only what you can eat';
+const TITLE = "BiteWorthy — Scan any menu, find the dish you'll love";
 const DESCRIPTION =
-  'A pocket food filter for celiac, allergies, vegan, and any other dietary need. Scan any restaurant menu, see only the dishes you can actually eat. Independent restaurants, not just chains.';
+  "Scan any restaurant menu, say a few things you like and a few you don't, and see the menu ranked for you. No account needed. Independent restaurants, not just chains.";
 
 /** Built once per page render. Pure: same input → same output. */
 export function buildLandingMetadata({ siteUrl }: LandingMetaInput): Metadata {
@@ -41,7 +41,7 @@ export function buildLandingMetadata({ siteUrl }: LandingMetaInput): Metadata {
           url: ogImage,
           width: 1200,
           height: 630,
-          alt: 'BiteWorthy — Scan any menu, see only what you can eat',
+          alt: TITLE,
         },
       ],
     },
