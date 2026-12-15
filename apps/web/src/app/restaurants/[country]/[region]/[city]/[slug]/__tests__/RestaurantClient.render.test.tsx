@@ -233,7 +233,33 @@ describe('RestaurantClient', () => {
   it('says an old diet or share link is out of date instead of pretending it applied', () => {
     renderMenu([dish({})], { presetInvalid: true });
     expect(screen.getByTestId('preset-invalid-notice')).toHaveTextContent(
-      'That link is out of date, so this is the full menu.',
+      'That link is out of date, so what it asked for was not applied.',
     );
+  });
+
+  // A refused share link falls back to the reader's own saved list, so
+  // the notice must not claim the menu is complete.
+  it('does not call the menu full when a refused share link fell back to a saved list', () => {
+    renderMenu(
+      [
+        dish({}),
+        dish({
+          id: 'item-2',
+          name: 'Cheese Plate',
+          status: 'hidden',
+          reasons: [
+            {
+              kind: 'avoid_ingredient',
+              ingredient_id: 'ing-1',
+              ingredient_name: 'Cheese',
+              ingredient_family: 'Dairy',
+            },
+          ],
+        }),
+      ],
+      { shareTokenInvalid: true },
+    );
+    expect(screen.getByTestId('share-token-notice')).not.toHaveTextContent(/full menu/);
+    expect(screen.getByTestId('menu-summary')).toHaveTextContent('1 dish, plus 1 hidden.');
   });
 });

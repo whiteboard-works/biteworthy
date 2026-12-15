@@ -197,7 +197,7 @@ export function RestaurantClient({
           data-testid={shareTokenInvalid ? 'share-token-notice' : 'preset-invalid-notice'}
           className="mt-bw-3 rounded-bw-md bg-bite-light px-bw-3 py-bw-2 text-bw-sm text-bite-dark"
         >
-          That link is out of date, so this is the full menu.
+          That link is out of date, so what it asked for was not applied.
         </p>
       )}
 
