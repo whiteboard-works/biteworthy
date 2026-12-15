@@ -68,6 +68,7 @@ module Tools
         url_fetch_failed:     "That URL could not be fetched.",
         forbidden_host:       ::Ingestion::HostPolicy::MESSAGE,
         quota_exceeded:       "Daily scan limit reached for this account. Try again tomorrow.",
+        guest_quota_exceeded: "Scanning without an account is used up for today. Sign up to keep scanning.",
         cost_ceiling_reached: "Scanning is paused — the service hit its daily processing budget. Try again tomorrow.",
         too_many_files:       "Too many files in one scan.",
         file_too_large:       "One of those files is too large.",

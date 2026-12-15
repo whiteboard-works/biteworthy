@@ -3244,6 +3244,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/guest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a guest account, to scan a menu before signing up
+         * @description No email or password. The JWT comes back in the Authorization header. A guest can start and review scans, upload files for them and add a restaurant; every other endpoint answers 403 `guest_not_allowed`. Capped per IP and per day.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Must be true: the person is 13 or older. */
+                        age_confirmation: boolean;
+                        /** @description Must be true: agreement to the Terms and Privacy Policy. */
+                        terms_acceptance: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description guest created — JWT in Authorization header */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            guest: boolean;
+                        };
+                    };
+                };
+                /** @description an affirmation is missing */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScanError"];
+                    };
+                };
+                /** @description the day's guest accounts are used up */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScanError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;

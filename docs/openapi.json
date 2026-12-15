@@ -6073,6 +6073,80 @@
         }
       }
     },
+    "/api/v1/auth/guest": {
+      "post": {
+        "summary": "Make a guest account, to scan a menu before signing up",
+        "tags": [
+          "Auth"
+        ],
+        "description": "No email or password. The JWT comes back in the Authorization header. A guest can start and review scans, upload files for them and add a restaurant; every other endpoint answers 403 `guest_not_allowed`. Capped per IP and per day.",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "guest created — JWT in Authorization header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "guest"
+                  ],
+                  "properties": {
+                    "guest": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "an affirmation is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "the day's guest accounts are used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "age_confirmation",
+                  "terms_acceptance"
+                ],
+                "properties": {
+                  "age_confirmation": {
+                    "type": "boolean",
+                    "description": "Must be true: the person is 13 or older."
+                  },
+                  "terms_acceptance": {
+                    "type": "boolean",
+                    "description": "Must be true: agreement to the Terms and Privacy Policy."
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "summary": "Log in with email + password",

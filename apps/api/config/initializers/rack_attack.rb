@@ -77,6 +77,12 @@ class Rack::Attack
   # Reset-email requests, keyed on the target address: per-IP limits
   # can't stop one victim's inbox being bombed from many IPs (or from
   # the web proxy's single egress IP, which all browser traffic shares).
+  # Guest accounts cost nothing to make and each carries a scan quota, so
+  # one address gets a few a day. Tighter than "auth/ip", which also covers it.
+  throttle("guest/ip", limit: 3, period: 1.day) do |req|
+    client_ip(req) if req.post? && req.path == "/api/v1/auth/guest"
+  end
+
   throttle("password_reset/email", limit: 5, period: 1.hour) do |req|
     next unless req.post? && req.path == "/api/v1/auth/password"
 

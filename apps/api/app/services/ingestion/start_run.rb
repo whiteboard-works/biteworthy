@@ -17,6 +17,8 @@ module Ingestion
     end
 
     PER_USER_DAILY_RUNS_DEFAULT      = 5
+    PER_GUEST_DAILY_RUNS_DEFAULT     = 3
+    GUEST_DAILY_RUNS_TOTAL_DEFAULT   = 30
     DAILY_COST_CEILING_CENTS_DEFAULT = 2_000 # $20/day across all non-admin spend
     MAX_INPUT_FILES_DEFAULT          = 10
     MAX_INPUT_FILE_BYTES_DEFAULT     = 10 * 1024 * 1024 # match UrlFetcher's 10 MB cap
@@ -226,6 +228,7 @@ module Ingestion
       return nil if @user&.is_admin?
 
       return failure(:quota_exceeded, limit: per_user_daily_limit) if runs_in_last_24h >= per_user_daily_limit
+      return failure(:guest_quota_exceeded) if @user.guest? && guest_runs_in_last_24h >= guest_daily_total
       return failure(:cost_ceiling_reached) if todays_spend_cents >= daily_cost_ceiling_cents
 
       nil
@@ -313,7 +316,22 @@ module Ingestion
     end
 
     def per_user_daily_limit
+      return Integer(ENV.fetch("INGESTION_RUNS_PER_GUEST_PER_DAY", PER_GUEST_DAILY_RUNS_DEFAULT)) if @user.guest?
+
       Integer(ENV.fetch("INGESTION_RUNS_PER_USER_PER_DAY", PER_USER_DAILY_RUNS_DEFAULT))
+    end
+
+    # Every guest's scans together: the per-guest quota alone would let a
+    # crowd of fresh guests spend up to the whole day's ceiling.
+    def guest_daily_total
+      Integer(ENV.fetch("INGESTION_GUEST_RUNS_PER_DAY", GUEST_DAILY_RUNS_TOTAL_DEFAULT))
+    end
+
+    def guest_runs_in_last_24h
+      IngestionRun.joins(:user).where(users: { guest: true })
+                  .where(created_at: 24.hours.ago..)
+                  .where.not(status: "failed")
+                  .count
     end
 
     def daily_cost_ceiling_cents
