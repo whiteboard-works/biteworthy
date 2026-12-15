@@ -222,10 +222,11 @@ export default function PrivacyPage(): ReactElement {
         <Section title="How long we keep it">
           <ul>
             <li>
-              <strong>Account, dietary profile & people you order for:</strong> kept for as long
-              as your account is open; removed when you delete it (see below). You can remove any
-              one person at any time in your account settings, which deletes what you saved about
-              them.
+              <strong>Account, your taste & people you order for:</strong> kept for as long
+              as your account is open; removed when you delete it (see below). To remove one
+              person you saved earlier, email{' '}
+              <a href="mailto:privacy@bite-worthy.com">privacy@bite-worthy.com</a> and we will
+              delete what you saved about them.
             </li>
             <li>
               <strong>Reviews & suggested edits:</strong> kept as part of the shared menu graph; if
