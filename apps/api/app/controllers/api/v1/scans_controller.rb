@@ -9,6 +9,8 @@ module Api
     # quotas and publishing rules stay in the tool, where both doors share
     # them.
     class ScansController < BaseController
+      allow_guest :create, :show, :accept, :reject
+
       # A tool reports failure as a code in its payload rather than raising;
       # these are the ones a client should branch on by status.
       ERROR_STATUS = {
@@ -17,6 +19,7 @@ module Api
         "forbidden_restaurant" => :forbidden,
         "not_found"            => :not_found,
         "quota_exceeded"       => :too_many_requests,
+        "guest_quota_exceeded" => :too_many_requests,
         "cost_ceiling_reached" => :too_many_requests,
         "tool_failed"          => :internal_server_error
       }.freeze

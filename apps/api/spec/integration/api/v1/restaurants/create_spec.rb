@@ -150,6 +150,17 @@ RSpec.describe "restaurants", type: :request do
         end
       end
 
+      response(429, "a guest account has added its three restaurants for the day") do
+        schema "$ref" => "#/components/schemas/ScanError"
+        let(:guest) { create(:user, guest: true) }
+        let(:Authorization) { bearer_for(guest) }
+        let(:body) { { name: "Red Iguana", city_slug: "salt-lake-city" } }
+        before { create_list(:restaurant, 3, created_by_user: guest) }
+        run_test! do |response|
+          expect(JSON.parse(response.body)["code"]).to eq("guest_quota_exceeded")
+        end
+      end
+
       response(401, "not signed in") do
         let(:Authorization) { "Bearer invalid" }
         let(:body) { { name: "Red Iguana", city_slug: "salt-lake-city" } }

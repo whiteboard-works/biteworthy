@@ -30,6 +30,9 @@ Rails.application.routes.draw do
 
   # Custom Devise route — needs the devise_scope wrapper so the
   # SessionsController inherits the right Devise mapping.
+  # A guest account for scanning before signup (Api::V1::GuestsController).
+  post "/api/v1/auth/guest", to: "api/v1/guests#create", defaults: { format: :json }
+
   devise_scope :user do
     post "/api/v1/auth/refresh", to: "api/v1/auth/sessions#refresh", as: :api_v1_auth_refresh
 
