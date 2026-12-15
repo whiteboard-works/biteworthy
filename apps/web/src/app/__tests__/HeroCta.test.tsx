@@ -22,7 +22,7 @@ describe('HeroCta', () => {
     expect(screen.queryByTestId('cta-web')).not.toBeInTheDocument();
   });
 
-  it('shows "Pick what you like" → /onboarding when signed out', async () => {
+  it('shows "Start your menu" → /onboarding when signed out', async () => {
     stubSession(false);
     render(<HeroCta />);
 

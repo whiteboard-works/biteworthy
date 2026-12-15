@@ -16,9 +16,9 @@ export interface LandingMetaInput {
   siteUrl: string;
 }
 
-const TITLE = "BiteWorthy — Scan any menu, find the dish you'll love";
+const TITLE = 'BiteWorthy — Your personal menu, everywhere you eat';
 const DESCRIPTION =
-  "Scan any restaurant menu, say a few things you like and a few you don't, and see the menu ranked for you. No account needed. Independent restaurants, not just chains.";
+  'BiteWorthy remembers what you ordered and how you liked it. Scan the menu at a place you have never been and it picks the dishes most likely to suit you.';
 
 /** Built once per page render. Pure: same input → same output. */
 export function buildLandingMetadata({ siteUrl }: LandingMetaInput): Metadata {

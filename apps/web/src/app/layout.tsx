@@ -8,9 +8,9 @@ import { SiteHeader } from './_SiteHeader';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: "BiteWorthy — Scan any menu, find the dish you'll love",
+  title: 'BiteWorthy — Your personal menu, everywhere you eat',
   description:
-    "Scan any restaurant menu, say a few things you like and a few you don't, and see the menu ranked for you. No account needed.",
+    'BiteWorthy remembers what you ordered and how you liked it, and picks for you at a place you have never been.',
   applicationName: 'BiteWorthy',
   // Standalone add-to-home-screen on iOS; the manifest covers Android/Chrome.
   appleWebApp: { capable: true, title: 'BiteWorthy', statusBarStyle: 'default' },

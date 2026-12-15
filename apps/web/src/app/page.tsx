@@ -7,36 +7,22 @@ import { Footer } from './_Footer';
 import { HeroCta, MarketingExtras } from './_HeroCta';
 import { RestaurantCards } from './_RestaurantCards';
 import { WaitlistSection } from './_waitlist-form';
+import { YourMenu } from './_YourMenu';
 
 // ISR: keep the landing static + fast, but let the live restaurant list
 // refresh every 5 minutes as menus get published.
 export const revalidate = 300;
 
 /**
- * Phase 5.5 — marketing landing.
+ * The landing page, and for a signed-in visitor their personal menu
+ * (`YourMenu`, the one client-fetched section). The pitch since
+ * 2026-12-15: a personal menu that remembers what you ordered and picks
+ * for you somewhere new.
  *
- * Pure SSR. No client components. Tailwind only — colors flow from
- * `@biteworthy/ui-tokens` via `tailwind.config.ts`'s extended palette
- * (`bite`, `bite-light`, `bite-dark`).
- *
- * The structure is deliberately conservative:
- *
- *   1. Hero — value prop in one sentence + subhead + CTAs.
- *   2. Three-up — "Scan", "Pick filter", "See safe dishes."
- *   3. Local-first note — Durango is the launch market.
- *   4. Footer — privacy / terms (placeholders until 5.9), GitHub.
- *
- * App Store + Play Store CTAs render as "Coming soon" badges until
- * Phase 5.9 lands the real store URLs. "Try the web app" deep-links
- * straight to /onboarding so a curious visitor lands in the
- * profile-creation flow — the existing 6-tap path from Phase 3.2 +
- * 3.8 takes over from there.
- *
- * "Value before signup" — that onboarding CTA is now secondary. The
- * primary hero action is `TryADiet`: diet chips linking straight to
- * the zero-signup, already-filtered `/durango/<diet>` pages, so a
- * signed-out visitor sees a real filtered menu before ever making an
- * account.
+ * Order: hero, the signed-in "Your menu", live restaurants, the four
+ * promises (`FeatureRow`), the Durango note, footer. Everything else is
+ * server-rendered and cached (`revalidate`), so the page stays fast for
+ * the signed-out majority.
  */
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://bite-worthy.com';
@@ -47,6 +33,7 @@ export default function HomePage(): ReactElement {
   return (
     <main className="bg-white">
       <Hero />
+      <YourMenu />
       <BrowseRestaurants />
       <FeatureRow />
       <DurangoNote />
@@ -96,13 +83,13 @@ function Hero(): ReactElement {
     <section className="mx-auto max-w-4xl px-bw-6 pt-bw-16 pb-bw-12 md:pt-bw-16">
       <p className="text-bite text-bw-sm font-bold uppercase tracking-[0.2em]">BiteWorthy</p>
       <h1 className="mt-bw-3 text-bw-4xl font-bold leading-[1.05] text-zinc-900 md:text-[56px]">
-        Scan any menu,
+        Your personal menu,
         <br />
-        find the dish you&rsquo;ll love.
+        everywhere you eat.
       </h1>
       <p className="mt-bw-6 max-w-2xl text-bw-lg text-zinc-700">
-        Tell BiteWorthy a few things you like and a few you don&rsquo;t. Snap a photo of any menu,
-        or paste a link, and it ranks every dish for you in minutes. No account needed.
+        BiteWorthy remembers what you ordered and how you liked it. At a place you have never been,
+        scan the menu and it picks the dishes most likely to suit you.
       </p>
 
       <div className="mt-bw-6 flex flex-wrap items-center gap-bw-3">

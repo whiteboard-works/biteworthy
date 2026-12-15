@@ -37,6 +37,8 @@ as safe: the copy has to say it is about taste, not allergies.
 - [x] API: an anonymous caller's likes and dislikes rank the menu (`liked_*_ids` / `disliked_*_ids` on the items endpoint), a like or dislike covers everything under it in the taxonomy, and each dish names what it has that the caller dislikes (`taste_dislikes`).
 - [x] Web: onboarding becomes "what do you like, what don't you like", works signed out (kept in the browser), and the menu page leads with the ranked picks and the "has …" labels.
 - [x] Web: take diet presets, strict mode, "who's eating" and the diet pages off the screens; rewrite the home page, `/privacy`, `/terms` and the disclaimers for taste. (The per-ingredient confidence marks on the dish page stay: they say how sure the AI is, which is the honest part.)
+- [x] Web: the pitch becomes a personal menu (owner, 2026-12-15: "remembers what you ordered, recommends for places you don't know, ingests quickly, integrates with AI"). The home page says so and shows a signed-in visitor the dishes they rated; onboarding opens on "What do you usually order?" (30 common dishes that stand for likes) and leads into the chat. A rating is the order log: there is no separate "I ordered this" record.
+- [ ] Scanning without an account, behind caps (per browser, per IP and a daily total), so the first scan can be the first screen.
 - [ ] Time a full run, signed out, from opening the site at a new restaurant to a picked dish, against the five-minute target; fix whatever step is slowest.
 - [ ] Mobile and the chat/MCP `get_menu` tool still speak avoid lists and strictness; decide whether they follow.
 

@@ -93,10 +93,11 @@ export async function fetchTags(
 export async function searchIngredients(
   q: string,
   opts: ApiOptions = {},
+  limit = 20,
 ): Promise<IngredientSearchResult[]> {
   const params = new URLSearchParams();
   if (q.trim().length > 0) params.set('q', q);
-  params.set('limit', '20');
+  params.set('limit', String(limit));
   const json = await api<{ ingredients: IngredientSearchResult[] }>(
     `/ingredients?${params.toString()}`,
     opts,

@@ -13,16 +13,17 @@ describe('FeatureRow', () => {
     render(<FeatureRow />);
     const link = screen.getByTestId('feature-scan-link');
     expect(link).toHaveAttribute('href', '/chat');
-    expect(link).toHaveTextContent('Scan the menu');
+    expect(link).toHaveTextContent('Any menu, in under a minute');
     // Copy must read correctly in BOTH auth states — signed-in visitors
     // land straight in /chat, so no "sign in to …" phrasing.
     expect(link).toHaveTextContent(/free during the beta — start a scan/i);
   });
 
-  it('keeps the other two tiles as plain cards, not links', () => {
+  it('keeps the other tiles as plain cards, not links', () => {
     render(<FeatureRow />);
     expect(screen.getAllByRole('link')).toHaveLength(1);
-    expect(screen.getByText('Say what you like')).toBeInTheDocument();
-    expect(screen.getByText('See your best bets')).toBeInTheDocument();
+    expect(screen.getByText('It remembers what you ordered')).toBeInTheDocument();
+    expect(screen.getByText('It picks for you somewhere new')).toBeInTheDocument();
+    expect(screen.getByText('Works with your AI assistant')).toBeInTheDocument();
   });
 });
