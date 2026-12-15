@@ -244,72 +244,76 @@ function TasteFlow() {
         the restaurant.
       </p>
 
-      {tags.length > 0 && (
-        <div className="mt-bw-4 flex flex-wrap gap-bw-2" data-testid="taste-tags">
-          {tags.map((t) => (
-            <TasteChip
-              key={t.id}
-              label={t.name}
-              state={tasteStateOf(t.id, draft.likedTagIds, draft.dislikedTagIds)}
-              onClick={() => dispatch({ type: 'CYCLE_TASTE_TAG', tagId: t.id })}
-              testId={`taste-tag-${t.slug}`}
-            />
-          ))}
-        </div>
-      )}
+      {/* Locked until the saved picks are in: loading them replaces the
+          draft, so a tap made before then would be lost. */}
+      <fieldset disabled={signedIn === null} className="m-0 min-w-0 border-0 p-0">
+        {tags.length > 0 && (
+          <div className="mt-bw-4 flex flex-wrap gap-bw-2" data-testid="taste-tags">
+            {tags.map((t) => (
+              <TasteChip
+                key={t.id}
+                label={t.name}
+                state={tasteStateOf(t.id, draft.likedTagIds, draft.dislikedTagIds)}
+                onClick={() => dispatch({ type: 'CYCLE_TASTE_TAG', tagId: t.id })}
+                testId={`taste-tag-${t.slug}`}
+              />
+            ))}
+          </div>
+        )}
 
-      <input
-        type="search"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search an ingredient (onions, olives, basil…)"
-        aria-label="taste-ingredient-search"
-        className="mt-bw-4 w-full rounded-bw-md border border-zinc-300 px-bw-3 py-bw-2 text-bw-base"
-      />
-      <ul className="mt-bw-2 divide-y divide-zinc-100">
-        {results.map((r) => {
-          const state = tasteStateOf(r.id, draft.likedIngredientIds, draft.dislikedIngredientIds);
-          return (
-            <li key={r.id}>
-              <button
-                type="button"
-                onClick={() => cycleIngredient(r.id, r.name)}
-                data-testid={`taste-ing-${r.slug}`}
-                data-state={state}
-                className="flex w-full items-center justify-between py-bw-3 text-left"
-              >
-                <span className="text-bw-base text-zinc-900">{r.name}</span>
-                <span
-                  className={[
-                    'font-semibold',
-                    state === 'liked'
-                      ? 'text-ok'
-                      : state === 'disliked'
-                        ? 'text-bite'
-                        : 'text-zinc-400',
-                  ].join(' ')}
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search an ingredient (onions, olives, basil…)"
+          aria-label="taste-ingredient-search"
+          className="mt-bw-4 w-full rounded-bw-md border border-zinc-300 px-bw-3 py-bw-2 text-bw-base"
+        />
+        <ul className="mt-bw-2 divide-y divide-zinc-100">
+          {results.map((r) => {
+            const state = tasteStateOf(r.id, draft.likedIngredientIds, draft.dislikedIngredientIds);
+            return (
+              <li key={r.id}>
+                <button
+                  type="button"
+                  onClick={() => cycleIngredient(r.id, r.name)}
+                  data-testid={`taste-ing-${r.slug}`}
+                  data-state={state}
+                  className="flex w-full items-center justify-between py-bw-3 text-left"
                 >
-                  {state === 'liked' ? '♥ love' : state === 'disliked' ? '✕ skip' : '+ love'}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+                  <span className="text-bw-base text-zinc-900">{r.name}</span>
+                  <span
+                    className={[
+                      'font-semibold',
+                      state === 'liked'
+                        ? 'text-ok'
+                        : state === 'disliked'
+                          ? 'text-bite'
+                          : 'text-zinc-400',
+                    ].join(' ')}
+                  >
+                    {state === 'liked' ? '♥ love' : state === 'disliked' ? '✕ skip' : '+ love'}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
 
-      {pickedIngredientIds.length > 0 && (
-        <div className="mt-bw-4 flex flex-wrap gap-bw-2" data-testid="taste-picked">
-          {pickedIngredientIds.map((id) => (
-            <TasteChip
-              key={id}
-              label={names[id] ?? 'An ingredient'}
-              state={tasteStateOf(id, draft.likedIngredientIds, draft.dislikedIngredientIds)}
-              onClick={() => cycleIngredient(id, names[id] ?? 'An ingredient')}
-              testId={`taste-picked-${id}`}
-            />
-          ))}
-        </div>
-      )}
+        {pickedIngredientIds.length > 0 && (
+          <div className="mt-bw-4 flex flex-wrap gap-bw-2" data-testid="taste-picked">
+            {pickedIngredientIds.map((id) => (
+              <TasteChip
+                key={id}
+                label={names[id] ?? 'An ingredient'}
+                state={tasteStateOf(id, draft.likedIngredientIds, draft.dislikedIngredientIds)}
+                onClick={() => cycleIngredient(id, names[id] ?? 'An ingredient')}
+                testId={`taste-picked-${id}`}
+              />
+            ))}
+          </div>
+        )}
+      </fieldset>
 
       {tooMany && signedIn === false && (
         <p className="mt-bw-3 text-bw-sm text-bite-dark" data-testid="taste-too-many">
