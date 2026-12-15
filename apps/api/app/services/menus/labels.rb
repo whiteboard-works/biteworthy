@@ -19,14 +19,15 @@ module Menus
         build(ingredient_ids: cited_ingredient_ids, tag_ids: cited_tag_ids)
       end
 
-      # Names for the matched liked ids so taste_reasons renders the
-      # "because you like…" line without a second roundtrip.
+      # Names for the matched liked and disliked ids so taste_reasons and
+      # taste_dislikes render without a second roundtrip.
       def for_taste(scores)
         return EMPTY if scores.nil?
 
+        rows = scores.values
         build(
-          ingredient_ids: scores.values.flat_map { |s| s[:matched_liked_ingredient_ids] }.uniq,
-          tag_ids:        scores.values.flat_map { |s| s[:matched_liked_tag_ids] }.uniq
+          ingredient_ids: rows.flat_map { |s| s[:matched_liked_ingredient_ids] + s[:matched_disliked_ingredient_ids] }.uniq,
+          tag_ids:        rows.flat_map { |s| s[:matched_liked_tag_ids] + s[:matched_disliked_tag_ids] }.uniq
         )
       end
 

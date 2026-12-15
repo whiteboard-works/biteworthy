@@ -14,6 +14,9 @@ module Api
     #                              (signed-in only; see Menus::Party)
     #   no params + signed-in user → use current_user.profile
     #   no params + anonymous → no filtering (everything visible)
+    #   ?liked_ingredient_ids= / ?disliked_ingredient_ids= /
+    #   ?liked_tag_ids= / ?disliked_tag_ids= → an anonymous caller's
+    #                              taste, for ranking only
     #
     # The filtering and serialization live in Menus::Filter /
     # Menus::Query so the `get_menu` MCP tool answers identically —
@@ -81,7 +84,8 @@ module Api
           profile_token: params[:profile_token],
           preset_slug:   params[:profile],
           strictness:    params[:strictness],
-          diners:        params[:diners]
+          diners:        params[:diners],
+          taste:         params.permit(*Menus::Filter::TASTE_PARAMS).to_h.symbolize_keys
         )
       end
 

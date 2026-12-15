@@ -29,3 +29,9 @@ Rails.application.config.filter_parameters += %i[profile strictness q]
 Rails.application.config.filter_parameters += %w[
   context.location.lat context.location.lng context.location.accuracy_m
 ]
+
+# An anonymous caller's likes and dislikes ride in the menu URL; with the
+# IP on the same log line they are a person's food preferences.
+Rails.application.config.filter_parameters += %i[
+  liked_ingredient_ids liked_tag_ids disliked_ingredient_ids disliked_tag_ids
+]
