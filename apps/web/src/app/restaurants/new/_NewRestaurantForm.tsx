@@ -7,6 +7,7 @@ import {
   brandRestaurant,
   createRestaurant,
   GUEST_RESTAURANT_LIMIT,
+  TOO_MANY_REQUESTS,
   type City,
   type DuplicateCandidate,
 } from '../../../lib/cities';
@@ -234,10 +235,13 @@ export function NewRestaurantForm({
         router.push('/login?next=%2Frestaurants%2Fnew');
         return;
       }
+      const reason = (err as Error).message;
       setError(
-        (err as Error).message === GUEST_RESTAURANT_LIMIT
+        reason === GUEST_RESTAURANT_LIMIT
           ? 'That is three places today, the most without an account. Make a free account to add more.'
-          : 'Something went wrong adding that restaurant. Try again.',
+          : reason === TOO_MANY_REQUESTS
+            ? 'Too many requests just now. Wait a minute and try again.'
+            : 'Something went wrong adding that restaurant. Try again.',
       );
     } finally {
       setSubmitting(false);

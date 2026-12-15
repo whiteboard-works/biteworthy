@@ -65,13 +65,22 @@ describe('ScanPage with no account', () => {
     expect(mockFetchRestaurant.mock.calls[0]![1]).not.toHaveProperty('jwt');
   });
 
-  it('sends a guest to sign in on a restaurant that is already public', async () => {
-    mockGetGuestJwt.mockResolvedValue('guest-jwt');
+  it('sends a visitor with no guest account to sign in on a restaurant that is already public', async () => {
     mockFetchRestaurant.mockResolvedValue({ name: 'Red Iguana', web_path: BASE });
 
     await expect(page()).rejects.toThrow(
       `REDIRECT /login?next=${encodeURIComponent(`${BASE}/scan`)}`,
     );
+  });
+
+  // Its own place is public once a scan is accepted; the API refuses anyone else's.
+  it('keeps the scan screen for a guest whose restaurant is now public', async () => {
+    mockGetGuestJwt.mockResolvedValue('guest-jwt');
+    mockFetchRestaurant.mockResolvedValue({ name: 'Red Iguana Cafe', web_path: BASE });
+
+    render(await page());
+
+    expect(screen.getByTestId('scan-client')).toHaveTextContent('Red Iguana Cafe');
   });
 });
 

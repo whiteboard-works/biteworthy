@@ -60,4 +60,16 @@ describe('POST /api/auth/login', () => {
     // A real session replaces the guest account's token.
     expect(expired(res, 'bw_guest')).toBe(true);
   });
+
+  // A domain-scoped cookie is only removed by an expiry naming the same domain.
+  it('expires the guest cookie on the cookie domain it was set on', async () => {
+    vi.stubEnv('NEXT_PUBLIC_COOKIE_DOMAIN', '.bite-worthy.com');
+    try {
+      const res = await POST({} as NextRequest, { params: Promise.resolve({ action: 'logout' }) });
+      const guest = res.headers.getSetCookie().find((c) => c.startsWith('bw_guest=;'));
+      expect(guest).toMatch(/Domain=\.?bite-worthy\.com/i);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });

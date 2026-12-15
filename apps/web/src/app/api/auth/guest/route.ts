@@ -33,7 +33,13 @@ export async function POST(request: NextRequest) {
       age_confirmation: body.age_confirmation === true,
       terms_acceptance: body.terms_acceptance === true,
     }),
-  });
+  }).catch(() => null);
+  if (!upstream) {
+    return NextResponse.json(
+      { error: 'Scanning without an account is not available right now.' },
+      { status: 502 },
+    );
+  }
 
   if (!upstream.ok) {
     const detail = (await upstream.json().catch(() => ({}))) as { error?: string; code?: string };

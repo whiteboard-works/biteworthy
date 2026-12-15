@@ -226,10 +226,12 @@ async function handleLogout() {
 function clearFilterCookies(response: NextResponse): void {
   // Left by the old "who's eating" and strictness controls; still cleared
   // so a browser that has them stops sending them.
-  // And the guest account's token: a real session replaces it.
-  for (const name of ['bw_diners', 'bw_strictness', GUEST_COOKIE]) {
+  for (const name of ['bw_diners', 'bw_strictness']) {
     response.cookies.set({ name, value: '', path: '/', maxAge: 0 });
   }
+  // And the guest account's token: a real session replaces it. Expired
+  // with the options it was set with, or a domain-scoped cookie survives.
+  response.cookies.set(buildAuthCookieOptions(GUEST_COOKIE, '', 0));
 }
 
 function extractBearer(header: string | null): string | null {

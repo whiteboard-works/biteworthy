@@ -64,4 +64,13 @@ describe('POST /api/auth/guest', () => {
     expect(await res.json()).toMatchObject({ code: 'guest_limit_reached' });
     expect(res.cookies.get('bw_guest')).toBeUndefined();
   });
+
+  it('answers 502 as JSON when the API cannot be reached', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('ECONNREFUSED')));
+
+    const res = await POST(request({ age_confirmation: true, terms_acceptance: true }));
+
+    expect(res.status).toBe(502);
+    expect(res.cookies.get('bw_guest')).toBeUndefined();
+  });
 });

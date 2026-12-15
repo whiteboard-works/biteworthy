@@ -31,20 +31,6 @@ export async function getServerJwt(): Promise<string | null> {
  * ownership (403), so a forged id only changes which buttons render,
  * never what the API allows. Returns null when signed out or malformed.
  */
-/**
- * A guest account's JWT (see `app/api/auth/guest`), kept apart from the
- * session cookie on purpose: the API refuses a guest everywhere but the
- * scan flow, so only the scan proxies and pages may read this. Nothing
- * else on the site treats its holder as signed in.
- */
-export const GUEST_COOKIE = 'bw_guest';
-
-export async function getGuestJwt(): Promise<string | null> {
-  const jar = await cookies();
-  const value = jar.get(GUEST_COOKIE)?.value;
-  return value && value.length > 0 ? value : null;
-}
-
 export async function getServerUserId(): Promise<string | null> {
   const jwt = await getServerJwt();
   if (!jwt) return null;
@@ -59,4 +45,18 @@ export async function getServerUserId(): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+/**
+ * A guest account's JWT (see `app/api/auth/guest`), kept apart from the
+ * session cookie on purpose: the API refuses a guest everywhere but the
+ * scan flow, so only the scan proxies and pages may read this. Nothing
+ * else on the site treats its holder as signed in.
+ */
+export const GUEST_COOKIE = 'bw_guest';
+
+export async function getGuestJwt(): Promise<string | null> {
+  const jar = await cookies();
+  const value = jar.get(GUEST_COOKIE)?.value;
+  return value && value.length > 0 ? value : null;
 }

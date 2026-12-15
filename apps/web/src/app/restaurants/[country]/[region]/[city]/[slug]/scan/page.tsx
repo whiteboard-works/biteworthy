@@ -40,16 +40,18 @@ export default async function ScanPage({
     ...(jwt ? { jwt } : {}),
     edgeHeaders: await edgeHeaders(),
   }).catch(() => null);
+  if (!jwt && !(await getGuestJwt())) {
+    // A guest account may scan only a place it added, which starts as a
+    // draft nobody else can read. So with no guest account yet, a place
+    // this anonymous read can see is someone else's and takes sign-in.
+    // An existing guest gets the screen either way (its own place may be
+    // published by now) and the API's scan door refuses anyone else's.
+    // A guest's token is never sent to the read above: the API refuses it.
+    if (restaurant) redirect(`/login?next=${encodeURIComponent(here)}`);
+    return <GuestGate next={here} />;
+  }
   // A published restaurant knows its real location; a stale one in the URL
   // would otherwise leak into every self-link the scan screen builds.
-  if (!jwt) {
-    // A guest account may scan only a place it added, and that place is a
-    // draft nobody else can read. So a restaurant this anonymous read can
-    // see is someone else's: adding to it takes an account. (A guest's
-    // token is never sent to that read; the API refuses a guest there.)
-    if (restaurant) redirect(`/login?next=${encodeURIComponent(here)}`);
-    if (!(await getGuestJwt())) return <GuestGate next={here} />;
-  }
   if (restaurant) {
     const locationKind = locationRedirectKind(restaurant.web_path, { country, region, city, slug });
     if (locationKind) {
