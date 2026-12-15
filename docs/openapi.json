@@ -10619,6 +10619,16 @@
               }
             }
           },
+          "429": {
+            "description": "a guest account has added its three restaurants for the day",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanError"
+                }
+              }
+            }
+          },
           "401": {
             "description": "not signed in"
           },

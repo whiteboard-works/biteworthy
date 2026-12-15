@@ -80,8 +80,8 @@ class Rack::Attack
   # apart when the proxy forwards their address (`client_ip`); without
   # that the whole site shares the three.
   throttle("guest/ip", limit: 3, period: 1.day) do |req|
-    # Rails also routes `/guest.json`; both are the same door.
-    client_ip(req) if req.post? && req.path.sub(/\.\w+\z/, "") == "/api/v1/auth/guest"
+    # Rails also routes `/guest.json` and `/guest/`; all are the same door.
+    client_ip(req) if req.post? && req.path.chomp("/").sub(/\.\w+\z/, "") == "/api/v1/auth/guest"
   end
 
   # Reset-email requests, keyed on the target address: per-IP limits

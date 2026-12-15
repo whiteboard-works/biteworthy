@@ -42,12 +42,14 @@ RSpec.describe "API rate limiting (legal E12)", type: :request do
   # controller, so it has to land in the same bucket.
   it "caps guest accounts per IP, whichever way the URL is spelled" do
     body = { age_confirmation: true, terms_acceptance: true }
-    2.times { post "/api/v1/auth/guest", params: body, as: :json }
+    post "/api/v1/auth/guest", params: body, as: :json
+    post "/api/v1/auth/guest/", params: body, as: :json
     post "/api/v1/auth/guest.json", params: body, as: :json
     expect(response).to have_http_status(:created)
 
     post "/api/v1/auth/guest.json", params: body, as: :json
-
+    expect(response).to have_http_status(:too_many_requests)
+    post "/api/v1/auth/guest/", params: body, as: :json
     expect(response).to have_http_status(:too_many_requests)
     expect(User.where(guest: true).count).to eq(3)
   end
