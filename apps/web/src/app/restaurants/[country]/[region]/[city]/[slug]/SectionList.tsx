@@ -76,7 +76,7 @@ export function SectionBlock({
         {section.visible.length === 0 && section.hidden.length > 0 && (
           <li className="col-span-full py-bw-2 text-bw-sm text-zinc-500">
             {/* "here", not "in this section" — the heading may be suppressed. */}
-            Every dish here is one you asked not to see.
+            Every dish here is hidden for you.
           </li>
         )}
       </ul>
@@ -89,7 +89,7 @@ export function SectionBlock({
           aria-controls={`hidden-${section.id ?? 'none'}`}
           className="mt-bw-2 text-bw-sm font-semibold text-bite hover:text-bite-dark"
         >
-          {hiddenOpen ? '▾ Hide' : '▸ Show'} dishes you asked not to see ({section.hidden.length})
+          {hiddenOpen ? '▾ Hide' : '▸ Show'} hidden dishes ({section.hidden.length})
         </button>
       )}
 

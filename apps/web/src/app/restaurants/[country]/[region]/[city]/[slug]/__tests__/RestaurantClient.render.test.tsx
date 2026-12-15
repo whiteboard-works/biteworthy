@@ -223,8 +223,10 @@ describe('RestaurantClient', () => {
       }),
     ]);
 
-    expect(screen.getByTestId('menu-summary')).toHaveTextContent(
-      '1 dish, plus 1 you asked not to see.',
+    expect(screen.getByTestId('menu-summary')).toHaveTextContent('1 dish, plus 1 hidden.');
+    // Not "not checked for allergens": that would contradict the hiding.
+    expect(screen.getByTestId('taste-notice')).toHaveTextContent(
+      /Dishes are hidden on a best guess.*for an allergy, ask the restaurant/,
     );
   });
 

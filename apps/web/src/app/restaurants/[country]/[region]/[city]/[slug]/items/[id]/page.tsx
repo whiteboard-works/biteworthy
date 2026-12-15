@@ -135,7 +135,7 @@ function Page({
           data-testid="dish-hidden-verdict"
           className="mt-bw-3 rounded-bw-md border border-warn/40 bg-warn/10 p-bw-3 text-bw-sm text-zinc-800"
         >
-          <strong>You asked not to see this one.</strong>
+          <strong>Hidden for you.</strong>
           <div className="mt-bw-2 flex flex-wrap gap-bw-1">
             {item.reasons.map((reason, idx) => (
               <HiddenReasonChip key={idx} reason={reason} />

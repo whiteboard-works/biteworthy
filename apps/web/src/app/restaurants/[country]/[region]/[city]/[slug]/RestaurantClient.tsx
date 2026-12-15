@@ -103,6 +103,8 @@ export function RestaurantClient({
     });
     tracker.track('restaurant_tap', {
       restaurant_slug: slug,
+      // 'durango_diet' now means an old `?profile=` link: the diet pages
+      // that minted them are gone, the dashboard value is kept.
       from: presetSlug ? 'durango_diet' : 'direct',
     });
     // Once per page view.
@@ -156,7 +158,7 @@ export function RestaurantClient({
       />
       <p className="mt-bw-2 text-bw-base text-zinc-700" data-testid="menu-summary">
         <span className="font-bold">{totalVisible}</span> dish{totalVisible === 1 ? '' : 'es'}
-        {totalHidden > 0 ? `, plus ${totalHidden} you asked not to see.` : '.'}
+        {totalHidden > 0 ? `, plus ${totalHidden} hidden.` : '.'}
       </p>
 
       <div className="mt-bw-3 flex flex-wrap items-center gap-bw-2">
@@ -222,21 +224,35 @@ export function RestaurantClient({
         onSetPersistentOverride={setPersistentOverride}
       />
 
-      <TasteNotice />
+      <TasteNotice filtered={initialItems.filter.source !== 'none' || totalHidden > 0} />
     </main>
   );
 }
 
 /**
- * The one standing caveat, on every menu: the ranking is about taste and
- * the ingredients were read by AI, so nobody should lean on this page for
- * an allergy. Not dismissable.
+ * The one standing caveat, on every menu: the ingredients were read by AI,
+ * so nobody should lean on this page for an allergy. Not dismissable.
+ *
+ * `filtered` is a menu the server hid dishes on (a saved "never show me"
+ * list, or an old diet or share link). Saying "not checked for allergens"
+ * there would contradict the hiding the reader can see, so it says what
+ * the hiding is worth instead.
  */
-export function TasteNotice() {
+export function TasteNotice({ filtered = false }: { filtered?: boolean }) {
   return (
     <p role="note" data-testid="taste-notice" className="mt-bw-8 text-bw-sm text-zinc-500">
-      Ranked by taste, not checked for allergens. We read menus with AI and recipes change: for an
-      allergy, ask the restaurant.
+      {filtered ? (
+        <>
+          Dishes are hidden on a best guess. We read menus with AI and recipes change, so a hidden
+          dish can be fine and a shown one can still have what you avoid: for an allergy, ask the
+          restaurant.
+        </>
+      ) : (
+        <>
+          Ranked by taste, not checked for allergens. We read menus with AI and recipes change: for
+          an allergy, ask the restaurant.
+        </>
+      )}
     </p>
   );
 }
