@@ -63,6 +63,9 @@ export type CreateRestaurantResult =
   | { kind: 'created'; slug: string; web_path: string }
   | { kind: 'duplicate'; candidates: DuplicateCandidate[] };
 
+/** `createRestaurant` rejects with this message when a guest has added its three for the day. */
+export const GUEST_RESTAURANT_LIMIT = 'guest_restaurant_limit';
+
 export async function createRestaurant(
   input: {
     name: string;
@@ -84,6 +87,8 @@ export async function createRestaurant(
     return { kind: 'duplicate', candidates: body.candidates };
   }
   if (res.status === 401) throw new NotSignedInError();
+  // Only a guest account has a daily limit on adding restaurants.
+  if (res.status === 429) throw new Error(GUEST_RESTAURANT_LIMIT);
   if (!res.ok) throw new Error(`createRestaurant failed: ${res.status}`);
   const body = (await res.json()) as { slug: string; web_path: string };
   return { kind: 'created', slug: body.slug, web_path: body.web_path };

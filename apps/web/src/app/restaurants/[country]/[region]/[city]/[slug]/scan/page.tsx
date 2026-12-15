@@ -3,9 +3,10 @@ import type { ReactElement } from 'react';
 import { permanentRedirect, redirect } from 'next/navigation';
 import type { Route } from 'next';
 import { fetchRestaurant } from '../../../../../../../lib/restaurants';
-import { getServerJwt } from '../../../../../../../lib/server-auth';
+import { getGuestJwt, getServerJwt } from '../../../../../../../lib/server-auth';
 import { edgeHeaders } from '../../../../../../../lib/edge-headers';
 import { locationRedirectKind, restaurantBasePath } from '../../../../../../../lib/restaurant-path';
+import { GuestGate } from '../../../../../../_GuestGate';
 import { ScanClient } from './_ScanClient';
 
 export const metadata: Metadata = {
@@ -31,16 +32,24 @@ export default async function ScanPage({
   const resumeScanId = (Array.isArray(scan) ? scan[0] : scan) ?? null;
   const jwt = await getServerJwt();
   const here = `${basePath}/scan${resumeScanId ? `?scan=${encodeURIComponent(resumeScanId)}` : ''}`;
-  if (!jwt) redirect(`/login?next=${encodeURIComponent(here)}`);
 
   // A draft restaurant (just created, nothing published yet) is not on the
   // public endpoint, but its creator can still scan it — the scan door
   // decides who may, so a missing header only costs the display name.
-  const restaurant = await fetchRestaurant(slug, { jwt, edgeHeaders: await edgeHeaders() }).catch(
-    () => null,
-  );
+  const restaurant = await fetchRestaurant(slug, {
+    ...(jwt ? { jwt } : {}),
+    edgeHeaders: await edgeHeaders(),
+  }).catch(() => null);
   // A published restaurant knows its real location; a stale one in the URL
   // would otherwise leak into every self-link the scan screen builds.
+  if (!jwt) {
+    // A guest account may scan only a place it added, and that place is a
+    // draft nobody else can read. So a restaurant this anonymous read can
+    // see is someone else's: adding to it takes an account. (A guest's
+    // token is never sent to that read; the API refuses a guest there.)
+    if (restaurant) redirect(`/login?next=${encodeURIComponent(here)}`);
+    if (!(await getGuestJwt())) return <GuestGate next={here} />;
+  }
   if (restaurant) {
     const locationKind = locationRedirectKind(restaurant.web_path, { country, region, city, slug });
     if (locationKind) {
@@ -54,8 +63,17 @@ export default async function ScanPage({
     <ScanClient
       slug={slug}
       basePath={basePath}
-      restaurantName={restaurant?.name ?? slug}
+      restaurantName={restaurant?.name ?? nameFromSlug(slug)}
       resumeScanId={resumeScanId}
     />
   );
+}
+
+/** "red-iguana" reads as "Red Iguana" when the restaurant itself could not be read. */
+function nameFromSlug(slug: string): string {
+  return slug
+    .split('-')
+    .filter(Boolean)
+    .map((word) => word[0]!.toUpperCase() + word.slice(1))
+    .join(' ');
 }

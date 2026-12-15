@@ -10,6 +10,7 @@ import type { NextRequest } from 'next/server';
 
 vi.mock('../../../../../lib/server-auth', () => ({
   SESSION_COOKIE: 'bw_session',
+  GUEST_COOKIE: 'bw_guest',
   getServerJwt: async () => null,
 }));
 vi.mock('../../../../../lib/edge-headers', () => ({ edgeHeaders: async () => ({}) }));
@@ -26,7 +27,7 @@ describe('POST /api/auth/logout', () => {
     const res = await POST({} as NextRequest, { params: Promise.resolve({ action: 'logout' }) });
 
     expect(res.status).toBe(200);
-    for (const name of ['bw_session', 'bw_diners', 'bw_strictness']) {
+    for (const name of ['bw_session', 'bw_diners', 'bw_strictness', 'bw_guest']) {
       expect(expired(res, name)).toBe(true);
     }
   });
@@ -56,5 +57,7 @@ describe('POST /api/auth/login', () => {
     expect(res.headers.getSetCookie().some((c) => c.startsWith('bw_session=jwt-new'))).toBe(true);
     expect(expired(res, 'bw_diners')).toBe(true);
     expect(expired(res, 'bw_strictness')).toBe(true);
+    // A real session replaces the guest account's token.
+    expect(expired(res, 'bw_guest')).toBe(true);
   });
 });

@@ -8,8 +8,10 @@ import { adminProxy, proxyAuthed, relayUpstream } from '../api-proxy';
  */
 
 const mockGetServerJwt = vi.fn();
+const mockGetGuestJwt = vi.fn();
 vi.mock('../server-auth', () => ({
   getServerJwt: () => mockGetServerJwt(),
+  getGuestJwt: () => mockGetGuestJwt(),
 }));
 
 vi.mock('../edge-headers', () => ({
@@ -20,6 +22,7 @@ const API_BASE = 'http://localhost:3000';
 
 beforeEach(() => {
   mockGetServerJwt.mockReset().mockResolvedValue('jwt-123');
+  mockGetGuestJwt.mockReset().mockResolvedValue(null);
   vi.stubGlobal('fetch', vi.fn());
 });
 
@@ -150,5 +153,36 @@ describe('proxyAuthed edge headers', () => {
       'X-BW-Client-IP': '203.0.113.7',
       Authorization: 'Bearer jwt-123',
     });
+  });
+});
+
+// The guest account's token opens the scan flow and nothing else: a
+// route has to ask for it, and a real session always wins.
+describe('proxyAuthed with a guest token', () => {
+  const sentAuthorization = () =>
+    (vi.mocked(fetch).mock.calls[0]![1] as { headers: Record<string, string> }).headers
+      .Authorization;
+
+  beforeEach(() => {
+    mockGetGuestJwt.mockResolvedValue('guest-jwt');
+    vi.mocked(fetch).mockResolvedValue(upstream('{}'));
+  });
+
+  it('is not used by a route that did not opt in', async () => {
+    mockGetServerJwt.mockResolvedValue(null);
+    const res = await proxyAuthed('/api/v1/profile');
+    expect(res.status).toBe(401);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('is used by a scan-flow route when nobody is signed in', async () => {
+    mockGetServerJwt.mockResolvedValue(null);
+    await proxyAuthed('/api/v1/scans', { method: 'POST', body: '{}', guest: true });
+    expect(sentAuthorization()).toBe('Bearer guest-jwt');
+  });
+
+  it('loses to a real session', async () => {
+    await proxyAuthed('/api/v1/scans', { method: 'POST', body: '{}', guest: true });
+    expect(sentAuthorization()).toBe('Bearer jwt-123');
   });
 });

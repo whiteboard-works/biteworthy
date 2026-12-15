@@ -14,7 +14,7 @@
  */
 import { NextResponse } from 'next/server';
 import { API_BASE } from './api-base';
-import { getServerJwt } from './server-auth';
+import { getGuestJwt, getServerJwt } from './server-auth';
 import { edgeHeaders } from './edge-headers';
 import { maskPath } from './posthog-client';
 import { serverLog } from './server-log';
@@ -58,6 +58,8 @@ export interface ProxyInit {
   body?: string;
   /** Passed through to `fetch` — e.g. `'no-store'` for status polling. */
   cache?: RequestCache;
+  /** Scan-flow routes only: fall back to the guest account's token when nobody is signed in. */
+  guest?: boolean;
 }
 
 /**
@@ -67,7 +69,7 @@ export interface ProxyInit {
  * JSON Content-Type that goes with it).
  */
 export async function proxyAuthed(apiPath: string, init: ProxyInit = {}): Promise<NextResponse> {
-  const jwt = await getServerJwt();
+  const jwt = (await getServerJwt()) ?? (init.guest ? await getGuestJwt() : null);
   if (!jwt) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
 
   // Edge headers even on signed-in calls: a forged or stale session
@@ -99,7 +101,11 @@ export async function proxyStreamGet(apiPath: string): Promise<Response> {
   if (!jwt) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
 
   const upstream = await fetch(`${API_BASE}${apiPath}`, {
-    headers: { Authorization: `Bearer ${jwt}`, Accept: 'text/event-stream', ...(await edgeHeaders()) },
+    headers: {
+      Authorization: `Bearer ${jwt}`,
+      Accept: 'text/event-stream',
+      ...(await edgeHeaders()),
+    },
   });
   if (!upstream.ok || !upstream.body) return relayUpstream(upstream);
 

@@ -13,7 +13,7 @@
  * Bearer header on logout.
  */
 import { NextResponse, type NextRequest } from 'next/server';
-import { SESSION_COOKIE } from '../../../../lib/server-auth';
+import { GUEST_COOKIE, SESSION_COOKIE } from '../../../../lib/server-auth';
 import { getServerJwt } from '../../../../lib/server-auth';
 import { buildAuthCookieOptions } from '../../../../lib/cookie-options';
 
@@ -226,7 +226,8 @@ async function handleLogout() {
 function clearFilterCookies(response: NextResponse): void {
   // Left by the old "who's eating" and strictness controls; still cleared
   // so a browser that has them stops sending them.
-  for (const name of ['bw_diners', 'bw_strictness']) {
+  // And the guest account's token: a real session replaces it.
+  for (const name of ['bw_diners', 'bw_strictness', GUEST_COOKIE]) {
     response.cookies.set({ name, value: '', path: '/', maxAge: 0 });
   }
 }
