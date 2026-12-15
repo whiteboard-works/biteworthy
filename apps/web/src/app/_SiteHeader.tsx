@@ -174,6 +174,9 @@ export function SiteHeader() {
     // race where it overwrites the signed-out state.
     logoutGeneration.current += 1;
     setSignedIn(false);
+    // Logging out on `/` keeps the page mounted, so anything showing the
+    // account's data (`YourMenu`) has to be told.
+    window.dispatchEvent(new Event('bw:signed-out'));
     // Reset the nudge lifecycle so a different account signing in on this
     // browser is evaluated from scratch — neither the "confirmed
     // onboarded" latch nor the dismissal may carry across users.

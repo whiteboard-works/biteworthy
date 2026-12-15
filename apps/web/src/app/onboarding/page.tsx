@@ -343,8 +343,12 @@ function TasteFlow() {
       </p>
 
       {/* Locked until the saved picks are in: loading them replaces the
-          draft, so a tap made before then would be lost. */}
-      <fieldset disabled={signedIn === null} className="m-0 min-w-0 border-0 p-0">
+          draft, so a tap made before then would be lost. Locked again
+          while a picked dish is looked up, so what it added is clear. */}
+      <fieldset
+        disabled={signedIn === null || busy.length > 0}
+        className="m-0 min-w-0 border-0 p-0"
+      >
         {/* A dish stands for tags too, so it waits for them to load. */}
         <fieldset
           disabled={!tagsLoaded}

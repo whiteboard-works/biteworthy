@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 
 const mockFetchMyReviews = vi.fn();
 vi.mock('../../lib/profile', () => ({
@@ -71,6 +71,18 @@ describe('YourMenu', () => {
     await waitFor(() => expect(fetch).toHaveBeenCalled());
     await Promise.resolve();
     expect(mockFetchMyReviews).not.toHaveBeenCalled();
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('clears the list the moment the header signs the person out', async () => {
+    mockFetchMyReviews.mockResolvedValue({ reviews: [review()], total: 1 });
+    const { container } = render(<YourMenu />);
+    await screen.findByText('Green Chile Stew');
+
+    act(() => {
+      window.dispatchEvent(new Event('bw:signed-out'));
+    });
+
     expect(container).toBeEmptyDOMElement();
   });
 

@@ -34,8 +34,15 @@ export function YourMenu(): ReactElement | null {
       .catch(() => {
         // Signed out, or the API is down: the landing page stands alone.
       });
+    // The header says so when someone signs out without leaving the page.
+    const clear = () => {
+      active = false;
+      setReviews(null);
+    };
+    window.addEventListener('bw:signed-out', clear);
     return () => {
       active = false;
+      window.removeEventListener('bw:signed-out', clear);
     };
   }, []);
 
