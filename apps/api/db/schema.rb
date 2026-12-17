@@ -805,6 +805,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_120000) do
     t.datetime "age_confirmed_at"
     t.text "bio"
     t.datetime "confirmed_at"
+    t.datetime "contributions_locked_at"
+    t.string "contributions_locked_reason"
+    t.datetime "contributions_unlocked_at"
     t.datetime "created_at", null: false
     t.string "display_name"
     t.citext "email", default: "", null: false
@@ -822,8 +825,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_120000) do
     t.datetime "terms_accepted_at"
     t.string "uid"
     t.datetime "updated_at", null: false
-    t.datetime "contributions_locked_at"
-    t.string "contributions_locked_reason"
     t.index ["created_at"], name: "index_users_on_created_at_where_guest", where: "guest"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["handle"], name: "index_users_on_handle", unique: true

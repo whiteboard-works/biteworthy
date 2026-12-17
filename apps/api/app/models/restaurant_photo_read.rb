@@ -11,9 +11,11 @@ class RestaurantPhotoRead < ApplicationRecord
   validates :outcome, inclusion: { in: OUTCOMES }
 
   scope :last_24h, -> { where(created_at: 24.hours.ago..) }
-  # A read that errored gave the person nothing, so it does not use up
-  # their day. Its cost still counts toward the spend ceiling.
-  scope :counted,  -> { where.not(outcome: "failed") }
+  # A read that errored before anything was billed gave the person
+  # nothing and cost nothing, so it does not use up their day. One that
+  # was billed does: otherwise an input that always fails after the call
+  # would be an uncapped way to spend the shared budget.
+  scope :counted,  -> { where.not(outcome: "failed").or(where(api_cost_cents: 1..)) }
 
   def record_api_usage!(usage, model:)
     return self if usage.blank?

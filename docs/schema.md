@@ -12,7 +12,8 @@ The v2 data model lives in `apps/api/db/migrate/`. This is a 60-second tour.
   (`POST /api/v1/auth/guest`): it has a placeholder `.invalid` email, can
   only add a restaurant, upload, and scan a restaurant it added
   (`allow_guest` in the controllers), and has its own scan quotas in `Ingestion::StartRun`.
-  `contributions_locked_at` / `contributions_locked_reason` take away
+  `contributions_locked_at` / `contributions_locked_reason` /
+  `contributions_unlocked_at` take away
   contributing (uploads, scans, photo reads, adding a restaurant or city)
   without touching what the account reads; set when photo reads are
   flagged, cleared by an admin with `set_contribution_lock`.

@@ -87,12 +87,39 @@ RSpec.describe Restaurants::ReadPhotos do
       expect(client.requests).to be_empty
     end
 
-    it "does not count a read that failed against the day" do
+    it "does not count a read that failed before anything was billed" do
       create_list(:restaurant_photo_read, described_class.daily_limit, user: user, outcome: "failed")
 
       result, = read(answer(name: "Nini's"))
 
       expect(result).to be_ok
+    end
+
+    # An input that always fails after the call would otherwise be an
+    # uncapped way to spend the budget every scan shares.
+    it "counts a failed read that was billed" do
+      create_list(:restaurant_photo_read, described_class.daily_limit, user: user, outcome: "failed", api_cost_cents: 2)
+
+      result, client = read
+
+      expect(result.error).to eq(:quota_exceeded)
+      expect(client.requests).to be_empty
+    end
+
+    # A PDF would go to the model whole, however many pages it has.
+    it "reads photos only, not PDFs" do
+      result, client = read(blobs: [ upload("%PDF-1.4", content_type: "application/pdf") ])
+
+      expect(result.error).to eq(:unsupported_file_type)
+      expect(client.requests).to be_empty
+      expect(RestaurantPhotoRead.count).to eq(0)
+    end
+
+    it "reports a photo it cannot open without calling the model" do
+      result, client = read(blobs: [ upload("not an image") ])
+
+      expect(result.error).to eq(:unreadable_photo)
+      expect(client.requests).to be_empty
     end
 
     # One budget for scans and reads: a read must not be a way around the
@@ -155,6 +182,19 @@ RSpec.describe Restaurants::ReadPhotos do
 
       read(answer(subject: "something_else"))
 
+      expect(user.reload).not_to be_contributions_locked
+    end
+
+    # The flags stay on file after an unlock; without a fresh start the
+    # next single blurry photo would lock the account again.
+    it "starts the count over once an admin has unlocked the account" do
+      create_list(:restaurant_photo_read, 3, user: user, outcome: "off_topic", created_at: 1.hour.ago)
+      user.lock_contributions!("test")
+      user.unlock_contributions!
+
+      result, = read(answer(subject: "something_else"))
+
+      expect(result.detail).to eq(locked: false)
       expect(user.reload).not_to be_contributions_locked
     end
 

@@ -43,7 +43,7 @@ module Tools
           attachment_ids: {
             type: "array",
             items: { type: "string" },
-            description: "Ids returned when the user uploaded photos or PDFs through the app, up to " \
+            description: "Ids returned when the user uploaded photos through the app (not PDFs), up to " \
                          "#{::Restaurants::ReadPhotos::MAX_PHOTOS}. You cannot invent these."
           }
         },
@@ -62,7 +62,8 @@ module Tools
       ERROR_MESSAGES = {
         no_photos:             "None of those attachments could be found. Ask the user to upload the photos.",
         too_many_photos:       "Too many photos in one read.",
-        unsupported_file_type: "Only JPEG, PNG, HEIC, WebP, and PDF files can be read.",
+        unsupported_file_type: "Only photos (JPEG, PNG, HEIC, WebP) can be read, not PDFs. Ask for a photo " \
+                               "of the sign or the top of the menu, or for the restaurant's name and city.",
         file_too_large:        "One of those files is too large.",
         unreadable_photo:      "One of those photos could not be opened. Ask for a JPEG or PNG.",
         quota_exceeded:        "Daily photo-read limit reached for this account. Ask the user for the " \
@@ -121,7 +122,7 @@ module Tools
         city = ::Cities::Create.find_existing(name: reading[:city], region: reading[:region],
                                               country: reading[:country])
         if city
-          { covered: true, slug: city.slug, name: city.name, region: city.region, printed: printed }
+          { covered: true, slug: city.slug, name: untrusted(city.name), region: city.region, printed: printed }
         else
           { covered: false, printed: printed,
             next_step: "Check list_cities. If we do not cover this city, confirm its name and state " \

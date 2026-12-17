@@ -20,6 +20,14 @@ class City < ApplicationRecord
     CURRENCY_BY_COUNTRY.fetch(country.to_s.upcase, "USD")
   end
 
+  # What a tool hands a model. A city a signed-in user added carries a
+  # name a stranger chose, so it is fenced like any other untrusted text.
+  def summary_for_tools
+    return summary if created_by_user_id.nil?
+
+    summary.merge(name: Tools::Untrusted.fence(name))
+  end
+
   # The wire shape every city list shares: REST, admin, and the tools.
   def summary
     { id: id, slug: slug, name: name, region: region, country: country }

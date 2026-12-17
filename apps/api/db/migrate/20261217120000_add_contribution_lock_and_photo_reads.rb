@@ -9,6 +9,7 @@ class AddContributionLockAndPhotoReads < ActiveRecord::Migration[8.1]
   def change
     add_column :users, :contributions_locked_at, :datetime
     add_column :users, :contributions_locked_reason, :string
+    add_column :users, :contributions_unlocked_at, :datetime
 
     add_reference :cities, :created_by_user, type: :uuid, null: true,
                                              foreign_key: { to_table: :users, on_delete: :nullify }

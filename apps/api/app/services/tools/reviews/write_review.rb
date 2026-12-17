@@ -46,7 +46,7 @@ module Tools
       running_description { "Posting your review" }
 
       def self.perform(context:, item_id:, rating:, body: nil, attachment_id: nil)
-        user = context.user!
+        user = attachment_id.present? ? contributor!(context) : context.user!
         item = Item.published.joins(:restaurant).merge(Restaurant.published).find(item_id)
 
         # The DB enforces one review per (user, dish). Reporting the clash as

@@ -50,6 +50,48 @@ RSpec.describe "A contribution-locked account", type: :request do
     locked_response
   end
 
+  it "cannot submit a dish photo" do
+    item = create(:item, :published, restaurant: restaurant)
+    file = fixture_file_upload(Rails.root.join("spec/fixtures/files/clean-photo.jpg"), "image/jpeg")
+
+    expect { post "/api/v1/items/#{item.id}/photo_submissions", params: { photo: file, attested: true }, headers: headers }
+      .not_to change(DishPhotoSubmission, :count)
+    locked_response
+  end
+
+  # Words are not what was flagged; a photo riding along with them is an upload.
+  it "can still review a dish, but not with a photo" do
+    item = create(:item, :published, restaurant: restaurant)
+    file = fixture_file_upload(Rails.root.join("spec/fixtures/files/clean-photo.jpg"), "image/jpeg")
+
+    post "/api/v1/items/#{item.id}/reviews", params: { rating: 4, body: "Good", photo: file }, headers: headers
+    locked_response
+    expect(Review.count).to eq(0)
+
+    post "/api/v1/items/#{item.id}/reviews", params: { rating: 4, body: "Good" }, headers: headers
+    expect(response).to have_http_status(:created)
+  end
+
+  it "cannot use the tools that take an upload or copy a menu" do
+    # Two of these stop for a confirmation first; that is not what is
+    # being checked here.
+    user.update!(skip_confirmations: true)
+    context = { user_id: user.id }
+    calls = {
+      Tools::Photos::SubmitDishPhoto            => { item_id: "x", attachment_id: "x" },
+      Tools::Photos::SetItemPhoto               => { item_id: "x", attachment_id: "x" },
+      Tools::Restaurants::SetRestaurantBranding => { restaurant: restaurant.slug, logo_attachment_id: "x" },
+      Tools::Restaurants::CloneMenu             => { source_restaurant: restaurant.slug, target_restaurant: restaurant.slug },
+      Tools::Ingestion::DiscoverRestaurantSite  => { url: "https://example.com" },
+      Tools::Reviews::WriteReview               => { item_id: "x", rating: 4, attachment_id: "x" }
+    }
+
+    calls.each do |tool, args|
+      result = tool.call(server_context: context, **args).to_h[:structuredContent]
+      expect(result[:error]).to eq("contributions_locked"), "#{tool.name_value} answered #{result[:error]}"
+    end
+  end
+
   it "still reads restaurants and menus" do
     get "/api/v1/restaurants/#{restaurant.slug}", headers: headers
     expect(response).to have_http_status(:ok)

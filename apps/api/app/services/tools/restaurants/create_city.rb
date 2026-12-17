@@ -52,11 +52,11 @@ module Tools
         city = ::Cities::Create.call(name: name, region: region, country: country, creator: user)
         ok(
           created: true,
-          city: city.summary,
+          city: city.summary_for_tools,
           next_step: "Add restaurants with create_restaurant using city_slug '#{city.slug}'."
         )
       rescue ::Cities::Create::Duplicate => e
-        ok(created: false, reason: "already_exists", city: e.city.summary)
+        ok(created: false, reason: "already_exists", city: e.city.summary_for_tools)
       rescue ::Cities::Create::LimitReached => e
         error(e.message, code: "quota_exceeded")
       rescue ArgumentError => e

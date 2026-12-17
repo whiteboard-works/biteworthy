@@ -23,6 +23,12 @@ module Cities
 
     PER_USER_DAILY_DEFAULT = 2
 
+    # Signed-in users can add a city, and its name is then read by every
+    # other caller's agent, so it has to look like a place name. Tools fence
+    # it as well (`City#summary_for_tools`); this bounds what can be fenced.
+    MAX_NAME_LENGTH = 40
+    NAME = /\A[\p{L}\p{M}][\p{L}\p{M} .,'’-]{1,#{MAX_NAME_LENGTH - 1}}\z/
+
     # Full names are what `cities.region` holds (Durango's is "Colorado")
     # and what the location URLs are built from, so a typo here would be
     # permanent in every restaurant URL in the city. Codes are accepted as
@@ -67,6 +73,7 @@ module Cities
       def call(name:, region:, country: nil, creator: nil)
         clean_name = name.to_s.strip
         raise ArgumentError, "name required" if clean_name.parameterize.blank?
+        raise ArgumentError, "name must be a city's name: letters, spaces, and . , ' - only, at most #{MAX_NAME_LENGTH} characters" unless clean_name.match?(NAME)
 
         code = country_code(country)
         raise ArgumentError, "country must be one of #{COUNTRIES.keys.join(', ')}" if code.nil?
@@ -81,7 +88,6 @@ module Cities
         # check; a transaction-scoped advisory lock makes them take turns.
         City.transaction do
           City.connection.execute("SELECT pg_advisory_xact_lock(hashtext('cities_create'))")
-          raise LimitReached if over_daily_limit?(creator)
           # Cities are few enough to compare in Ruby; see same_name?.
           base = clean_name.parameterize
           # A namesake in another country is a different city.
@@ -103,6 +109,10 @@ module Cities
           if (unknown = same_name.find { |c| state_name(c.region, code).nil? })
             raise ArgumentError, "'#{unknown.name}' (#{unknown.slug}) is on file with no state; set its state first"
           end
+
+          # After the duplicate checks: someone at their limit who names a
+          # city we already have is still told its slug.
+          raise LimitReached if over_daily_limit?(creator)
 
           City.create!(name: clean_name, slug: unique_slug(base, state), region: state, country: code,
                        created_by_user: creator)

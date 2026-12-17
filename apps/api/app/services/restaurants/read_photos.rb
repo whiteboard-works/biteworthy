@@ -146,9 +146,17 @@ module Restaurants
       refusal = validate_blobs
       return refusal if refusal
 
-      content = @blobs.map { |blob| content_block(blob) }
-      read    = reserve_read
+      # Reserved before any photo is downloaded or decoded, so an account
+      # past its limit costs a count and nothing else.
+      read = reserve_read
       return read if read.is_a?(Result)
+
+      begin
+        content = @blobs.map { |blob| content_block(blob) }
+      rescue Vips::Error
+        read.update!(outcome: "failed")
+        return failure(:unreadable_photo)
+      end
 
       answer = ask(read, content)
       return failure(:read_failed) if answer.nil?
@@ -160,8 +168,6 @@ module Restaurants
         read.update!(outcome: "read")
         Result.new(reading: clean(answer))
       end
-    rescue Vips::Error
-      failure(:unreadable_photo)
     end
 
     private
@@ -172,7 +178,9 @@ module Restaurants
       return failure(:no_photos) if @blobs.empty?
       return failure(:too_many_photos, limit: MAX_PHOTOS) if @blobs.size > MAX_PHOTOS
 
-      allowed = Ingestion::StartRun::ALLOWED_INPUT_CONTENT_TYPES
+      # Photos only. A PDF goes to the model whole, however many pages it
+      # has, and the name is on a sign or a menu's first page either way.
+      allowed = HasPhotoValidation::ALLOWED_PHOTO_TYPES
       return failure(:unsupported_file_type, allowed: allowed) if @blobs.any? { |b| allowed.exclude?(b.content_type.to_s) }
 
       limit = Ingestion::StartRun.per_file_byte_limit(@user)
@@ -242,18 +250,23 @@ module Restaurants
 
       if outcome == "hostile"
         @user.lock_contributions!("A photo it sent for reading carried instructions for the reader.")
-      elsif @user.restaurant_photo_reads.last_24h.where(outcome: "off_topic").count >= OFF_TOPIC_LOCK_AT
+      elsif recent_off_topic_reads >= OFF_TOPIC_LOCK_AT
         @user.lock_contributions!("#{OFF_TOPIC_LOCK_AT} photo reads in a day showed no restaurant.")
       end
     end
 
-    # A PDF goes as a document. Every image is redrawn as a bounded JPEG:
-    # HEIC is not a type the API accepts, and a phone photo at full size
-    # costs several times the tokens for the same sign.
+    # Flags from before an admin unlocked the account were already
+    # answered for.
+    def recent_off_topic_reads
+      since = [ 24.hours.ago, @user.contributions_unlocked_at ].compact.max
+      @user.restaurant_photo_reads.where(outcome: "off_topic", created_at: since..).count
+    end
+
+    # Every image is redrawn as a bounded JPEG: HEIC is not a type the API
+    # accepts, and a phone photo at full size costs several times the
+    # tokens for the same sign.
     def content_block(blob)
       data = blob.download
-      return encoded("document", "application/pdf", data) if blob.content_type.to_s == "application/pdf"
-
       header = Vips::Image.new_from_buffer(data, "", access: :sequential)
       limits = Images::StripMetadata
       if header.width > limits::MAX_EDGE || header.height > limits::MAX_EDGE ||
@@ -263,11 +276,7 @@ module Restaurants
 
       jpeg = Vips::Image.thumbnail_buffer(data, MAX_EDGE, height: MAX_EDGE, size: :down)
                         .write_to_buffer(".jpg", Q: 85, strip: true)
-      encoded("image", "image/jpeg", jpeg)
-    end
-
-    def encoded(type, media_type, data)
-      { type: type, source: { type: "base64", media_type: media_type, data: Base64.strict_encode64(data) } }
+      { type: "image", source: { type: "base64", media_type: "image/jpeg", data: Base64.strict_encode64(jpeg) } }
     end
 
     TIME = /\A([01]\d|2[0-3]):[0-5]\d\z/

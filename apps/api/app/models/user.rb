@@ -132,9 +132,6 @@ class User < ApplicationRecord
     user
   end
 
-  # OAuth-created users have a `provider` set; only ask Devise to
-  # validate their password when they're plain email/password users
-  # OR when they've explicitly set one.
   # Contributing (uploading, scanning, reading photos, adding a restaurant
   # or a city) can be taken away from one account without touching what it
   # reads: someone filtering for an allergy keeps their menus through a
@@ -155,10 +152,16 @@ class User < ApplicationRecord
   end
 
   def unlock_contributions!
-    update!(contributions_locked_at: nil, contributions_locked_reason: nil)
+    # The flags behind the lock stay on file; counting starts over from
+    # here, or the next single flag would lock the account again.
+    update!(contributions_locked_at: nil, contributions_locked_reason: nil,
+            contributions_unlocked_at: Time.current)
     self
   end
 
+  # OAuth-created users have a `provider` set; only ask Devise to
+  # validate their password when they're plain email/password users
+  # OR when they've explicitly set one.
   def password_required?
     return false if provider.present? && !encrypted_password_changed?
     super

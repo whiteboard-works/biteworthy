@@ -27,7 +27,7 @@ module Tools
       def self.perform(context:)
         counts = Restaurant.published.group(:city_id).count
         cities = City.order(:name).map do |city|
-          city.summary.merge(published_restaurants: counts[city.id] || 0)
+          city.summary_for_tools.merge(published_restaurants: counts[city.id] || 0)
         end
         ok(cities: cities)
       end

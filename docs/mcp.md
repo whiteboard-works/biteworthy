@@ -333,7 +333,8 @@ read_restaurant_photos  →  search_restaurants / list_cities (create_city if no
 ```
 
 `read_restaurant_photos` (`restaurants` domain, `audience :user`, not
-guests) takes up to six attachment ids and returns the name, street,
+guests) takes up to six photo attachment ids (no PDFs: one would go to
+the model whole) and returns the name, street,
 postal code, phone, website and hours as printed, the city we cover that
 matches the printed one (`Cities::Create.find_existing`, the comparison
 the duplicate check uses) or `covered: false`, and a `kind` per attachment
@@ -345,22 +346,30 @@ to what `create_restaurant` accepts. Nothing is created by the read, and
 the model is told to have the user confirm the name before creating.
 
 A read has its own daily counter (`RESTAURANT_PHOTO_READS_PER_USER_PER_DAY`,
-default 10; failed reads do not count) and draws on the scans' spend
+default 10; a failed read counts only if it was billed) and draws on the scans' spend
 ceiling (`Ingestion::DailySpend`). It is also where misuse is flagged. The
 reading model reports `subject`: a photo with text written to the reader
 (`instructs_reader`) locks the account's contributions at once, and a
 photo of something else (`something_else`) locks on the third in 24
 hours. **A contribution lock** (`users.contributions_locked_at`) refuses
-uploads, upload tickets, scans, photo reads, and adding a restaurant or a
-city, with the code `contributions_locked` (403 over REST); reading menus
-is untouched. Admins are never locked. `set_contribution_lock` (`users`
+uploads, upload tickets, scans, site discovery, photo reads, dish photos,
+branding, a review's photo, `clone_menu`, and adding a restaurant or a
+city, with the code `contributions_locked` (403 over REST;
+`Tools::Base.contributor!` and `reject_locked_contributor!` are the two
+spellings). Reading menus and writing a review without a photo are
+untouched. Admins are never locked. `set_contribution_lock` (`users`
 domain, admin) unlocks an account or locks one by hand, and `list_users`
-shows the lock and its reason.
+shows the lock and its reason; an unlock restarts the off-topic count
+(`contributions_unlocked_at`).
 
 `create_city` is open to signed-in users (not guests) so a photo import in
 a city we do not cover is not stuck behind an admin: `Cities::Create`
-caps a non-admin at `CITIES_PER_USER_PER_DAY` (default 2) and records
-`cities.created_by_user_id`.
+caps a non-admin at `CITIES_PER_USER_PER_DAY` (default 2), records
+`cities.created_by_user_id`, and accepts only a place-shaped name (letters,
+spaces, `. , ' -`, 40 characters). A city a user added has its name fenced
+wherever `list_cities`, `create_city` and `read_restaurant_photos` emit it
+(`City#summary_for_tools`); other tools that print a city name do not fence
+it yet.
 
 **Website-seed import** (own-site URL, including multi-location brands) is a
 separate topology workflow, generated from `Tools::Topology` like the rest:

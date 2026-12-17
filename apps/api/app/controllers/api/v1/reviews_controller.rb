@@ -20,6 +20,8 @@ module Api
       before_action :load_item,    only: [:index, :create]
       before_action :load_review,  only: [:update, :destroy, :report]
       before_action :gate_owner!,  only: [:update, :destroy]
+      # A locked account may still write a review; it may not upload with one.
+      before_action :reject_locked_contributor!, only: [:create, :update], if: -> { photo_upload?(params[:photo]) }
 
       DEFAULT_LIMIT = 20
       MAX_LIMIT     = 100
