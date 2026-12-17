@@ -16,7 +16,7 @@ export const LANDING_FAQS: readonly LandingFaqItem[] = [
   {
     question: 'How accurate is BiteWorthy?',
     answer:
-      'BiteWorthy is a planning aid, not a guarantee — dietary info can be wrong or out of date, so always confirm with the restaurant.',
+      'BiteWorthy ranks menus by taste — it reads them with AI, so ingredients can be wrong or out of date; for an allergy or a diet, ask the restaurant.',
   },
   {
     question: 'What can I scan?',

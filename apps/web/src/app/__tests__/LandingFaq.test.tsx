@@ -11,8 +11,8 @@ function parsedJsonLd(container: HTMLElement): unknown[] {
 }
 
 /**
- * WBW-204: a food-allergy tool has to answer "how accurate is this?"
- * in visible text, not only in the footer disclaimer. The FAQPage
+ * WBW-204: the landing has to answer "how accurate is this?" in
+ * visible text, not only in the footer disclaimer. The FAQPage
  * JSON-LD must repeat that same wording — a schema block that drifts
  * from what the visitor reads is the failure this test exists to catch.
  */

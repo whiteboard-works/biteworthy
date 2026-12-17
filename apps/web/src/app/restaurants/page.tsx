@@ -2,12 +2,15 @@ import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
 import { Suspense } from 'react';
 import Link from 'next/link';
+import { JsonLd, restaurantItemListJsonLd } from '../../lib/json-ld';
 import { fetchRestaurants, type RestaurantSummary } from '../../lib/restaurants';
 import { RestaurantSearch } from './_RestaurantSearch';
 import { OnboardingSuccess } from './_OnboardingSuccess';
 
 // ISR: the browse list refreshes every 5 minutes as menus are published.
 export const revalidate = 300;
+
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://bite-worthy.com';
 
 export const metadata: Metadata = {
   title: 'Restaurants — BiteWorthy',
@@ -24,6 +27,9 @@ export default async function RestaurantsPage(): Promise<ReactElement> {
 
   return (
     <main className="mx-auto max-w-5xl px-bw-6 py-bw-12">
+      {restaurants.length > 0 && (
+        <JsonLd data={restaurantItemListJsonLd({ restaurants, siteUrl: SITE_URL })} />
+      )}
       <p className="text-bite text-bw-sm font-bold uppercase tracking-[0.2em]">Browse</p>
       <h1 className="mt-bw-2 text-bw-3xl font-bold text-zinc-900">Restaurants</h1>
       <p className="mt-bw-3 max-w-2xl text-bw-base text-zinc-600">

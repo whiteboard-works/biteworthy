@@ -12,9 +12,9 @@ BiteWorthy ("scan any menu, see only what you can eat"): a pnpm 10 + Turborepo m
 
 - **Product name:** BiteWorthy (capital B and W)
 - **One-line:** Scan any menu, see only what you can eat (`README.md:3`)
-- **Pricing:** Free during the Durango beta; no paid plan in this repo. Landing copy: "Free during the Durango beta. No ads." (`apps/web/src/app/page.tsx:139`)
+- **Pricing:** Free during the Durango beta; no paid plan in this repo. Landing copy: "Free during the Durango beta. No ads." (`apps/web/src/app/page.tsx:116`)
 - **Status:** Beta, live in Durango. Web is live; mobile builds through EAS and is not yet in the stores (`README.md:84-87`)
-- **Key counts:** unverified as product-wide totals. Curated Durango diet landings: 8 slugs (`apps/web/src/lib/durango.ts:30-39`)
+- **Key counts:** unverified as product-wide totals.
 - **Canonical URL:** https://bite-worthy.com/ (`README.md:10`)
 
 Rule: any change to a fact above must update, in the same PR: (1) the whiteboardworks.com product page for this product (`whiteboard-works/home` → `<product>.html`: visible copy, meta/OG/Twitter text, JSON-LD), (2) the home page JSON-LD, FAQ and product card/modal copy (`whiteboard-works/home` → `index.html`), and (3) this product site's own JSON-LD and visible FAQ. Home is a separate repo, so open the companion home PR at the same time and link both PRs to each other. On whiteboardworks.com visible text shows the star value only, never review counts; counts may stay in JSON-LD.
