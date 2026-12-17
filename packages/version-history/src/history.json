@@ -1,5 +1,19 @@
 [
   {
+    "version": "2026.12.17.1",
+    "date": "2026-12-17",
+    "notes": [
+      "Add a restaurant from a photo on the web: on Add a restaurant, signed in, choose photos of the sign or the menu and the name, address and city fill in for you to check. If we don't cover the city yet, you can add it there."
+    ]
+  },
+  {
+    "version": "2026.12.17",
+    "date": "2026-12-17",
+    "notes": [
+      "Add a restaurant from photos alone: signed in, send the chat a photo of the storefront or the menu cover and it reads the name and address, adds the place, and scans the menu. Missing cities can be added the same way."
+    ]
+  },
+  {
     "version": "2026.12.15.2",
     "date": "2026-12-15",
     "notes": [

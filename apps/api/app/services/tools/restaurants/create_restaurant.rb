@@ -84,7 +84,7 @@ module Tools
       def self.perform(context:, name:, city_slug:, street: nil, postal_code: nil,
                        website: nil, phone: nil, hours: nil, force: false,
                        logo_attachment_id: nil, banner_attachment_id: nil)
-        user = context.user!
+        user = contributor!(context)
         logo   = logo_attachment_id.present? ? owned_upload!(logo_attachment_id, user) : nil
         banner = banner_attachment_id.present? ? owned_upload!(banner_attachment_id, user) : nil
 
@@ -135,7 +135,7 @@ module Tools
       rescue ArgumentError => e
         raise Errors::InvalidArgument, e.message
       rescue ::Restaurants::Create::UnknownCity => e
-        raise Errors::InvalidArgument, "#{e.message}. Check list_cities; an admin can add a missing city with create_city."
+        raise Errors::InvalidArgument, "#{e.message}. Check list_cities; add a city we do not cover with create_city."
       end
     end
   end

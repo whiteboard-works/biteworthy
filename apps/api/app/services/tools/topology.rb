@@ -24,13 +24,14 @@ module Tools
       history:   "The caller's own visits and saves. Private.",
       ingestion: "Turn a photo, URL, or pasted menu into staged dishes, then verify them. " \
                  "discover_restaurant_site lists own-site menu and location candidates first.",
-      restaurants: "Add a restaurant we do not have. Admins also add cities, and edit and verify restaurants.",
+      restaurants: "Add a restaurant we do not have, from its name or from photos of it, and the city it is in. " \
+                   "Admins also edit and verify restaurants.",
       structure: "Menus, sections, address, and hours. Admin.",
       items:     "Deep-edit one live dish. Admin.",
       photos:    "Put the user's photo on a dish: a moderator reviews it, or an owner or admin sets it directly.",
       taxonomy:  "The ingredient and tag trees the filter reads. Admin.",
       moderation: "The review and diner dish-photo queues. Admin.",
-      users:     "The roster and who is an admin. Admin.",
+      users:     "The roster, who is an admin, and whose contributions are locked. Admin.",
       admin:     "Restaurant curation workflow: find, create, update restaurants, scan menus, accept items, edit published items. Admin."
     }.freeze
 
@@ -74,6 +75,22 @@ module Tools
               "uploads goes on create_restaurant, or on set_restaurant_branding while the " \
               "restaurant is still their draft. For a homepage URL with more than one " \
               "location, use \"Import a restaurant from its website\" instead."
+      },
+      {
+        name: "Add a restaurant from photos",
+        audience: :user,
+        arguments: %i[restaurant],
+        steps: %w[
+          read_restaurant_photos search_restaurants list_cities create_city create_restaurant
+          start_menu_scan get_scan_status list_staged_items accept_staged_items
+        ],
+        note: "For photos of a place whose name the user has not given. read_restaurant_photos " \
+              "is the only tool that sees what an image shows; it returns the name, address, " \
+              "and hours as printed, and which attachment is the menu. Show the user what was " \
+              "read and let them confirm it before creating anything. create_city only when " \
+              "the city is not in list_cities and the user confirmed it. Scan the attachments " \
+              "marked menu. Only photos of a restaurant: other reads are flagged, and repeated " \
+              "flags lock the account's uploads."
       },
       {
         name: "Import a restaurant from its website",
@@ -162,10 +179,13 @@ module Tools
       {
         name: "Moderate",
         audience: :admin,
-        steps: %w[list_moderation_queue moderate_review list_photo_submissions moderate_photo_submission list_users set_user_role],
+        steps: %w[list_moderation_queue moderate_review list_photo_submissions moderate_photo_submission list_users
+                  set_user_role set_contribution_lock],
         note: "Flagged is not guilty; the heuristic trips on any URL. Hiding is reversible " \
               "and recorded; only an author can delete their own review. Diner dish photos " \
-              "are unpublished until approve_and_set copies them onto the dish."
+              "are unpublished until approve_and_set copies them onto the dish. An account " \
+              "whose photo reads were flagged cannot upload, scan, or add places until " \
+              "set_contribution_lock unlocks it."
       }
     ].freeze
 

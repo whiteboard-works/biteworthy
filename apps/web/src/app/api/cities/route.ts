@@ -7,7 +7,8 @@
  * own edge headers — rather than cross-origin straight at Rails, which
  * would depend on CORS and be throttled as the Next server.
  */
-import { NextResponse } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
+import { proxyAuthed } from '../../../lib/api-proxy';
 import { API_BASE } from '../../../lib/api-base';
 import { edgeHeaders } from '../../../lib/edge-headers';
 
@@ -24,4 +25,12 @@ export async function GET() {
       'Cache-Control': 'private, no-store',
     },
   });
+}
+
+/**
+ * `POST /api/cities` — a signed-in person adds the city they are in.
+ * Not for guests; the API caps it per account per day.
+ */
+export async function POST(request: NextRequest) {
+  return proxyAuthed('/api/v1/cities', { method: 'POST', body: await request.text() });
 }

@@ -29,6 +29,7 @@ module Api
 
       skip_before_action :authenticate_user!, only: :create
       before_action :authenticate_uploader!, only: :create
+      before_action :reject_locked_contributor!, only: %i[create ticket]
 
       def create
         file = params[:file]

@@ -88,7 +88,12 @@ Rails.application.routes.draw do
       get "/cities/:city_slug/restaurants",
           to: "city_restaurants#index",
           as: :city_restaurants_ranking
-      resources :cities, only: [:index]
+      # :create is a signed-in person adding the city they are in; the
+      # admin namespace keeps its own uncapped door.
+      resources :cities, only: [:index, :create]
+      # Reads who a restaurant is off uploaded photos, so the "add a
+      # restaurant" form can start from a photo of the sign or the menu.
+      resources :restaurant_photo_reads, only: [:create]
       # Phase 6.2 — :create is the community "scan a new restaurant"
       # entrypoint (authenticated; pg_trgm dedup guard inside).
       resources :restaurants, only: [:index, :show, :create] do

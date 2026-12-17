@@ -12,6 +12,11 @@ The v2 data model lives in `apps/api/db/migrate/`. This is a 60-second tour.
   (`POST /api/v1/auth/guest`): it has a placeholder `.invalid` email, can
   only add a restaurant, upload, and scan a restaurant it added
   (`allow_guest` in the controllers), and has its own scan quotas in `Ingestion::StartRun`.
+  `contributions_locked_at` / `contributions_locked_reason` /
+  `contributions_unlocked_at` take away
+  contributing (uploads, scans, photo reads, adding a restaurant or city)
+  without touching what the account reads; set when photo reads are
+  flagged, cleared by an admin with `set_contribution_lock`.
 - `user_profiles` — one per user. `avoid_ingredient_ids[]`,
   `avoid_tag_ids[]`, `prefer_tag_ids[]`, plus `strictness` enum and
   `home_city_id` (nullable FK to `cities`, nullified on delete — the
@@ -116,6 +121,13 @@ and you must ship a migration widening the constraint in the same PR**.
 - `ingestion_items` — staged items waiting on contributor decisions
   (`pending | accepted | rejected | edited`). `addons_payload` holds
   nested add-on/upsell lines (`{name, price_cents, source}`).
+- `restaurant_photo_reads` — one row per vision call that read a
+  restaurant's identity off photos (`Restaurants::ReadPhotos`): `outcome`
+  (`pending | read | off_topic | hostile | failed`), `model`,
+  `api_cost_cents`. No photo and nothing that was read is stored. It is the
+  per-user daily counter, part of the daily spend ceiling
+  (`Ingestion::DailySpend`), and the record of a flag; deleting the user
+  nulls `user_id`, never the row.
 - `jev_observations` — one row per Jev call, live (`cuisine`) or shadow (`hidden_wheat_shadow`): polymorphic subject (run or restaurant), outcome, latency, tokens, `agree`, bounded `details`. The trial ledger that outlives a deploy; deleting the owner nulls `subject`, never the row, so the dashboard's history keeps the spend.
 
 ## The filter (Phase 3 punchline)

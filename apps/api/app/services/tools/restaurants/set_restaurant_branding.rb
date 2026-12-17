@@ -74,7 +74,7 @@ module Tools
 
       def self.perform(context:, restaurant:, logo_attachment_id: nil, banner_attachment_id: nil,
                        remove_logo: false, remove_banner: false, logo_crop: nil, banner_crop: nil)
-        user   = context.user!
+        user   = contributor!(context)
         record = Restaurant.kept.find_by_id_or_slug!(restaurant)
         ::Restaurants::Branding.authorize!(user, record)
 

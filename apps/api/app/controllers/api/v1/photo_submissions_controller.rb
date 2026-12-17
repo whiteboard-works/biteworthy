@@ -12,6 +12,7 @@ module Api
     # toward the daily limit. An admin's upload is the exception: it is
     # approved onto the dish on create (see DishPhotos::Submit).
     class PhotoSubmissionsController < BaseController
+      before_action :reject_locked_contributor!, only: [ :create ]
       before_action :load_item, only: [ :create ]
       before_action :load_own_submission, only: [ :destroy ]
 

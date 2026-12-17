@@ -100,17 +100,17 @@ RSpec.describe Tools::Registry do
     end
 
     # Restaurants is mixed too: anyone signed in can add a missing place
-    # or (as its verified owner) brand one, only an admin can edit one
-    # that exists or add a city.
-    it "keeps create_restaurant, clone_menu, set_restaurant_branding, and inspect_image at :user in the restaurants domain" do
+    # (and the city it is in) or, as its verified owner, brand one; only
+    # an admin can edit one that exists.
+    it "keeps adding a place at :user and editing one at :admin in the restaurants domain" do
       by_audience = described_class::DOMAINS.fetch(:restaurants)
                                             .map { |name| Tools.const_get(name) }
                                             .group_by(&:audience)
 
-      expect(by_audience[:user].map(&:name_value)).to eq(%w[create_restaurant clone_menu set_restaurant_branding inspect_image])
-      expect(by_audience[:admin].map(&:name_value)).to contain_exactly(
-        "create_city", "edit_restaurant", "confirm_restaurant_data"
+      expect(by_audience[:user].map(&:name_value)).to eq(
+        %w[read_restaurant_photos create_city create_restaurant clone_menu set_restaurant_branding inspect_image]
       )
+      expect(by_audience[:admin].map(&:name_value)).to contain_exactly("edit_restaurant", "confirm_restaurant_data")
     end
 
     # Items is mixed: human verification is user-level (anyone can verify),

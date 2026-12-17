@@ -161,6 +161,13 @@ RSpec.describe "restaurants", type: :request do
         end
       end
 
+      response(403, "the account's contributions are locked (code: contributions_locked)") do
+        schema "$ref" => "#/components/schemas/ScanError"
+        let(:Authorization) { bearer_for(create(:user, contributions_locked_at: Time.current, contributions_locked_reason: "flagged")) }
+        let(:body) { { name: "Red Iguana", city_slug: "salt-lake-city" } }
+        run_test! { |response| expect(response.parsed_body["code"]).to eq("contributions_locked") }
+      end
+
       response(401, "not signed in") do
         let(:Authorization) { "Bearer invalid" }
         let(:body) { { name: "Red Iguana", city_slug: "salt-lake-city" } }

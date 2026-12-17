@@ -46,6 +46,15 @@ RSpec.describe "attachments", type: :request do
         run_test!
       end
 
+      response(403, "the account's contributions are locked (code: contributions_locked)") do
+        schema "$ref" => "#/components/schemas/ScanError"
+        let(:account) { create(:user, contributions_locked_at: Time.current, contributions_locked_reason: "flagged") }
+        let(:file) do
+          Rack::Test::UploadedFile.new(Rails.root.join("spec/fixtures/files/clean-photo.jpg"), "image/jpeg")
+        end
+        run_test! { |response| expect(response.parsed_body["code"]).to eq("contributions_locked") }
+      end
+
       response(401, "neither a valid bearer token nor a valid ticket") do
         let(:Authorization) { "" }
         let(:file) do
@@ -68,6 +77,12 @@ RSpec.describe "attachments", type: :request do
       response(201, "a ticket") do
         schema "$ref" => "#/components/schemas/UploadTicket"
         run_test!
+      end
+
+      response(403, "the account's contributions are locked (code: contributions_locked)") do
+        schema "$ref" => "#/components/schemas/ScanError"
+        let(:account) { create(:user, contributions_locked_at: Time.current, contributions_locked_reason: "flagged") }
+        run_test! { |response| expect(response.parsed_body["code"]).to eq("contributions_locked") }
       end
 
       response(401, "missing or invalid bearer token") do

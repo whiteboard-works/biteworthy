@@ -17,6 +17,7 @@ module Api
         "unauthorized"         => :unauthorized,
         "forbidden"            => :forbidden,
         "forbidden_restaurant" => :forbidden,
+        "contributions_locked" => :forbidden,
         "not_found"            => :not_found,
         "quota_exceeded"       => :too_many_requests,
         "guest_quota_exceeded" => :too_many_requests,
