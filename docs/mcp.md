@@ -371,6 +371,12 @@ wherever `list_cities`, `create_city` and `read_restaurant_photos` emit it
 (`City#summary_for_tools`); other tools that print a city name do not fence
 it yet.
 
+The web form reaches the same reading without the chat: `POST
+/api/v1/restaurant_photo_reads` calls `Restaurants::ReadPhotos` directly and
+returns plain text for a person to confirm, and `POST /api/v1/cities` is the
+REST twin of `create_city`. Quotas, flags and the lock are shared because
+they live in the services, not the tool.
+
 **Website-seed import** (own-site URL, including multi-location brands) is a
 separate topology workflow, generated from `Tools::Topology` like the rest:
 

@@ -83,11 +83,8 @@ module Tools
         user = contributor!(context)
         raise Errors::Forbidden, "Sign up to add a restaurant from photos." if user.guest?
 
-        ids   = Array(attachment_ids).map(&:to_s).reject(&:blank?).uniq
-        blobs = ids.filter_map { |id| owned_blob(id, user) }
-        # A read of some of what was asked would label photos the model
-        # cannot line up with the ids it sent.
-        return failure(:no_photos) if blobs.size != ids.size || blobs.empty?
+        ids, blobs = ::Restaurants::ReadPhotos.owned_blobs(attachment_ids, user)
+        return failure(:no_photos) if blobs.nil?
 
         result = ::Restaurants::ReadPhotos.call(user: user, blobs: blobs)
         return failure(result.error, result.detail) unless result.ok?
@@ -109,11 +106,6 @@ module Tools
         )
       end
 
-      def self.owned_blob(id, user)
-        blob = ActiveStorage::Blob.find_signed(id)
-        blob if blob && blob.metadata["uploaded_by_user_id"].to_s == user.id.to_s
-      end
-
       def self.city_payload(reading)
         printed = { name: untrusted(reading[:city]), region: untrusted(reading[:region]),
                     country: untrusted(reading[:country]) }
@@ -133,7 +125,7 @@ module Tools
       def self.failure(code, detail = nil)
         error(ERROR_MESSAGES.fetch(code, "The photos could not be read."), code: code.to_s, **(detail || {}))
       end
-      private_class_method :owned_blob, :city_payload, :failure
+      private_class_method :city_payload, :failure
     end
   end
 end

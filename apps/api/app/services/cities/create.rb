@@ -124,17 +124,33 @@ module Cities
       # finds Salt Lake City. nil when nothing matches or more than one
       # does: guessing would file a restaurant under the wrong city.
       def find_existing(name:, region: nil, country: nil)
-        return nil if name.to_s.parameterize.blank?
+        matches = matching(name: name, region: region, country: country)
+        matches.one? ? matches.first : nil
+      end
+
+      # Whether a printed city names more than one city we cover
+      # ("Springfield" with no state). Not the same as not covering it:
+      # the person has to say which, and adding another would be wrong.
+      def ambiguous?(name:, region: nil, country: nil)
+        matching(name: name, region: region, country: country).many?
+      end
+
+      def matching(name:, region:, country:)
+        return [] if name.to_s.parameterize.blank?
 
         code = country_code(country)
-        return nil if code.nil?
+        return [] if code.nil?
+
+        state = state_name(region, code)
+        # A region we cannot place ("Dgo." read as a US state) is not the
+        # same as no region: matching on the name alone would file a
+        # restaurant in Durango, Mexico under Durango, Colorado.
+        return [] if region.to_s.strip.present? && state.nil?
 
         matches = City.order(:created_at).select do |c|
           c.country.to_s.strip.upcase == code && same_name?(c.name, name.to_s.strip)
         end
-        state = state_name(region, code)
-        matches = matches.select { |c| state_name(c.region, code) == state } if state
-        matches.one? ? matches.first : nil
+        state ? matches.select { |c| state_name(c.region, code) == state } : matches
       end
 
       def over_daily_limit?(creator)

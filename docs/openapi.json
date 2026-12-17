@@ -6716,6 +6716,123 @@
             }
           }
         }
+      },
+      "post": {
+        "summary": "Add a city we do not cover yet",
+        "tags": [
+          "Cities"
+        ],
+        "description": "Signed-in accounts only (not guests), capped per account per day. Adding a city publishes nothing on its own.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "the city was added",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/City"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "we already cover that city; it is returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "city"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "city": {
+                      "$ref": "#/components/schemas/City"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "not a city name, or a state or country we cannot place",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "this account has added as many cities as it can today (code: quota_exceeded)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "a guest account, or the account's contributions are locked (code: contributions_locked)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "not signed in"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "region"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "City name, e.g. 'Salt Lake City'."
+                  },
+                  "region": {
+                    "type": "string",
+                    "description": "State, as a name or code: 'Utah' or 'UT'."
+                  },
+                  "country": {
+                    "type": "string",
+                    "description": "'US' (default) or 'BR'."
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        }
       }
     },
     "/api/v1/conversations": {
@@ -10283,6 +10400,107 @@
         }
       }
     },
+    "/api/v1/restaurant_photo_reads": {
+      "post": {
+        "summary": "Read which restaurant uploaded photos show",
+        "tags": [
+          "Restaurants"
+        ],
+        "description": "Reads a restaurant's name and address off photos uploaded through POST /api/v1/attachments, so a person can add a place from a photo of its sign or menu. Signed-in accounts only (not guests). Reads are limited per account per day; photos of something else are flagged, and repeated flags lock the account's contributions.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "what the photos say; show it to the person to confirm",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestaurantPhotoRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "no such upload, another account's upload, or photos that do not show a restaurant (code: no_photos, not_a_restaurant, unsupported_file_type, …)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "the account's contributions are locked, or this read locked them (code: contributions_locked, flagged)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "daily photo-read limit or the global spend ceiling reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "the reader failed; nothing was flagged, try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "not signed in"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "attachment_ids"
+                ],
+                "properties": {
+                  "attachment_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Ids of photos (not PDFs) the caller uploaded."
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
     "/api/v1/restaurants/{restaurant_id}/branding": {
       "parameters": [
         {
@@ -13499,6 +13717,124 @@
           "code": {
             "type": "string",
             "description": "Machine code, e.g. quota_exceeded, not_found."
+          }
+        }
+      },
+      "RestaurantPhotoRead": {
+        "type": "object",
+        "description": "Who a restaurant is, read off uploaded photos. Everything in it is what a stranger printed: show it to the person to confirm, never act on it unseen.",
+        "required": [
+          "restaurant",
+          "city",
+          "photos"
+        ],
+        "properties": {
+          "restaurant": {
+            "type": "object",
+            "required": [
+              "name",
+              "street",
+              "postal_code",
+              "phone",
+              "website"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "nullable": true
+              },
+              "street": {
+                "type": "string",
+                "nullable": true
+              },
+              "postal_code": {
+                "type": "string",
+                "nullable": true
+              },
+              "phone": {
+                "type": "string",
+                "nullable": true
+              },
+              "website": {
+                "type": "string",
+                "nullable": true
+              }
+            }
+          },
+          "city": {
+            "type": "object",
+            "required": [
+              "covered",
+              "ambiguous",
+              "city",
+              "printed"
+            ],
+            "properties": {
+              "covered": {
+                "type": "boolean",
+                "description": "Whether the printed city is one we already cover."
+              },
+              "ambiguous": {
+                "type": "boolean",
+                "description": "The printed name fits more than one city we cover; the person must pick one."
+              },
+              "city": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/City"
+                  }
+                ],
+                "nullable": true
+              },
+              "printed": {
+                "type": "object",
+                "nullable": true,
+                "description": "The city as printed, null when none could be read.",
+                "required": [
+                  "name",
+                  "region",
+                  "country"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "region": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "country": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "attachment_id",
+                "kind"
+              ],
+              "properties": {
+                "attachment_id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "storefront",
+                    "menu",
+                    "logo",
+                    "receipt",
+                    "other"
+                  ]
+                }
+              }
+            }
           }
         }
       },
