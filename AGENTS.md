@@ -8,6 +8,18 @@ Rules for every coding agent in this repository. This file is always loaded; ope
 
 BiteWorthy ("scan any menu, see only what you can eat"): a pnpm 10 + Turborepo monorepo on Node 22. `apps/api` is Rails 8.1 on Ruby 3.3.14 and Postgres 16, its own Bundler tree outside the pnpm workspace; `apps/web` is Next.js 16 (port 3001, Vercel); `apps/mobile` is Expo SDK 56 (EAS); `packages/` holds `api-types`, `filter-engine`, `analytics`, `ui-tokens`, `eslint-config`, and `version-history`. `_legacy/` is the frozen 2020 Rails 4.2 app.
 
+## Source of truth
+
+- **Product name:** BiteWorthy (capital B and W)
+- **One-line:** Scan any menu, see only what you can eat (`README.md:3`)
+- **Pricing:** Free during the Durango beta; no paid plan in this repo. Landing copy: "Free during the Durango beta. No ads." (`apps/web/src/app/page.tsx:116`)
+- **Status:** Beta, live in Durango. Web is live; mobile builds through EAS and is not yet in the stores (`README.md:84-87`)
+- **Key counts:** unverified as product-wide totals.
+- **Canonical URL:** https://bite-worthy.com/ (`README.md:10`)
+
+Rule: any change to a fact above must update, in the same PR: (1) the whiteboardworks.com product page for this product (`whiteboard-works/home` → `<product>.html`: visible copy, meta/OG/Twitter text, JSON-LD), (2) the home page JSON-LD, FAQ and product card/modal copy (`whiteboard-works/home` → `index.html`), and (3) this product site's own JSON-LD and visible FAQ. Home is a separate repo, so open the companion home PR at the same time and link both PRs to each other. On whiteboardworks.com visible text shows the star value only, never review counts; counts may stay in JSON-LD.
+
+
 ## Commands
 
 `ci-js.yml` builds `@biteworthy/web` (typed routes), then runs the root scripts; `ci-api.yml` runs `bin/rspec`, Brakeman, and RuboCop from `apps/api/` on `ubuntu-24.04` (pinned when setup-ruby had no prebuilt Ruby 3.3.6 for `ubuntu-latest` / 26.04), all blocking.
