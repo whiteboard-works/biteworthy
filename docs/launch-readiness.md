@@ -19,6 +19,17 @@ Numbered roughly in dependency order. Each step lists what it unlocks.
 
 **Unlocks:** every API-dependent flow. All live: `https://api.bite-worthy.com/up` returns 200 and merges touching `apps/api/**` deploy themselves.
 
+**The box is not stateless any more.** Since 2026-12-02 it also runs Lantern
+(lanternplayer.com, the `yoto-lantern` repo), moved here to save the cost of a
+second server. Lantern's SQLite database (the `deploy_lantern-data` Docker
+volume) and its nightly backups (`/opt/lantern/deploy/backups`) exist only on
+this box. Before rebuilding or deleting it, copy those and `/opt/lantern/.env`
+off, then follow "Move it to another server" in yoto-lantern's
+`docs/DEPLOY.md`. `kamal-proxy` routes both hosts, and Lantern's route lives
+only in the `kamal-proxy-config` volume: removing that volume takes
+lanternplayer.com down until Lantern's next deploy. Lantern's CI deploy key
+(`lantern-github-deploy`) is in root's `authorized_keys`.
+
 Kept as the runbook for rebuilding the box:
 
 ```bash
@@ -155,7 +166,7 @@ Recorded: `apps/api/spec/cassettes/extract_menu_job/` replays in CI. Kept as the
 
 ### 6. Seed Durango restaurants — ✅ **DONE** (the seed run's fixes landed 2026-10-05 as #765)
 
-**Unlocks:** real restaurants on `bite-worthy.com` and `/durango/[diet]`. Durango is seeded and published (the seed run's pipeline fixes landed as #765). Growth is per city now: see *Multi-city* in `roadmap.md`. Kept as the run book for the next city.
+**Unlocks:** real restaurants on `bite-worthy.com` (the `/durango/[diet]` pages were removed 2026-12-15). Durango is seeded and published (the seed run's pipeline fixes landed as #765). Growth is per city now: see *Multi-city* in `roadmap.md`. Kept as the run book for the next city.
 
 - Research + populate `docs/seeds/durango.csv` (gitignored). Columns documented in `docs/seeds/durango.csv.example`. Find each restaurant's menu URL (PDF or web) — independent restaurants only, no chains.
 - Confirm Anthropic billing tier covers ~$15 (~$0.50 × 30).

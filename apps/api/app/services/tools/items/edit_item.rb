@@ -54,7 +54,7 @@ module Tools
               properties: {
                 size:        { type: "string", description: "e.g. 'Large'. Optional." },
                 price_cents: { type: "integer", description: "Whole cents. Omit for 'market price'." },
-                currency:    { type: "string", description: "Defaults to USD." }
+                currency:    { type: "string", description: "ISO 4217 code. Defaults to the restaurant's local currency." }
               }
             }
           },

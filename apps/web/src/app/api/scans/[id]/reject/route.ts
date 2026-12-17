@@ -6,5 +6,6 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   return proxyAuthed(`/api/v1/scans/${encodeURIComponent(id)}/reject`, {
     method: 'POST',
     body: await request.text(),
+    guest: true,
   });
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { formatPrice } from '@biteworthy/filter-engine';
 import {
   itemEditErrorCopy,
   updateAdminItem,
@@ -38,10 +39,11 @@ import {
 type ItemStatus = NonNullable<AdminItemEdits['status']>;
 const ITEM_STATUSES: readonly ItemStatus[] = ['draft', 'published', 'removed'];
 
-const STATUS_TONES: Record<string, BadgeTone> = {
-  draft: 'muted',
-  published: 'ok',
-  removed: 'danger',
+/** The select is the row's only status cue, so off-menu states stand out. */
+const STATUS_SELECT_TONES: Record<string, string> = {
+  draft: 'border-zinc-300 text-zinc-500',
+  published: 'border-zinc-300',
+  removed: 'border-danger/40 text-danger',
 };
 
 const CONFIDENCE_TONES: Record<string, BadgeTone> = {
@@ -140,12 +142,13 @@ export function AdminItemRowEditor({
     setBaseline(null);
   };
 
-  const price = item.variants?.[0]?.price_cents;
+  const firstVariant = item.variants?.[0];
+  const price = firstVariant?.price_cents;
   const section = sections?.find((s) => s.id === item.menu_section_id);
   const menuLabel = section ? `${section.menuName} · ${section.name}` : 'Unsectioned';
 
   return (
-    <li
+    <div
       data-testid={`admin-item-${item.id}`}
       className="rounded-bw-lg border border-zinc-200 bg-white p-bw-3"
     >
@@ -155,7 +158,9 @@ export function AdminItemRowEditor({
             <p className="font-semibold text-zinc-900">
               {item.name}
               {price != null && (
-                <span className="ml-bw-2 font-normal text-zinc-500">${(price / 100).toFixed(2)}</span>
+                <span className="ml-bw-2 font-normal text-zinc-500">
+                  {formatPrice(price, firstVariant?.currency || 'USD')}
+                </span>
               )}
             </p>
             <p className="text-bw-xs font-medium text-zinc-600 bg-zinc-100 rounded px-bw-1.5 py-bw-0.5">
@@ -170,12 +175,11 @@ export function AdminItemRowEditor({
             {item.description && <> · {item.description}</>}
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-bw-2 text-bw-sm">
+        <div className="flex min-w-0 flex-wrap items-center gap-bw-2 text-bw-sm">
           <StatusBadge
             label={item.confidence}
             tone={CONFIDENCE_TONES[item.confidence] ?? 'muted'}
           />
-          <StatusBadge label={item.status} tone={STATUS_TONES[item.status] ?? 'muted'} />
           <button
             type="button"
             onClick={() => (draft ? closeEditor() : openEditor())}
@@ -186,11 +190,13 @@ export function AdminItemRowEditor({
             {draft ? 'Close' : 'Edit'}
           </button>
           <select
-            value={pendingRemoval ? 'removed' : item.status}
+            value={item.status}
             onChange={(e) => onSelect(e.target.value)}
             disabled={busy || deleting}
             data-testid={`admin-item-status-${item.id}`}
-            className="rounded-bw-md border border-zinc-300 px-bw-2 py-bw-1 disabled:opacity-50"
+            className={`rounded-bw-md border px-bw-2 py-bw-1 disabled:opacity-50 ${
+              STATUS_SELECT_TONES[item.status] ?? 'border-zinc-300'
+            }`}
           >
             {ITEM_STATUSES.map((s) => (
               <option key={s} value={s}>
@@ -250,6 +256,6 @@ export function AdminItemRowEditor({
           {error}
         </p>
       )}
-    </li>
+    </div>
   );
 }

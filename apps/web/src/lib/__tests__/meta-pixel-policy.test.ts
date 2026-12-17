@@ -13,7 +13,7 @@ const RESTAURANT = '/restaurants/usa/colorado/durango/himalayan-kitchen';
 
 describe('metaPixelPathAllowed', () => {
   it('allows public marketing, browsing, and sign-up pages', () => {
-    for (const path of ['/', '/signup', '/story', '/durango', '/restaurants', '/restaurants/usa']) {
+    for (const path of ['/', '/signup', '/story', '/restaurants', '/restaurants/usa']) {
       expect(metaPixelPathAllowed(path)).toBe(true);
     }
     expect(metaPixelPathAllowed(RESTAURANT)).toBe(true);

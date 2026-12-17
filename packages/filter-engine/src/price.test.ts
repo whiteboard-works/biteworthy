@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatPriceRange } from './price';
+import { formatPrice, formatPriceRange } from './price';
 
 /**
  * The price chip on dish cards. Diners read it to decide whether to
@@ -88,5 +88,35 @@ describe('formatPriceRange', () => {
 
   it('falls back to the raw code for a currency the runtime does not know', () => {
     expect(formatPriceRange([{ size: null, price_cents: 1250, currency: 'zz' }])).toBe('12.50 ZZ');
+  });
+});
+
+/** One amount, as admin and scan-review screens list each size. */
+describe('formatPrice', () => {
+  it('keeps the minor units so every size reads alike', () => {
+    expect(formatPrice(400, 'USD')).toBe('$4.00');
+  });
+
+  it('prices a Brazilian menu in reais, not dollars', () => {
+    expect(formatPrice(2490, 'BRL')).toBe('R$24.90');
+  });
+
+  it('shows yen without a fraction', () => {
+    expect(formatPrice(1200, 'JPY')).toBe('¥1,200');
+  });
+
+  // An older API build sends no currency; the review screen must still render.
+  it('treats a missing currency as USD', () => {
+    expect(formatPrice(450, undefined)).toBe('$4.50');
+  });
+
+  it('shows the bare code for a currency with no symbol', () => {
+    expect(formatPrice(1250, 'XQQ')).toBe('XQQ\u00a012.50');
+  });
+});
+
+describe('formatPriceRange in reais', () => {
+  it('uses the real symbol for BRL', () => {
+    expect(formatPriceRange([{ size: null, price_cents: 2490, currency: 'BRL' }])).toBe('R$24.90');
   });
 });

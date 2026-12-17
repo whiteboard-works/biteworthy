@@ -200,6 +200,36 @@ describe('fetchRestaurantItemsClient', () => {
     }
   });
 
+  // Diners are saved on an account. Without a session the API answers
+  // `?diners=` with a 401, so an anonymous refetch must not carry one.
+  it("sends who's eating through the proxy, and never anonymously", async () => {
+    const signedIn = fakeFetch(200, itemsPayload);
+    await fetchRestaurantItemsClient('cream-bean-berry-1', {
+      fetchImpl: signedIn,
+      signedIn: true,
+      diners: 'me,d-max',
+    });
+    expect(String(signedIn.mock.calls[0]![0])).toBe(
+      '/api/restaurants/cream-bean-berry-1/items?diners=me%2Cd-max',
+    );
+
+    const anonymous = fakeFetch(200, itemsPayload);
+    await fetchRestaurantItemsClient('cream-bean-berry-1', {
+      fetchImpl: anonymous,
+      diners: 'me,d-max',
+    });
+    expect(String(anonymous.mock.calls[0]![0])).not.toContain('diners');
+  });
+
+  // The menu page tells "a picked diner was deleted" (404) apart from any
+  // other failed refetch by the status.
+  it('keeps the status on a refused refetch', async () => {
+    const fetchImpl = fakeFetch(404, { error: "Couldn't find Diner d-max" });
+    await expect(
+      fetchRestaurantItemsClient('cream-bean-berry-1', { fetchImpl, signedIn: true }),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
   // The proxy relays with `new NextResponse(body, { status })`, which has
   // no statusText — echoing it rendered "Could not refresh items — 404 ".
   it('surfaces the upstream error message rather than an empty statusText', async () => {

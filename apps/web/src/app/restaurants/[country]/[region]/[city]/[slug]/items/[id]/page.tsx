@@ -12,11 +12,12 @@ import { fetchReviewsServer, type ReviewsResponse } from '../../../../../../../.
 import { getServerJwt, getServerUserId } from '../../../../../../../../lib/server-auth';
 import { edgeHeaders } from '../../../../../../../../lib/edge-headers';
 import { toQueryString } from '../../../../../../../../lib/query-string';
-import { isCanonicalPath } from '../../../../../../../../lib/restaurant-path';
+import { locationRedirectKind } from '../../../../../../../../lib/restaurant-path';
 import FavoriteDishButton from './_FavoriteDishButton';
 import DetectedIngredients from './_DetectedIngredients';
 import { DishPhotoOffer } from './_DishPhotoOffer';
 import { ReviewsClient } from './ReviewsClient';
+import { HiddenReasonChip } from '../../SectionList';
 import { SuggestFixClient } from './SuggestFixClient';
 
 /**
@@ -29,7 +30,11 @@ import { SuggestFixClient } from './SuggestFixClient';
  * static parts.
  */
 type Params = { country: string; region: string; city: string; slug: string; id: string };
-type Search = { profile?: string | string[]; strictness?: string | string[]; addPhoto?: string | string[] };
+type Search = {
+  profile?: string | string[];
+  strictness?: string | string[];
+  addPhoto?: string | string[];
+};
 
 const STRICTNESS: readonly Strictness[] = ['relaxed', 'balanced', 'strict'];
 function parseStrictness(raw: string | string[] | undefined): Strictness | null {
@@ -51,29 +56,30 @@ export default async function ItemDetailPage({
   const { profile, strictness: rawStrictness, addPhoto: rawAddPhoto } = search;
   const presetSlug = (Array.isArray(profile) ? profile[0] : profile) ?? null;
   const addPhoto = (Array.isArray(rawAddPhoto) ? rawAddPhoto[0] : rawAddPhoto) === '1';
-  // The chat's results pane links here under the strictness the assistant
-  // read the menu with; the server decides status under the same one.
-  const strictness = parseStrictness(rawStrictness);
-
   // The JWT lets fetchItem populate `favorited` for the save button;
   // anonymous callers still render (favorited defaults false, button hidden).
   const jwt = await getServerJwt();
   const edge = await edgeHeaders();
+  // The chat's results pane links here under the strictness the assistant
+  // filtered with, so the dish reads the same as it did there.
+  const strictness = parseStrictness(rawStrictness);
+  const itemOpts = { jwt: jwt ?? undefined, presetSlug, strictness, edgeHeaders: edge };
   const [restaurant, item, initialReviews, currentUserId] = await Promise.all([
     fetchRestaurant(slug, { edgeHeaders: edge }).catch(() => null),
-    fetchItem(slug, id, { jwt: jwt ?? undefined, presetSlug, strictness, edgeHeaders: edge }).catch(
-      () => null,
-    ),
+    fetchItem(slug, id, itemOpts).catch(() => null),
     fetchReviewsServer(id, edge).catch(() => null),
     getServerUserId(),
   ]);
 
   if (!restaurant || !item) notFound();
 
-  // Same rule as the menu page: a stale location in the URL 301s to the
-  // canonical one, so a dish has one indexable address.
-  if (!isCanonicalPath(restaurant.web_path, { country, region, city, slug })) {
-    permanentRedirect(`${restaurant.web_path}/items/${id}${toQueryString(search)}` as Route);
+  // Same rule as the menu page: a stale location in the URL redirects
+  // to the canonical one, so a dish has one indexable address.
+  const locationKind = locationRedirectKind(restaurant.web_path, { country, region, city, slug });
+  if (locationKind) {
+    const target = `${restaurant.web_path}/items/${id}${toQueryString(search)}` as Route;
+    if (locationKind === 'temporary') redirect(target);
+    permanentRedirect(target);
   }
 
   if (addPhoto && currentUserId == null) {
@@ -122,6 +128,21 @@ function Page({
         </Link>
       </p>
       <h1 className="mt-bw-2 text-bw-3xl font-bold">{item.name}</h1>
+      {/* The server's verdict, as on the menu. */}
+      {item.status === 'hidden' && (
+        <div
+          role="note"
+          data-testid="dish-hidden-verdict"
+          className="mt-bw-3 rounded-bw-md border border-warn/40 bg-warn/10 p-bw-3 text-bw-sm text-zinc-800"
+        >
+          <strong>Hidden for you.</strong>
+          <div className="mt-bw-2 flex flex-wrap gap-bw-1">
+            {item.reasons.map((reason, idx) => (
+              <HiddenReasonChip key={idx} reason={reason} />
+            ))}
+          </div>
+        </div>
+      )}
       {item.description && <p className="mt-bw-2 text-bw-base text-zinc-700">{item.description}</p>}
 
       {photoSrc && (

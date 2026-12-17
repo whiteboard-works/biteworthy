@@ -55,11 +55,14 @@ describe('GET /api/restaurants/:slug/items', () => {
   });
 
   it('forwards only the params Rails reads, and drops the rest', async () => {
-    await call('?strictness=strict&profile=vegan&profile_token=tok&evil=1');
+    await call('?strictness=strict&profile=vegan&profile_token=tok&diners=me,d-max&evil=1');
     const [url] = lastFetch();
     expect(url).toContain('strictness=strict');
     expect(url).toContain('profile=vegan');
     expect(url).toContain('profile_token=tok');
+    // Dropping this one would filter the menu for the reader alone while
+    // the page still showed the whole table as picked.
+    expect(url).toContain('diners=me%2Cd-max');
     expect(url).not.toContain('evil');
   });
 

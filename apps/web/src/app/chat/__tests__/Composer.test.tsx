@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-import { uploadAttachment } from '../../../lib/chat';
+import { forgetPreview, previewFor, uploadAttachment } from '../../../lib/chat';
 import { Composer } from '../_Composer';
 
 vi.mock('../../../lib/chat', async () => {
   const actual = await vi.importActual<typeof import('../../../lib/chat')>('../../../lib/chat');
-  return { ...actual, uploadAttachment: vi.fn() };
+  return { ...actual, uploadAttachment: vi.fn(), previewFor: vi.fn(), forgetPreview: vi.fn() };
 });
 
 /**
@@ -46,7 +46,16 @@ describe('Composer message box', () => {
 
   function setup() {
     const onSend = vi.fn();
-    render(<Composer queueing={false} queued={[]} onSend={onSend} onCancelQueued={() => {}} />);
+    render(
+      <Composer
+        queueing={false}
+        queued={[]}
+        onSend={onSend}
+        canSendNow
+        onCancelQueued={() => {}}
+        onSendQueuedNow={() => {}}
+      />,
+    );
     return { box: screen.getByRole('textbox', { name: 'Message' }), onSend };
   }
 
@@ -92,7 +101,16 @@ describe('Composer drop and paste', () => {
 
   function setup() {
     const onSend = vi.fn();
-    render(<Composer queueing={false} queued={[]} onSend={onSend} onCancelQueued={() => {}} />);
+    render(
+      <Composer
+        queueing={false}
+        queued={[]}
+        onSend={onSend}
+        canSendNow
+        onCancelQueued={() => {}}
+        onSendQueuedNow={() => {}}
+      />,
+    );
     return {
       zone: screen.getByTestId('composer'),
       box: screen.getByRole('textbox', { name: 'Message' }),
@@ -108,7 +126,13 @@ describe('Composer drop and paste', () => {
     },
   });
 
-  const chips = () => screen.queryByTestId('attachment-chips')?.textContent ?? '';
+  // Finished attachments only: a tile still uploading is not yet one.
+  const chips = () =>
+    Array.from(
+      screen.queryByTestId('attachment-chips')?.querySelectorAll('li:not([data-pending])') ?? [],
+    )
+      .map((li) => li.textContent)
+      .join(' ');
 
   it('attaches dropped photos as chips without sending them', async () => {
     const { zone, onSend } = setup();
@@ -214,12 +238,13 @@ describe('Composer drop and paste', () => {
 
     fireEvent.drop(zone, { dataTransfer: { files: [photo('page1.jpg')], types: ['Files'] } });
     fireEvent.paste(box, clipboard([photo('shot.png', 'image/png')]));
-    await waitFor(() => expect(chips()).toContain('shot.png'));
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
     expect(sendButton.disabled).toBe(true);
 
     finishDrop();
     await waitFor(() => expect(sendButton.disabled).toBe(false));
     expect(chips()).toContain('page1.jpg');
+    expect(chips()).toContain('shot.png');
   });
 
   it('keeps the pages that uploaded when one in the same drop fails', async () => {
@@ -259,5 +284,208 @@ describe('Composer drop and paste', () => {
 
     fireEvent.dragLeave(box, { dataTransfer: { types: ['Files'] }, relatedTarget: null });
     expect(screen.queryByText('Drop menu photos here')).toBeNull();
+  });
+});
+
+/**
+ * Nine menu pages as nine filename pills (IMG_9031.jpg … IMG_9039.jpg)
+ * says nothing about which page is which. The photo itself does.
+ */
+describe('Composer attachment thumbnails', () => {
+  const upload = vi.mocked(uploadAttachment);
+  const preview = vi.mocked(previewFor);
+
+  beforeEach(() => {
+    upload.mockReset();
+    upload.mockImplementation(async (file: File) => ({
+      id: `id-${file.name}`,
+      filename: file.name,
+      content_type: file.type,
+      byte_size: file.size,
+    }));
+    preview.mockReset();
+    preview.mockImplementation((id) => (id.endsWith('.jpg') ? `blob:${id}` : undefined));
+  });
+
+  afterEach(() => preview.mockReset());
+
+  function drop(...files: File[]) {
+    render(
+      <Composer
+        queueing={false}
+        queued={[]}
+        onSend={() => {}}
+        canSendNow
+        onCancelQueued={() => {}}
+        onSendQueuedNow={() => {}}
+      />,
+    );
+    fireEvent.drop(screen.getByTestId('composer'), { dataTransfer: { files, types: ['Files'] } });
+  }
+
+  it('shows an attached photo as a thumbnail', async () => {
+    drop(new File(['x'], 'IMG_9031.jpg', { type: 'image/jpeg' }));
+
+    const thumb = (await screen.findByRole('img', { name: 'IMG_9031.jpg' })) as HTMLImageElement;
+    expect(thumb.getAttribute('src')).toBe('blob:id-IMG_9031.jpg');
+    expect(screen.getByRole('button', { name: 'Remove IMG_9031.jpg' })).toBeTruthy();
+  });
+
+  it('keeps the name for a PDF, which has no preview', async () => {
+    drop(new File(['x'], 'menu.pdf', { type: 'application/pdf' }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('attachment-chips').textContent).toContain('menu.pdf'),
+    );
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+
+  it('falls back to the name when the browser cannot draw the photo (HEIC outside Safari)', async () => {
+    drop(new File(['x'], 'IMG_0001.jpg', { type: 'image/jpeg' }));
+
+    fireEvent.error(await screen.findByRole('img', { name: 'IMG_0001.jpg' }));
+
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.getByTestId('attachment-chips').textContent).toContain('IMG_0001.jpg');
+  });
+
+  it('removes a photo with its ×', async () => {
+    drop(new File(['x'], 'IMG_9031.jpg', { type: 'image/jpeg' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove IMG_9031.jpg' }));
+
+    expect(screen.queryByTestId('attachment-chips')).toBeNull();
+    expect(vi.mocked(forgetPreview)).toHaveBeenCalledWith('id-IMG_9031.jpg');
+  });
+});
+
+/**
+ * Nine photos used to show nothing but "…" on the + button until each one
+ * finished uploading. Each picked file gets a tile straight away, marked
+ * as uploading, and becomes an attachment when its upload lands.
+ */
+describe('Composer uploading tiles', () => {
+  const upload = vi.mocked(uploadAttachment);
+  let finish: Map<string, (ok: boolean) => void>;
+
+  beforeEach(() => {
+    finish = new Map();
+    upload.mockReset();
+    upload.mockImplementation(
+      (file: File) =>
+        new Promise((resolve, reject) => {
+          finish.set(file.name, (ok) =>
+            ok
+              ? resolve({
+                  id: `id-${file.name}`,
+                  filename: file.name,
+                  content_type: file.type,
+                  byte_size: 1,
+                })
+              : reject(new Error('Upload failed.')),
+          );
+        }),
+    );
+    vi.mocked(forgetPreview).mockReset();
+  });
+
+  const photo = (name: string) => new File(['x'], name, { type: 'image/jpeg' });
+
+  function drop(...names: string[]) {
+    render(
+      <Composer
+        queueing={false}
+        queued={[]}
+        onSend={() => {}}
+        canSendNow
+        onCancelQueued={() => {}}
+        onSendQueuedNow={() => {}}
+      />,
+    );
+    fireEvent.drop(screen.getByTestId('composer'), {
+      dataTransfer: { files: names.map(photo), types: ['Files'] },
+    });
+  }
+
+  const uploading = () => screen.queryAllByLabelText(/^Uploading /);
+  const land = async (name: string, ok = true) => {
+    await waitFor(() => expect(finish.has(name)).toBe(true));
+    finish.get(name)!(ok);
+  };
+
+  it('shows a tile for every picked photo before any upload lands', async () => {
+    drop('IMG_9031.jpg', 'IMG_9032.jpg');
+
+    await waitFor(() => expect(uploading()).toHaveLength(2));
+    expect(screen.getByLabelText('Uploading IMG_9031.jpg')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('turns each tile into an attachment as its upload lands', async () => {
+    drop('IMG_9031.jpg', 'IMG_9032.jpg');
+
+    await land('IMG_9031.jpg');
+
+    await waitFor(() => expect(uploading()).toHaveLength(1));
+    expect(screen.getByRole('button', { name: 'Remove IMG_9031.jpg' })).toBeTruthy();
+    expect(screen.getByLabelText('Uploading IMG_9032.jpg')).toBeTruthy();
+  });
+
+  it('drops an uploading tile on ×, and throws away its upload when it lands', async () => {
+    drop('IMG_9031.jpg');
+    await waitFor(() => expect(uploading()).toHaveLength(1));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel IMG_9031.jpg' }));
+    expect(uploading()).toHaveLength(0);
+    await land('IMG_9031.jpg');
+
+    await waitFor(() => expect(forgetPreview).toHaveBeenCalledWith('id-IMG_9031.jpg'));
+    expect(screen.queryByRole('button', { name: 'Remove IMG_9031.jpg' })).toBeNull();
+    expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('waits for an earlier drop to finish before uploading a pasted photo', async () => {
+    // Each upload decodes a full-size photo; two at once can exceed
+    // Safari's canvas memory, whichever gesture brought them in.
+    drop('IMG_9031.jpg');
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+
+    fireEvent.paste(screen.getByRole('textbox', { name: 'Message' }), {
+      clipboardData: { files: [photo('shot.jpg')], types: ['Files'], getData: () => '' },
+    });
+    await waitFor(() => expect(uploading()).toHaveLength(2));
+    expect(upload).toHaveBeenCalledTimes(1);
+
+    await land('IMG_9031.jpg');
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(2));
+  });
+
+  it('never uploads a photo canceled before its turn', async () => {
+    drop('IMG_9031.jpg', 'IMG_9032.jpg');
+    await waitFor(() => expect(uploading()).toHaveLength(2));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel IMG_9032.jpg' }));
+    await land('IMG_9031.jpg');
+
+    await waitFor(() => expect(uploading()).toHaveLength(0));
+    expect(upload).toHaveBeenCalledTimes(1);
+  });
+
+  it('never leaves a tile spinning, even when an upload rejects with no Error', async () => {
+    upload.mockImplementationOnce(() => Promise.reject(undefined));
+    drop('IMG_9031.jpg');
+
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('IMG_9031.jpg'));
+    expect(uploading()).toHaveLength(0);
+  });
+
+  it('drops the tile of an upload that fails and names it', async () => {
+    drop('IMG_9031.jpg');
+
+    await land('IMG_9031.jpg', false);
+
+    await waitFor(() => expect(uploading()).toHaveLength(0));
+    expect(screen.getByRole('alert').textContent).toContain('IMG_9031.jpg');
+    expect(screen.queryByTestId('attachment-chips')).toBeNull();
   });
 });

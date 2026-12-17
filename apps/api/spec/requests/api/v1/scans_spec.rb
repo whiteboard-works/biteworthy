@@ -29,6 +29,14 @@ RSpec.describe "Api::V1::Scans", type: :request do
       expect(json["restaurant_published"]).to be(true)
     end
 
+    it "names the restaurant's currency so scanned prices read right" do
+      restaurant.city.update!(country: "BR")
+
+      get "/api/v1/scans/#{run.id}", headers: auth_headers_for(owner)
+
+      expect(json["currency"]).to eq("BRL")
+    end
+
     # Archived restaurants keep status "published" but aren't public.
     it "does not call an archived restaurant public" do
       restaurant.update!(archived_at: Time.current)

@@ -21,7 +21,8 @@ RSpec.describe "admin/cities", type: :request do
         required: %w[name region],
         properties: {
           name:   { type: :string },
-          region: { type: :string, description: "US state name or two-letter code; stored as the name" }
+          region:  { type: :string, description: "State name or two-letter code; stored as the name" },
+          country: { type: :string, description: "US (default) or BR; names like Brazil are accepted" }
         }
       }
 
@@ -45,7 +46,7 @@ RSpec.describe "admin/cities", type: :request do
         run_test!
       end
 
-      response(422, "region is not a US state") do
+      response(422, "region is not a state of the country") do
         schema "$ref" => "#/components/schemas/Error"
         let(:Authorization) { bearer_for(create(:user, :admin)) }
         let(:body) { { name: "Salt Lake City", region: "Utha" } }

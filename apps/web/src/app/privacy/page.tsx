@@ -49,12 +49,12 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://bite-worthy.com';
 export const metadata: Metadata = buildLegalMetadata({
   pageTitle: 'Privacy Policy',
   description:
-    'How BiteWorthy handles user data: dietary profiles, review photos, restaurant visits, and the small list of third-party services we use.',
+    'How BiteWorthy handles user data: your likes and dislikes, review photos, restaurant visits, and the small list of third-party services we use.',
   path: '/privacy',
   siteUrl: SITE_URL,
 });
 
-const LAST_UPDATED = '2026-10-10';
+const LAST_UPDATED = '2026-12-15';
 
 export default function PrivacyPage(): ReactElement {
   return (
@@ -67,9 +67,9 @@ export default function PrivacyPage(): ReactElement {
       <article className="prose prose-zinc mt-bw-8 max-w-none text-zinc-800">
         <Section title="The short version">
           <p>
-            BiteWorthy keeps the data we need to make the dietary filter work and not much more. We
-            don’t sell your personal information. Your dietary profile, the diets you filter by,
-            and your reviews are never sent to advertisers. On a few public pages of our website,
+            BiteWorthy keeps the data we need to rank menus for you and not much more. We
+            don’t sell your personal information. What you like, what you don’t, anything you
+            asked never to see, and your reviews are never sent to advertisers. On a few public pages of our website,
             the Meta Pixel tells Meta that a page was viewed or a sign-up happened, so we can
             measure our ads; you can switch that off (see “Your rights and controls”). The list of
             third-party services we use is short and named below. You must be at least 13
@@ -84,11 +84,39 @@ export default function PrivacyPage(): ReactElement {
               sign in with Apple or Google), display handle. Optional photo.
             </li>
             <li>
-              <strong>Dietary profile:</strong> the ingredients and tags you mark “avoid,” the
-              dietary preset (e.g. <em>Celiac</em>) you picked, your strictness setting, and any
-              taste signals (ingredients/tags you like or dislike) you add to improve your picks,
-              and any notes you save for the chat assistant. Stored against your account so it
-              follows you across devices.
+              <strong>Your taste:</strong> the ingredients and tags you like or dislike, any you
+              asked never to be shown, and any notes you save for the chat assistant. An account
+              set up before December 2026 may also hold a dietary preset (e.g. <em>Celiac</em>) and
+              a strictness setting from the earlier version of the app. Stored against your
+              account so it follows you across devices.
+            </li>
+            <li>
+              <strong>People you order for:</strong> if you add family members or friends, the name
+              you give each one, the ingredients and tags they avoid, and their strictness setting.
+              You enter this about them, or bring it in from a filter link they sent you, so only
+              add people who are happy for you to, or children
+              you are the parent or guardian of. A first name or nickname is enough. It is stored
+              against your account only: it is never public, never searchable, and never linked to
+              anyone else&apos;s account. The website no longer offers this (since December
+              2026); anything saved earlier stays on your account until you delete it.
+            </li>
+            <li>
+              <strong>Scanning a menu without an account:</strong> if you choose &ldquo;continue
+              without an account&rdquo;, we create a guest account with no email address or name
+              and keep its sign-in token in a first-party cookie for one day. It records that you
+              confirmed you are 13 or older and agreed to the Terms, and it owns the restaurant
+              you add and the menu photos, PDFs or text you scan, which become part of the shared
+              menu graph. Your IP address is used to limit how many guest accounts one connection
+              can make in a day.
+            </li>
+            <li>
+              <strong>Likes and dislikes without an account:</strong> if you tell us what you like
+              and don&apos;t before signing up, your browser keeps those picks in a first-party
+              cookie (the internal ids of the ingredients and tags, nothing else) for up to 180
+              days. They are sent to our servers with a menu request so the menu can be ranked, and
+              are not saved to any account or profile. The cookie is removed when you save your picks to an account.
+              The names of the ingredients you picked are kept in your browser&apos;s local storage
+              so the screen can show them; they are never sent anywhere.
             </li>
             <li>
               <strong>Reviews:</strong> the rating, body, and optional photo you submit on a dish.
@@ -134,7 +162,8 @@ export default function PrivacyPage(): ReactElement {
             approves a dish photo you submitted, it can appear as that dish&apos;s photo with a
             small &ldquo;Photo by &lt;your display name&gt;&rdquo; credit. Your{' '}
             <strong>dietary profile is never shown publicly</strong>: what you avoid, your presets,
-            your strictness, and your taste signals stay private to your account. Be aware that a
+            your strictness, your taste signals, and the people you order for stay private to your
+            account. Be aware that a
             pattern of public reviews can let someone infer your preferences.
           </p>
           <p>
@@ -185,7 +214,7 @@ export default function PrivacyPage(): ReactElement {
               ads on Facebook and Instagram bring people to BiteWorthy. We don’t load Meta’s own
               script; each pixel event is one request we build ourselves. It runs only on public
               pages (the home page, sign-up, our story, press, updates, and restaurant, dish, and
-              city pages), and never on diet pages, people’s profiles, your history, chat,
+              city pages), and never on people’s profiles, your history, chat,
               settings, onboarding, or sign-in. It tells Meta that a page was viewed and, when you
               create an account, that a sign-up happened. Each request carries the page’s path but
               never anything after a “?” or “#”, so Meta is never sent which diet you filtered by.
@@ -202,8 +231,11 @@ export default function PrivacyPage(): ReactElement {
         <Section title="How long we keep it">
           <ul>
             <li>
-              <strong>Account & dietary profile:</strong> kept for as long as your account is open;
-              removed when you delete it (see below).
+              <strong>Account, your taste & people you order for:</strong> kept for as long
+              as your account is open; removed when you delete it (see below). To remove one
+              person you saved earlier, email{' '}
+              <a href="mailto:privacy@bite-worthy.com">privacy@bite-worthy.com</a> and we will
+              delete what you saved about them.
             </li>
             <li>
               <strong>Reviews & suggested edits:</strong> kept as part of the shared menu graph; if
@@ -276,9 +308,12 @@ export default function PrivacyPage(): ReactElement {
 
         <Section title="Children">
           <p>
-            BiteWorthy is for diners managing their own or their family’s dietary needs. You must be
+            BiteWorthy is for diners choosing what to order. You must be
             at least 13 to create an account. If we learn we’ve collected personal data from a child
-            under 13, we delete it. BiteWorthy is not directed at children under 13.
+            under 13, we delete it. BiteWorthy is not directed at children under 13. A parent or
+            guardian may save what their own child avoids under “People you order for”; that
+            information sits in the adult&apos;s account, the child has no account, and the adult
+            can delete it at any time.
           </p>
         </Section>
 

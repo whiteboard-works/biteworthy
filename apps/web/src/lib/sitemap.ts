@@ -10,14 +10,7 @@
  * Returns the same shape Next 13+'s `MetadataRoute.Sitemap` expects.
  */
 
-export type ChangeFreq =
-  | 'always'
-  | 'hourly'
-  | 'daily'
-  | 'weekly'
-  | 'monthly'
-  | 'yearly'
-  | 'never';
+export type ChangeFreq = 'always' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'never';
 
 export interface SitemapEntry {
   url: string;
@@ -27,12 +20,6 @@ export interface SitemapEntry {
 }
 
 export interface SitemapExtension {
-  /**
-   * Phase 5.6 hook — diet preset slugs (e.g. `'celiac'`, `'vegan'`).
-   * Each becomes `/durango/<slug>`. Empty array until 5.6 lands;
-   * the call site decides whether to fetch or hard-code.
-   */
-  dietSlugs?: string[];
   /**
    * Phase 5.7 hook — published restaurants' `web_path` (location-based
    * URLs — `/restaurants/<country>/<region>/<city>/<slug>`), used
@@ -49,7 +36,6 @@ const STATIC_ROUTES: ReadonlyArray<{
 }> = [
   { path: '/', priority: 1.0, changeFrequency: 'weekly' },
   { path: '/restaurants', priority: 0.9, changeFrequency: 'weekly' },
-  { path: '/durango', priority: 0.7, changeFrequency: 'weekly' },
   { path: '/story', priority: 0.6, changeFrequency: 'monthly' },
   { path: '/updates', priority: 0.5, changeFrequency: 'weekly' },
   { path: '/login', priority: 0.3, changeFrequency: 'monthly' },
@@ -71,13 +57,6 @@ export function buildSitemapEntries(
     priority: r.priority,
   }));
 
-  const dietEntries: SitemapEntry[] = (options.dietSlugs ?? []).map((slug) => ({
-    url: `${base}/durango/${encodeURIComponent(slug)}`,
-    lastModified,
-    changeFrequency: 'weekly',
-    priority: 0.8,
-  }));
-
   const restaurantEntries: SitemapEntry[] = (options.restaurantPaths ?? []).map((path) => ({
     url: `${base}${path}`,
     lastModified,
@@ -85,5 +64,5 @@ export function buildSitemapEntries(
     priority: 0.7,
   }));
 
-  return [...staticEntries, ...dietEntries, ...restaurantEntries];
+  return [...staticEntries, ...restaurantEntries];
 }

@@ -148,6 +148,10 @@ class McpController < ApplicationController
     return @caller_user if defined?(@caller_user)
 
     @caller_user = oauth_user || mcp_token&.user || current_user
+    # A guest account exists to scan from the app and has no business
+    # here, where its JWT would otherwise carry every scope.
+    @caller_user = nil if @caller_user&.guest?
+    @caller_user
   end
 
   # Doorkeeper stores `resource_owner_id` rather than an association —

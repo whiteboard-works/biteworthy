@@ -11,6 +11,7 @@ vi.mock('../../../../../../../../../lib/restaurants', () => ({
   fetchRestaurant: (slug: string, opts: unknown) => mockFetchRestaurant(slug, opts),
   fetchItem: (slug: string, id: string, opts: unknown) => mockFetchItem(slug, id, opts),
 }));
+
 vi.mock('../../../../../../../../../lib/reviews', () => ({
   fetchReviewsServer: async () => null,
 }));

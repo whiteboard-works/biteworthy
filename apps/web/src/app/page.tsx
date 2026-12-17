@@ -6,44 +6,29 @@ import { buildLandingMetadata } from '../lib/landing-meta';
 import { fetchRestaurants, type RestaurantSummary } from '../lib/restaurants';
 import { FeatureRow } from './_FeatureRow';
 import { Footer } from './_Footer';
-import { HeroCta, MarketingExtras, TryADiet } from './_HeroCta';
+import { HeroCta, MarketingExtras } from './_HeroCta';
 import { LandingFaq } from './_LandingFaq';
 import { RestaurantCards } from './_RestaurantCards';
 import { WaitlistSection } from './_waitlist-form';
+import { YourMenu } from './_YourMenu';
 
 // ISR: keep the landing static + fast, but let the live restaurant list
 // refresh every 5 minutes as menus get published.
 export const revalidate = 300;
 
 /**
- * Phase 5.5 — marketing landing.
+ * The landing page, and for a signed-in visitor their personal menu
+ * (`YourMenu`, the one client-fetched section). The pitch since
+ * 2026-12-15: a personal menu that remembers what you ordered and picks
+ * for you somewhere new.
  *
- * Pure SSR. No client components. Tailwind only — colors flow from
- * `@biteworthy/ui-tokens` via `tailwind.config.ts`'s extended palette
- * (`bite`, `bite-light`, `bite-dark`).
- *
- * The structure is deliberately conservative:
- *
- *   1. Hero — value prop in one sentence + subhead + CTAs.
- *   2. Three-up — "Scan", "Pick filter", "See safe dishes."
- *   3. Local-first note — Durango is the launch market.
- *   4. Footer — privacy / terms (placeholders until 5.9), GitHub.
- *
- * App Store + Play Store CTAs render as "Coming soon" badges until
- * Phase 5.9 lands the real store URLs. "Try the web app" deep-links
- * straight to /onboarding so a curious visitor lands in the
- * profile-creation flow — the existing 6-tap path from Phase 3.2 +
- * 3.8 takes over from there.
- *
- * "Value before signup" — that onboarding CTA is now secondary. The
- * primary hero action is `TryADiet`: diet chips linking straight to
- * the zero-signup, already-filtered `/durango/<diet>` pages, so a
- * signed-out visitor sees a real filtered menu before ever making an
- * account.
+ * Order: hero, the signed-in "Your menu", live restaurants, the four
+ * promises (`FeatureRow`), the Durango note, footer. Everything else is
+ * server-rendered and cached (`revalidate`), so the page stays fast for
+ * the signed-out majority.
  */
 
-const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL ?? 'https://bite-worthy.com';
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://bite-worthy.com';
 
 export const metadata: Metadata = buildLandingMetadata({ siteUrl: SITE_URL });
 
@@ -53,6 +38,7 @@ export default function HomePage(): ReactElement {
       <JsonLd data={softwareApplicationJsonLd(SITE_URL)} />
       <JsonLd data={faqPageJsonLd()} />
       <Hero />
+      <YourMenu />
       <BrowseRestaurants />
       <FeatureRow />
       <DurangoNote />
@@ -73,7 +59,7 @@ async function BrowseRestaurants(): Promise<ReactElement> {
   return (
     <section className="mx-auto max-w-5xl px-bw-6 py-bw-16">
       <div className="flex flex-wrap items-end justify-between gap-bw-3">
-        <h2 className="text-bw-2xl font-bold text-zinc-900">Menus you can filter right now</h2>
+        <h2 className="text-bw-2xl font-bold text-zinc-900">Menus you can try right now</h2>
         {restaurants.length > 0 && (
           <a
             href="/restaurants"
@@ -103,22 +89,14 @@ function Hero(): ReactElement {
     <section className="mx-auto max-w-4xl px-bw-6 pt-bw-16 pb-bw-12 md:pt-bw-16">
       <p className="text-bite text-bw-sm font-bold uppercase tracking-[0.2em]">BiteWorthy</p>
       <h1 className="mt-bw-3 text-bw-4xl font-bold leading-[1.05] text-zinc-900 md:text-[56px]">
-        Scan any menu,
+        Your personal menu,
         <br />
-        see only what you can eat.
+        everywhere you eat.
       </h1>
       <p className="mt-bw-6 max-w-2xl text-bw-lg text-zinc-700">
-        A pocket food filter for celiac, allergies, vegan, and every other dietary need.
-        Snap a photo of a menu — or paste a link — and BiteWorthy hides the dishes that
-        aren&rsquo;t safe for you. With <span className="font-bold">why</span>, every time.
+        BiteWorthy remembers what you ordered and how you liked it. At a place you have never been,
+        scan the menu and it picks the dishes most likely to suit you.
       </p>
-
-      {/* "Value before signup" — the zero-commitment path comes first, the
-          signup CTA is secondary. A signed-out visitor can see a real,
-          filtered Durango menu before ever making an account. */}
-      <div className="mt-bw-8">
-        <TryADiet />
-      </div>
 
       <div className="mt-bw-6 flex flex-wrap items-center gap-bw-3">
         <HeroCta />
@@ -135,9 +113,7 @@ function Hero(): ReactElement {
         </a>
       </p>
 
-      <p className="mt-bw-4 text-bw-xs text-zinc-500">
-        Free during the Durango beta. No ads.
-      </p>
+      <p className="mt-bw-4 text-bw-xs text-zinc-500">Free during the Durango beta. No ads.</p>
 
       <WaitlistSection />
     </section>

@@ -43,10 +43,6 @@ export function SiteHeader() {
   // null = not yet known; render a neutral bar to avoid a Sign-in →
   // Account flash and the layout shift that comes with it.
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
-  // Stricter than `signedIn === false`, which a failed check also produces:
-  // only a successful check saying "signed out" counts, for links whose
-  // diet preset would override a signed-in user's saved profile.
-  const [confirmedSignedOut, setConfirmedSignedOut] = useState(false);
   // null = unknown (nudge stays hidden); only a confirmed `false` nudges.
   const [onboarded, setOnboarded] = useState<boolean | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -91,11 +87,7 @@ export function SiteHeader() {
     // Capture the current logout generation so we can ignore responses
     // from fetches that started before the most recent logout.
     const generation = logoutGeneration.current;
-    
-    // A confirmation belongs to the check that produced it; after a sign-in
-    // the old "signed out" must not linger while this one is in flight.
-    setConfirmedSignedOut(false);
-    
+
     fetch('/api/auth/session', { credentials: 'same-origin' })
       .then((r) => (r.ok ? r.json() : { signedIn: false, unknown: true }))
       .then((d: { signedIn?: boolean; unknown?: boolean }) => {
@@ -105,12 +97,10 @@ export function SiteHeader() {
         // overwrites the signed-out state.
         if (!active || generation !== logoutGeneration.current) return;
         setSignedIn(Boolean(d.signedIn));
-        setConfirmedSignedOut(!d.unknown && d.signedIn === false);
       })
       .catch(() => {
         if (!active || generation !== logoutGeneration.current) return;
         setSignedIn(false);
-        setConfirmedSignedOut(false);
       });
     return () => {
       active = false;
@@ -173,24 +163,20 @@ export function SiteHeader() {
   const onLogout = async () => {
     setLoggingOut(true);
     setMenuOpen(false);
-    let loggedOut = true;
     try {
       await logout();
     } catch {
       // The cookie is cleared client-side regardless; a failed upstream
       // jti-rotation still leaves the browser signed out.
-      loggedOut = false;
     }
     // Increment logout generation BEFORE setting signedIn=false. Any session
     // fetch in flight will now be ignored when it completes, preventing the
     // race where it overwrites the signed-out state.
     logoutGeneration.current += 1;
     setSignedIn(false);
-    // Only a logout that succeeded confirms signed-out (on `/` no route
-    // change re-runs the session check). After a failure the cookie may
-    // still be live, and this flag unlocks a link whose diet preset a
-    // signed-in user shouldn't be steered to.
-    setConfirmedSignedOut(loggedOut);
+    // Logging out on `/` keeps the page mounted, so anything showing the
+    // account's data (`YourMenu`) has to be told.
+    window.dispatchEvent(new Event('bw:signed-out'));
     // Reset the nudge lifecycle so a different account signing in on this
     // browser is evaluated from scratch — neither the "confirmed
     // onboarded" latch nor the dismissal may carry across users.
@@ -269,19 +255,6 @@ export function SiteHeader() {
           >
             Restaurants
           </Link>
-          {/* "Value before signup" — the zero-signup filtered-menu pages at
-              /durango/[diet]. Only for a confirmed signed-out visitor: their
-              `?profile=` preset outranks a saved profile, so a signed-in user
-              with allergies must not be steered there. */}
-          {confirmedSignedOut && (
-            <Link
-              href="/durango"
-              data-testid="nav-durango"
-              className="font-semibold text-zinc-700 hover:text-bite-dark"
-            >
-              Explore Durango
-            </Link>
-          )}
           {/* Scanning a menu is a conversation now — this is where the
               old "Scan a menu" link pointed before the pivot. Visible
               signed-out too: the headline feature must be discoverable,
@@ -359,13 +332,13 @@ export function SiteHeader() {
           className="flex items-center justify-between gap-bw-3 border-b border-warn/40 bg-warn/10 px-bw-6 py-bw-2 text-bw-sm text-zinc-800"
         >
           <span>
-            Your food filter isn&rsquo;t set up yet —{' '}
+            Menus aren&rsquo;t ranked for you yet —{' '}
             <Link
               href="/onboarding"
               data-testid="profile-nudge-cta"
               className="font-bold text-bite hover:text-bite-dark"
             >
-              set it up →
+              tell us what you like →
             </Link>
           </span>
           <button

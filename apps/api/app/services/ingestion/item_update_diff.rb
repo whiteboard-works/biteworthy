@@ -8,9 +8,10 @@ module Ingestion
   # an empty scanned price set yields nil for that field rather than
   # proposing a blank-out/delete.
   class ItemUpdateDiff
-    def self.call(ingestion_item, item)
+    # Scanned prices carry no currency: promotion writes the restaurant's.
+    def self.call(ingestion_item, item, currency: item.restaurant.currency)
       description = description_change(ingestion_item, item)
-      prices = prices_change(ingestion_item, item)
+      prices = prices_change(ingestion_item, item, currency)
       added_ingredients = added_slugs(ingestion_item.ingredients_payload, item.ingredients)
       added_tags = added_slugs(ingestion_item.tags_payload, item.tags)
 
@@ -26,15 +27,16 @@ module Ingestion
 
     # Canonical price shape for comparison and display: priceless rows
     # dropped (a bare size is noise), stable sort so payload order vs
-    # variant position order can't fake a change.
-    def self.normalize_prices(rows)
+    # variant position order can't fake a change. A row with no currency
+    # takes `currency`, so a USD row rescanned in BRL counts as a change.
+    def self.normalize_prices(rows, currency:)
       Array(rows).filter_map do |row|
         row = row.with_indifferent_access if row.respond_to?(:with_indifferent_access)
         cents = row[:price_cents]
         next if cents.blank?
 
-        { size: row[:size].presence, price_cents: cents.to_i }
-      end.sort_by { |r| [r[:price_cents], r[:size].to_s] }
+        { size: row[:size].presence, price_cents: cents.to_i, currency: row[:currency].presence || currency }
+      end.sort_by { |r| [r[:currency], r[:price_cents], r[:size].to_s] }
     end
 
     def self.description_change(ingestion_item, item)
@@ -46,12 +48,13 @@ module Ingestion
     end
     private_class_method :description_change
 
-    def self.prices_change(ingestion_item, item)
-      to = normalize_prices(ingestion_item.prices_payload)
+    def self.prices_change(ingestion_item, item, currency)
+      to = normalize_prices(ingestion_item.prices_payload, currency: currency)
       return nil if to.empty?
 
       from = normalize_prices(
-        item.item_variants.map { |v| { size: v.size, price_cents: v.price_cents } }
+        item.item_variants.map { |v| { size: v.size, price_cents: v.price_cents, currency: v.currency } },
+        currency: currency
       )
       return nil if from == to
 

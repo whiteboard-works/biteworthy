@@ -12,6 +12,7 @@ import {
   filterSourceLabel,
   groupItemsBySection,
   hiddenReasonLabel,
+  reasonDinersLabel,
   type FilteredItem,
   type FilterSource,
   type HideReason,
@@ -65,6 +66,28 @@ describe('hiddenReasonLabel', () => {
   });
 });
 
+describe('reasonDinersLabel', () => {
+  const reason: HideReason = {
+    kind: 'avoid_ingredient',
+    ingredient_id: 'ing-1',
+    ingredient_name: 'Peanut',
+    ingredient_family: 'nut',
+  };
+
+  it('names everyone whose restriction hid the dish', () => {
+    const diners = [
+      { id: 'd-1', name: 'Max' },
+      { id: 'me', name: 'You' },
+    ];
+    expect(reasonDinersLabel({ ...reason, diners })).toBe('Max, You');
+  });
+
+  it('is null off a diners menu, and when the reason names nobody', () => {
+    expect(reasonDinersLabel(reason)).toBeNull();
+    expect(reasonDinersLabel({ ...reason, diners: [] })).toBeNull();
+  });
+});
+
 describe('filterSourceLabel', () => {
   const filter = (source: FilterSource, preset_slug: string | null = null) => ({
     source,
@@ -78,6 +101,7 @@ describe('filterSourceLabel', () => {
     // A share-link recipient has the sender's filter applied — this must
     // never read as unfiltered (the profile_token badge bug).
     expect(filterSourceLabel(filter('profile_token'))).toBe('Shared filter');
+    expect(filterSourceLabel(filter('diners'))).toBe('Your diners');
   });
 
   it('falls back when a preset filter arrives without its slug', () => {

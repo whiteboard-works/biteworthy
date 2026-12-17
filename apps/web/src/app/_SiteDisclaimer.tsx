@@ -18,8 +18,8 @@ export function DisclaimerNote({ className }: { className?: string }): ReactElem
       data-testid="site-disclaimer"
       className={`text-xs text-zinc-500 ${className ?? ''}`}
     >
-      BiteWorthy is a planning aid, not a guarantee — dietary info can be wrong or out of date, so
-      always confirm with the restaurant. Use at your own risk. See our{' '}
+      BiteWorthy ranks menus by taste. It reads them with AI, so ingredients can be wrong or out of
+      date: for an allergy or a diet, ask the restaurant. See our{' '}
       <a href="/terms" className="underline hover:text-zinc-700">
         Terms
       </a>{' '}

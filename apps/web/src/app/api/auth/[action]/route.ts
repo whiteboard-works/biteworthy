@@ -13,7 +13,7 @@
  * Bearer header on logout.
  */
 import { NextResponse, type NextRequest } from 'next/server';
-import { SESSION_COOKIE } from '../../../../lib/server-auth';
+import { GUEST_COOKIE, SESSION_COOKIE } from '../../../../lib/server-auth';
 import { getServerJwt } from '../../../../lib/server-auth';
 import { buildAuthCookieOptions } from '../../../../lib/cookie-options';
 
@@ -36,10 +36,7 @@ interface CredentialsBody {
   password_confirmation?: string;
 }
 
-export async function POST(
-  request: NextRequest,
-  context: { params: Promise<{ action: string }> },
-) {
+export async function POST(request: NextRequest, context: { params: Promise<{ action: string }> }) {
   const { action } = await context.params;
   if (!ACTIONS.has(action)) {
     return NextResponse.json({ error: 'Unknown auth action' }, { status: 404 });
@@ -197,6 +194,10 @@ async function handleLoginOrSignup(action: string, body: CredentialsBody) {
   const userPayload = await upstream.json().catch(() => ({}));
   const response = NextResponse.json(userPayload, { status: 200 });
   response.cookies.set(buildAuthCookieOptions(SESSION_COOKIE, token, COOKIE_MAX_AGE));
+  // A new session starts from its own account's settings. Sign-out clears
+  // these too, but a session that merely expired never got there — and a
+  // strictness the last account relaxed must not relax this one's menu.
+  clearFilterCookies(response);
   return response;
 }
 
@@ -213,7 +214,24 @@ async function handleLogout() {
   }
   const response = NextResponse.json({ ok: true }, { status: 200 });
   response.cookies.set(buildAuthCookieOptions(SESSION_COOKIE, '', 0));
+  clearFilterCookies(response);
   return response;
+}
+
+/**
+ * The "who's eating" table and the toggled strictness belong to whoever
+ * set them. They carry no account, so they are dropped whenever the
+ * session changes hands: on sign-out, and again on sign-in or sign-up.
+ */
+function clearFilterCookies(response: NextResponse): void {
+  // Left by the old "who's eating" and strictness controls; still cleared
+  // so a browser that has them stops sending them.
+  for (const name of ['bw_diners', 'bw_strictness']) {
+    response.cookies.set({ name, value: '', path: '/', maxAge: 0 });
+  }
+  // And the guest account's token: a real session replaces it. Expired
+  // with the options it was set with, or a domain-scoped cookie survives.
+  response.cookies.set(buildAuthCookieOptions(GUEST_COOKIE, '', 0));
 }
 
 function extractBearer(header: string | null): string | null {

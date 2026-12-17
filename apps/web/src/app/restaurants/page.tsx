@@ -11,8 +11,7 @@ export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: 'Restaurants — BiteWorthy',
-  description:
-    'Browse restaurants and see only the dishes you can eat — for allergies, intolerances, and every dietary need, with why.',
+  description: 'Browse restaurants and see each menu ranked by what you like.',
 };
 
 export default async function RestaurantsPage(): Promise<ReactElement> {
@@ -28,17 +27,7 @@ export default async function RestaurantsPage(): Promise<ReactElement> {
       <p className="text-bite text-bw-sm font-bold uppercase tracking-[0.2em]">Browse</p>
       <h1 className="mt-bw-2 text-bw-3xl font-bold text-zinc-900">Restaurants</h1>
       <p className="mt-bw-3 max-w-2xl text-bw-base text-zinc-600">
-        Pick a place — BiteWorthy shows only the dishes that fit your dietary filter, with{' '}
-        <span className="font-bold">why</span>, every time.
-      </p>
-      <p className="mt-bw-2 text-bw-sm">
-        <Link
-          href="/durango"
-          data-testid="browse-by-diet"
-          className="font-bold text-bite hover:text-bite-dark"
-        >
-          Or browse Durango by diet — celiac, vegan, allergies, and more →
-        </Link>
+        Pick a place and its menu is ranked by what you like.
       </p>
 
       <div className="mt-bw-6">

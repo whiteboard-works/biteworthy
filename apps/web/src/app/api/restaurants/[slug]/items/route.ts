@@ -19,7 +19,7 @@ import { getServerJwt } from '../../../../../lib/server-auth';
 import { edgeHeaders } from '../../../../../lib/edge-headers';
 
 /** The only params Rails reads; anything else is dropped rather than relayed. */
-const FORWARDED_PARAMS = ['profile_token', 'profile', 'strictness'] as const;
+const FORWARDED_PARAMS = ['profile_token', 'profile', 'strictness', 'diners'] as const;
 
 export async function GET(
   request: NextRequest,

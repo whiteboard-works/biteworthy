@@ -15,6 +15,16 @@ RSpec.describe "restaurants/items", type: :request do
       source:     { type: :string, enum: %w[human ai owner match derived ingredient_derived] }
     }
   }.freeze
+  # `id` is a diner id, or "me" for the caller.
+  diner_label_schema = {
+    type: :object,
+    required: %w[id name],
+    properties: {
+      id:   { type: :string },
+      name: { type: :string }
+    }
+  }.freeze
+
   path "/api/v1/restaurants/{restaurant_id}/items" do
     parameter name: :restaurant_id, in: :path, type: :string, format: :uuid,
               description: "Published restaurant id"
@@ -34,6 +44,27 @@ RSpec.describe "restaurants/items", type: :request do
                            "because the response would otherwise be labelled " \
                            "`source: \"profile_token\"` over a menu nothing was " \
                            "filtered out of."
+    parameter name: :diners, in: :query, type: :string, required: false,
+              description: "Who the menu is for: comma-separated diner ids from " \
+                           "`/api/v1/profile/diners`, with `me` for the caller. The avoid " \
+                           "lists of everyone named are combined and the strictest setting " \
+                           "applies (`strictness` can raise it, not lower it); leaving out " \
+                           "`me` leaves out the caller's own avoids and taste ranking. " \
+                           "Signed-in only (401 otherwise); 404 when an id is not one of " \
+                           "the caller's diners, rather than filtering without them."
+
+    {
+      liked_ingredient_ids:    "ingredients the caller likes",
+      liked_tag_ids:           "tags (cuisines, flavours) the caller likes",
+      disliked_ingredient_ids: "ingredients the caller dislikes",
+      disliked_tag_ids:        "tags (cuisines, flavours) the caller dislikes"
+    }.each do |taste_param, what|
+      parameter name: taste_param, in: :query, type: :string, required: false,
+                description: "Anonymous callers only: comma-separated ids (at most 50) of #{what}. " \
+                             "They rank the menu and never hide a dish; an id covers everything " \
+                             "under it in the taxonomy. Ignored when signed in, where the saved " \
+                             "profile's taste is used."
+    end
 
     get("List published items at this restaurant with per-item filter status") do
       tags "Restaurants"
@@ -48,11 +79,16 @@ RSpec.describe "restaurants/items", type: :request do
                  filter: {
                    type: :object,
                    properties: {
-                     source:               { type: :string, enum: %w[none preset user_profile profile_token] },
+                     source:               { type: :string, enum: %w[none preset user_profile profile_token diners] },
                      preset_slug:          { type: :string, nullable: true },
                      strictness:           { type: :string, enum: %w[relaxed balanced strict] },
                      avoid_ingredient_ids: { type: :array, items: { type: :string, format: :uuid } },
-                     avoid_tag_ids:        { type: :array, items: { type: :string, format: :uuid } }
+                     avoid_tag_ids:        { type: :array, items: { type: :string, format: :uuid } },
+                     diners: {
+                       type: :array,
+                       description: "Who the menu was filtered for; empty unless `diners` was sent",
+                       items: diner_label_schema
+                     }
                    }
                  },
                  items: {
@@ -83,14 +119,38 @@ RSpec.describe "restaurants/items", type: :request do
                              tag_id:            { type: :string, format: :uuid },
                              tag_name:          { type: :string, nullable: true },
                              tag_family:        { type: :string, nullable: true },
-                             confidence:        { type: :string, enum: %w[confirmed suggested inferred] }
+                             confidence:        { type: :string, enum: %w[confirmed suggested inferred] },
+                             diners: {
+                               type: :array,
+                               description: "Only when `diners` was sent: whose restriction this is. " \
+                                            "Empty when it came from the preset, share link, or " \
+                                            "`strictness` param instead.",
+                               items: diner_label_schema
+                             }
                            }
                          }
                        },
                        # Phase 8.2 — taste ranks, never hides. Null /
                        # empty unless the signed-in caller's profile
-                       # carries taste signals.
+                       # carries taste signals, or an anonymous caller
+                       # sent the taste params.
                        taste_score: { type: :number, nullable: true },
+                       # What the dish has that the caller dislikes. It
+                       # lowers the score and is named; it never hides.
+                       taste_dislikes: {
+                         type: :array,
+                         items: {
+                           type: :object,
+                           required: %w[kind],
+                           properties: {
+                             kind:            { type: :string, enum: %w[disliked_tag disliked_ingredient] },
+                             tag_id:          { type: :string, format: :uuid },
+                             tag_name:        { type: :string, nullable: true },
+                             ingredient_id:   { type: :string, format: :uuid },
+                             ingredient_name: { type: :string, nullable: true }
+                           }
+                         }
+                       },
                        taste_reasons: {
                          type: :array,
                          items: {
@@ -113,6 +173,15 @@ RSpec.describe "restaurants/items", type: :request do
         let(:restaurant_id) { create(:restaurant, :published).id }
         let(:profile)       { nil }
         let(:strictness)    { nil }
+        run_test!
+      end
+
+      response(401, "`diners` sent without signing in") do
+        schema "$ref" => "#/components/schemas/Error"
+        let(:restaurant_id) { create(:restaurant, :published).id }
+        let(:profile)       { nil }
+        let(:strictness)    { nil }
+        let(:diners)        { "me" }
         run_test!
       end
 
@@ -153,6 +222,14 @@ RSpec.describe "restaurants/items", type: :request do
     parameter name: :profile_token, in: :query, type: :string, required: false,
               description: "A share token (see the list endpoint). A signed-in caller's " \
                            "own avoids are added on top, never dropped."
+    parameter name: :diners, in: :query, type: :string, required: false,
+              description: "Who the menu is for: comma-separated diner ids from " \
+                           "`/api/v1/profile/diners`, with `me` for the caller. The avoid " \
+                           "lists of everyone named are combined and the strictest setting " \
+                           "applies (`strictness` can raise it, not lower it); leaving out " \
+                           "`me` leaves out the caller's own avoids and taste ranking. " \
+                           "Signed-in only (401 otherwise); 404 when an id is not one of " \
+                           "the caller's diners, rather than filtering without them."
 
     get("Show one published dish with detected ingredients/tags + provenance") do
       tags "Restaurants"
@@ -193,6 +270,8 @@ RSpec.describe "restaurants/items", type: :request do
                  },
                  taste_score:    { type: :number, nullable: true },
                  taste_reasons:  { type: :array, items: { type: :object } },
+                 # Shared with the list serializer; the detail is not scored, so always empty.
+                 taste_dislikes: { type: :array, items: { type: :object } },
                  favorited:      { type: :boolean },
                  detected_ingredients: {
                    type: :array,

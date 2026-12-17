@@ -9,8 +9,8 @@ module Menus
   # must always be able to say why — so it has to survive the query.
   #
   # Ranking is separate. With taste signals the response is re-sorted by
-  # `taste_score`; otherwise the order is section position (nulls last),
-  # then item position, then name. Score never hides anything; it only
+  # `taste_score`, ties keeping menu order; otherwise the order is section
+  # position (nulls last), then item position, then name. Score never hides anything; it only
   # reorders and highlights.
   #
   # The order used to read `popularity DESC, name ASC`, which was `name
@@ -102,7 +102,10 @@ module Menus
                         scores: scores, taste_labels: taste_labels)
       end
 
-      rendered.sort_by! { |i| [-(i[:taste_score] || 0.0), i[:name]] } if scores
+      # Ties keep the menu's own order: most dishes match nothing in a
+      # taste of two or three things, and those should still read as the
+      # menu does rather than A to Z.
+      rendered = rendered.each_with_index.sort_by { |i, at| [-(i[:taste_score] || 0.0), at] }.map(&:first) if scores
       rendered
     end
 
@@ -137,6 +140,9 @@ module Menus
         # null / [] whenever the caller has no taste signals.
         taste_score:        score_row&.fetch(:score),
         taste_reasons:      taste_reasons_for(score_row, taste_labels),
+        # A separate key, not more `taste_reasons` kinds: clients render
+        # every taste reason as "because you like…".
+        taste_dislikes:     taste_dislikes_for(score_row, taste_labels),
         human_verified:     item.human_verified?,
         human_verified_at:  item.human_verified_at,
         restaurant_verified: item.restaurant_verified?,
@@ -170,6 +176,21 @@ module Menus
         end
     end
 
+    # What the dish has that the caller said they do not like. It sinks
+    # the dish and is named on it; it never hides it.
+    def taste_dislikes_for(score_row, taste_labels)
+      return [] if score_row.nil?
+
+      labels = taste_labels || Labels::EMPTY
+      score_row[:matched_disliked_tag_ids].map do |tag_id|
+        { kind: "disliked_tag", tag_id: tag_id, tag_name: labels[:tags][tag_id]&.dig(:name) }
+      end +
+        score_row[:matched_disliked_ingredient_ids].map do |ing_id|
+          { kind: "disliked_ingredient", ingredient_id: ing_id,
+            ingredient_name: labels[:ingredients][ing_id]&.dig(:name) }
+        end
+    end
+
     # One grouped query so the restaurant page can badge "X reviews" per
     # item without an N+1. Counts only `.visible` reviews — hidden ones
     # must not inflate the public number.
@@ -181,8 +202,13 @@ module Menus
 
     # The caller's "never hide" overrides. Empty Set when anonymous, so
     # `overridden_by_user` stays accurate rather than absent.
+    #
+    # Also empty when anyone else is at the table: "never hide" was the
+    # caller's call about their own restrictions, and the client promotes
+    # an overridden dish back into the visible list — which would show a
+    # diner's allergen as fine to eat.
     def override_item_ids(items)
-      return Set.new unless @user
+      return Set.new unless @user && @filter.caller_only?
       ids = items.map(&:id)
       return Set.new if ids.empty?
 

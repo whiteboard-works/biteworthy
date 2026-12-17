@@ -1,0 +1,35 @@
+name: Auto-merge kick
+
+# Runs the Auto-merge gate as soon as a PR opens or gets a new head.
+# pull_request_target used to do this, but GitHub stopped starting it in
+# public repos on 2026-12-02, and the gate's scheduled sweep is delayed by
+# hours here (GitHub's cron runs late). A rebased Dependabot PR otherwise
+# sits with green CI and no `codex-gate` until the sweep gets to it.
+#
+# The gate itself still runs from master with its own token; this job only
+# asks it to look at this PR. A dispatch made with GITHUB_TOKEN still starts
+# the workflow (workflow_dispatch is exempt from that rule). Dependabot runs
+# get the write scope below because the job asks for it.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions: {}
+
+jobs:
+  dispatch:
+    # Fork PRs get a read-only token; the sweep still covers them.
+    if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch the gate for this PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh api --method POST "repos/${REPO}/actions/workflows/auto-merge.yml/dispatches" \
+            -f ref=master -f "inputs[pr_number]=${PR_NUMBER}" -f "inputs[dry_run]=false"

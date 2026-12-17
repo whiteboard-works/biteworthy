@@ -11,7 +11,7 @@ RSpec.describe "account/export", type: :request do
 
       response(200, "the personal-data archive") do
         schema type: :object,
-               required: %w[exported_at account profile reviews photo_submissions suggestions restaurant_visits],
+               required: %w[exported_at account profile diners reviews photo_submissions suggestions restaurant_visits],
                properties: {
                  exported_at: { type: :string, format: "date-time" },
                  account: {
@@ -28,6 +28,7 @@ RSpec.describe "account/export", type: :request do
                    }
                  },
                  profile: { type: :object, nullable: true },
+                 diners: { type: :array, items: { type: :object } },
                  reviews: { type: :array, items: { type: :object } },
                  photo_submissions: { type: :array, items: { type: :object } },
                  suggestions: { type: :array, items: { type: :object } },
@@ -46,6 +47,8 @@ RSpec.describe "account/export", type: :request do
         let!(:photo_submission) do
           create(:dish_photo_submission, user: account, credit_name: "Pat Diner")
         end
+        let!(:diner)      { create(:diner, user: account, name: "Max", strictness: "strict") }
+        let!(:other_diner) { create(:diner, name: "Not mine") }
         # A record belonging to someone else must never leak into the export.
         let!(:other_review) { create(:review, body: "Not mine") }
 
@@ -63,6 +66,10 @@ RSpec.describe "account/export", type: :request do
           expect(json["suggestions"].map { |s| s["id"] }).to contain_exactly(suggestion.id)
           expect(json["restaurant_visits"].map { |v| v["id"] }).to contain_exactly(visit.id)
           expect(json["profile"]).to include("strictness", "avoid_ingredient_ids", "home_city_slug", "chat_notes")
+          # Health data the holder entered about other people is theirs to export.
+          expect(json["diners"]).to contain_exactly(
+            include("id" => diner.id, "name" => "Max", "strictness" => "strict", "avoid_ingredient_ids" => [])
+          )
           # No password hash, no JWT secret — only the user's own data.
           expect(response.body).not_to include("encrypted_password")
         end

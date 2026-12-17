@@ -8,6 +8,7 @@
 
 import type {
   Confidence,
+  DinerLabel,
   FilterableItem,
   FilteredItem,
   FilterSource,
@@ -15,9 +16,11 @@ import type {
   ItemSection,
   ItemVariant,
   Strictness,
+  TasteDislike,
   TasteReason,
 } from '@biteworthy/filter-engine';
 import { api } from './api';
+import { guestTasteParams, type GuestTaste } from './taste';
 
 export type {
   FilteredItem,
@@ -134,6 +137,8 @@ export interface RestaurantItem extends FilterableItem {
   taste_score?: number | null;
   /** Which liked tags/ingredients matched — the "because you like…" line. */
   taste_reasons?: TasteReason[];
+  /** What the dish has that the reader dislikes. It sinks the dish, never hides it. */
+  taste_dislikes?: TasteDislike[];
   /** Set by GET show when the caller is authed; false anonymously. */
   favorited?: boolean;
   /**
@@ -169,6 +174,8 @@ export interface FilterSummary {
   strictness: Strictness;
   avoid_ingredient_ids: string[];
   avoid_tag_ids: string[];
+  /** Who the menu was filtered for; empty unless `?diners=` was sent. */
+  diners?: DinerLabel[];
 }
 
 export interface RestaurantItemsResponse {
@@ -195,6 +202,16 @@ export interface FetchItemsOptions extends FetchOptions {
   strictness?: Strictness;
   /** Phase 3.9 — base64url-encoded shareable profile token. */
   profileToken?: string | null;
+  /**
+   * Who's eating: comma-separated diner ids, `me` for the caller (see
+   * lib/diners `selectionParam`). Signed-in only — the API 401s otherwise.
+   */
+  diners?: string | null;
+  /**
+   * A signed-out reader's likes and dislikes (lib/taste), for ranking.
+   * The API ignores them for a signed-in caller, whose saved taste ranks.
+   */
+  taste?: GuestTaste | null;
 }
 
 export async function fetchRestaurant(
@@ -230,7 +247,11 @@ export async function fetchRestaurants(
 export async function fetchItem(
   restaurantSlugOrId: string,
   itemId: string,
-  opts: FetchOptions & { presetSlug?: string | null; strictness?: Strictness | null } = {},
+  opts: FetchOptions & {
+    presetSlug?: string | null;
+    strictness?: Strictness | null;
+    diners?: string | null;
+  } = {},
 ): Promise<RestaurantItem> {
   const headers: Record<string, string> = { ...opts.edgeHeaders };
   if (opts.jwt) headers.Authorization = `Bearer ${opts.jwt}`;
@@ -241,6 +262,7 @@ export async function fetchItem(
   const qs = itemsQuery({
     presetSlug: opts.presetSlug ?? undefined,
     strictness: opts.strictness ?? undefined,
+    diners: opts.diners ?? undefined,
   });
   return api<RestaurantItem>(
     `/restaurants/${encodeURIComponent(restaurantSlugOrId)}/items/${encodeURIComponent(itemId)}${qs}`,
@@ -253,6 +275,8 @@ function itemsQuery(opts: FetchItemsOptions): string {
   if (opts.profileToken) params.set('profile_token', opts.profileToken);
   if (opts.presetSlug) params.set('profile', opts.presetSlug);
   if (opts.strictness) params.set('strictness', opts.strictness);
+  if (opts.diners) params.set('diners', opts.diners);
+  for (const [key, value] of Object.entries(guestTasteParams(opts.taste))) params.set(key, value);
   const qs = params.toString();
   return qs ? `?${qs}` : '';
 }
@@ -294,7 +318,8 @@ export async function fetchRestaurantItemsClient(
   opts: Omit<FetchItemsOptions, 'jwt'> & { signedIn?: boolean } = {},
 ): Promise<RestaurantItemsResponse> {
   const { fetchImpl = fetch, signedIn = false } = opts;
-  if (!signedIn) return fetchRestaurantItems(slug, opts);
+  // Diners are per-account; an anonymous `?diners=` is a 401, not a menu.
+  if (!signedIn) return fetchRestaurantItems(slug, { ...opts, diners: undefined });
 
   const res = await fetchImpl(
     `/api/restaurants/${encodeURIComponent(slug)}/items${itemsQuery(opts)}`,
@@ -304,9 +329,20 @@ export async function fetchRestaurantItemsClient(
     // The proxy relays with `new NextResponse(body, { status })`, which
     // carries no statusText — so echoing it would render "404 " with
     // nothing after it. The upstream body has the real reason.
-    throw new Error(await errorMessage(res));
+    throw new ItemsRequestError(await errorMessage(res), res.status);
   }
   return (await res.json()) as RestaurantItemsResponse;
+}
+
+/** A refused menu refetch, with the status so callers can tell a 404 apart. */
+export class ItemsRequestError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = 'ItemsRequestError';
+  }
 }
 
 /** Upstream's `error` field when it sent one, else a plain status line. */

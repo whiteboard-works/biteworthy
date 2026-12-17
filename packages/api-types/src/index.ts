@@ -30,6 +30,13 @@ export type AuthResponse   = components['schemas']['AuthResponse'];
 export type ProfilePayload = components['schemas']['ProfilePayload'];
 export type IngredientRef  = components['schemas']['IngredientRef'];
 
+import type { paths } from './generated';
+
+// A saved diner (someone the account holder orders for). No component
+// schema backs it, so it is read off the list endpoint's response.
+export type Diner =
+  paths['/api/v1/profile/diners']['get']['responses'][200]['content']['application/json']['diners'][number];
+
 // Chat + MCP. Anchored here so the web and mobile clients import the
 // generated shape rather than hand-writing one that can drift from the
 // API — `codegen:check` in ci-js.yml fails if these stop matching the

@@ -30,7 +30,7 @@ Privacy: BiteWorthy keeps the data we need to make the filter work and not much 
 
 The dietary filter is a planning tool, not a medical device. Always confirm with the restaurant before ordering anything that triggers a serious allergy.
 
-Built in Durango, Colorado, with the launch beta serving 30 independent local restaurants. More cities to follow as the model proves out.
+Built in Durango, Colorado, with the launch beta serving 10 independent local restaurants. More cities to follow as the model proves out.
 ```
 
 ## Keywords (100 char limit, comma-separated)
@@ -73,7 +73,7 @@ The full data-flow narrative lives in the privacy policy. The questionnaire's ch
 
 ```
 The Durango beta is live!
-- 30 local restaurants seeded with full menus
+- 10 local restaurants seeded with full menus
 - Dish photos now appear inline where the source menu had them
 - Faster filter recompute when you toggle strictness
 ```

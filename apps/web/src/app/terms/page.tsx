@@ -22,12 +22,12 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://bite-worthy.com';
 export const metadata: Metadata = buildLegalMetadata({
   pageTitle: 'Terms of Service',
   description:
-    'Acceptable use, content ownership, restaurant claims, and the limits of how much we can promise about a third-party menu being safe for you.',
+    'Acceptable use, content ownership, restaurant claims, and the limits of what we can promise about a third-party menu.',
   path: '/terms',
   siteUrl: SITE_URL,
 });
 
-const LAST_UPDATED = '2026-08-14';
+const LAST_UPDATED = '2026-12-15';
 
 export default function TermsPage(): ReactElement {
   return (
@@ -52,33 +52,36 @@ export default function TermsPage(): ReactElement {
 
         <Section title="The bargain">
           <p>
-            BiteWorthy is a free dietary filter for restaurant menus. By using it you agree to use
-            it in good faith and to understand what it can and can’t promise (see “The allergen
-            disclaimer” below). If those don’t work for you, please don’t use the service.
+            BiteWorthy is a free app that ranks restaurant menus by what you like. By using it you
+            agree to use it in good faith and to understand what it can and can’t promise (see
+            “Not an allergy filter” below). If those don’t work for you, please don’t use the service.
           </p>
         </Section>
 
-        <Section title="The allergen disclaimer">
+        <Section title="Not an allergy filter">
           <p>
-            <strong>BiteWorthy is a planning tool, not a medical device.</strong> We use AI to read
-            menus and apply your dietary filter. AI gets things wrong. Restaurants change their
+            <strong>
+              BiteWorthy ranks menus by taste. It is not a medical device and not an allergy or
+              diet filter.
+            </strong>{' '}
+            We use AI to read menus and work out what is in each dish. AI gets things wrong. Restaurants change their
             recipes without telling us. Cross-contamination in the kitchen is invisible to any
             menu-text source.
           </p>
           <ul>
             <li>
               <strong>We can be wrong in the dangerous direction.</strong> We may fail to flag an
-              allergen the menu text didn’t spell out, so a dish that isn’t safe for you can still
-              appear in your filtered results. Treat every result as a starting point, not a
-              guarantee.
+              ingredient the menu text didn’t spell out, so a dish that isn’t safe for you can
+              rank at the top, and a dish you asked never to see can still appear. Treat every
+              result as a starting point, not a guarantee.
             </li>
             <li>
               Always confirm with the restaurant before ordering anything that triggers a serious
               allergy.
             </li>
             <li>
-              The “hidden — contains dairy (cheese)” chip is our best guess. The “visible” chip is
-              also our best guess.
+              A “Has olives” label is our best guess. A dish with no label is also our best
+              guess.
             </li>
             <li>
               We do not recommend BiteWorthy as the sole tool for managing anaphylactic allergies.
@@ -271,11 +274,11 @@ function SummaryDisclaimer(): ReactElement {
     >
       <p className="font-bold uppercase tracking-wide">Please read — use at your own risk</p>
       <p className="mt-bw-2">
-        BiteWorthy is a planning aid, not a guarantee of safety. The dietary information can be
+        BiteWorthy ranks menus by taste and is not an allergy filter. Ingredient information can be
         wrong, incomplete, out of date, or mislabeled, and a dish that isn’t safe for you can still
         appear in your results. <strong>Always confirm with the restaurant before you order</strong>
-        , especially for a serious allergy. Your use of BiteWorthy is at your own risk; see the
-        allergen disclaimer and limitation of liability below.
+        , especially for a serious allergy. Your use of BiteWorthy is at your own risk; see “Not
+        an allergy filter” and the limitation of liability below.
       </p>
     </div>
   );

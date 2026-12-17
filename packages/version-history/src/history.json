@@ -1,5 +1,77 @@
 [
   {
+    "version": "2026.12.15.2",
+    "date": "2026-12-15",
+    "notes": [
+      "Scan a menu without an account: add the place you are at and scan its menu before signing up (three scans a day as a guest)."
+    ]
+  },
+  {
+    "version": "2026.12.15.1",
+    "date": "2026-12-15",
+    "notes": [
+      "BiteWorthy is now your personal menu. The diet and allergy screens are gone; the home page shows the dishes you rated, and onboarding asks what you usually order."
+    ]
+  },
+  {
+    "version": "2026.12.15",
+    "date": "2026-12-15",
+    "notes": [
+      "Tell us what you like and don't, with no account, and every menu is ranked for you. A dish that has something you'd rather skip says so."
+    ]
+  },
+  {
+    "version": "2026.12.13.3",
+    "date": "2026-12-13",
+    "notes": [
+      "Queued chat messages can be sent now on web and mobile."
+    ]
+  },
+  {
+    "version": "2026.12.13.2",
+    "date": "2026-12-13",
+    "notes": [
+      "Dishes at restaurants in Brazil now show their prices in reais (R$)."
+    ]
+  },
+  {
+    "version": "2026.12.13.1",
+    "date": "2026-12-13",
+    "notes": [
+      "While photos upload in chat, each one shows right away with a spinner, and you can take one back before it finishes."
+    ]
+  },
+  {
+    "version": "2026.12.13",
+    "date": "2026-12-13",
+    "notes": [
+      "Photos you attach in chat now show as thumbnails in a swipeable row, so you can tell menu pages apart before sending."
+    ]
+  },
+  {
+    "version": "2026.12.12",
+    "date": "2026-12-12",
+    "notes": [
+      "Biteworthy can now cover cities in Brazil: admins can add a city in any Brazilian state, and its restaurants get their own pages there."
+    ]
+  },
+  {
+    "version": "2026.12.5",
+    "date": "2026-12-05",
+    "notes": [
+      "People you order for: save your family and friends on your own account, each with what they avoid, then tap who's eating on any menu to see only what everyone at the table can have. Hidden dishes say whose restriction it is. On the website and in the app.",
+      "Add a friend by pasting the filter link they sent you, and what they avoid comes in with it."
+    ]
+  },
+  {
+    "version": "2026.11.29",
+    "date": "2026-11-29",
+    "notes": [
+      "On the website's restaurant list you can filter by city, tap Near me to sort the nearest first and see distances, and load more restaurants as you go; your location never leaves your browser.",
+      "Fixed: on a phone, the admin menu editor's Delete button was cut off the edge of each dish; the row's actions now wrap, and a dish's status shows once."
+    ]
+  },
+  {
     "version": "2026.10.12",
     "date": "2026-10-12",
     "notes": [

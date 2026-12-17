@@ -25,6 +25,7 @@ RSpec.describe "enum CHECK constraints", type: :model do
     ["item_modifiers", "kind"]                 => ItemModifier::KINDS,
     ["restaurants", "status"]                  => Restaurant::STATUSES,
     ["user_profiles", "strictness"]            => UserProfile::STRICTNESS,
+    ["diners", "strictness"]                   => UserProfile::STRICTNESS,
     ["ingestion_runs", "status"]               => IngestionRun::STATUSES,
     ["ingestion_runs", "input_kind"]           => IngestionRun::INPUT_KINDS,
     ["ingestion_runs", "enrichment_status"]    => IngestionRun::ENRICHMENT_STATUSES,

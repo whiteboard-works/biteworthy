@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
-import { redirect } from 'next/navigation';
-import { getServerJwt } from '../../../lib/server-auth';
+import { getGuestJwt, getServerJwt } from '../../../lib/server-auth';
 import { edgeHeaders } from '../../../lib/edge-headers';
 import { fetchCities, type City } from '../../../lib/cities';
+import { GuestGate } from '../../_GuestGate';
 import { NewRestaurantForm } from './_NewRestaurantForm';
 
 export const dynamic = 'force-dynamic';
@@ -19,7 +19,9 @@ export const metadata: Metadata = {
  * until enough of its menu is verified.
  */
 export default async function NewRestaurantPage(): Promise<ReactElement> {
-  if (!(await getServerJwt())) redirect('/login?next=/restaurants/new');
+  // No account: offer a guest one rather than a login wall.
+  const signedIn = Boolean(await getServerJwt());
+  if (!signedIn && !(await getGuestJwt())) return <GuestGate next="/restaurants/new" />;
 
   let cities: City[] = [];
   let loadFailed = false;
@@ -36,7 +38,7 @@ export default async function NewRestaurantPage(): Promise<ReactElement> {
       <p className="mt-bw-3 text-bw-base text-zinc-600">
         Add the place, then snap its menu. It stays private until the dishes are checked.
       </p>
-      <NewRestaurantForm cities={cities} loadFailed={loadFailed} />
+      <NewRestaurantForm cities={cities} loadFailed={loadFailed} guest={!signedIn} />
     </main>
   );
 }

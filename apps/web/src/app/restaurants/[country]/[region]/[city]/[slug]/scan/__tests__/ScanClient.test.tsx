@@ -71,6 +71,7 @@ const readyScan = (dishes: ScanDish[]) => ({
   restaurant_id: 'r1',
   restaurant_slug: 'ninis',
   restaurant_published: true,
+  currency: 'USD',
   dish_count: dishes.length,
   pending_count: dishes.length,
   accepted_count: 0,
@@ -420,6 +421,17 @@ describe('ScanClient', () => {
     expect(await screen.findByText('Small $4.00 / Large $6.00')).toBeInTheDocument();
   });
 
+  it("prices dishes in the restaurant's currency", async () => {
+    getScan.mockResolvedValue({
+      ...readyScan([dish({ prices: [{ size: null, price_cents: 2490 }] })]),
+      currency: 'BRL',
+    });
+
+    await scanAPhoto();
+
+    expect(await screen.findByText('R$24.90')).toBeInTheDocument();
+  });
+
   it('stops an over-limit batch before uploading anything', async () => {
     render(
       <ScanClient
@@ -523,6 +535,46 @@ describe('ScanClient', () => {
     expect(await screen.findByText(/Nothing was added to the menu/)).toBeInTheDocument();
     expect(rejectScan).toHaveBeenCalledWith('scan-1', ['d1']);
     expect(acceptScan).not.toHaveBeenCalled();
+  });
+
+  // A live dish priced in dollars before its city had a currency must read as
+  // dollars, so the reviewer sees the switch to reais.
+  it("shows a live dish's old price in its own currency", async () => {
+    getScan.mockResolvedValue({
+      ...readyScan([
+        dish({
+          updates_existing_item: {
+            item_id: 'i1',
+            name: 'Carne Asada Taco',
+            no_changes: false,
+            diff: {
+              prices: {
+                from: [{ size: null, price_cents: 2490, currency: 'USD' }],
+                to: [{ size: null, price_cents: 2490, currency: 'BRL' }],
+              },
+              added_ingredients: [],
+              added_tags: [],
+            },
+          },
+        }),
+      ]),
+      currency: 'BRL',
+    });
+
+    await scanAPhoto();
+
+    expect(await screen.findByText('Price: $24.90 → R$24.90')).toBeInTheDocument();
+  });
+
+  it('still renders prices when the API sends no currency', async () => {
+    const { currency: _omit, ...scan } = readyScan([
+      dish({ prices: [{ size: null, price_cents: 450 }] }),
+    ]);
+    getScan.mockResolvedValue(scan);
+
+    await scanAPhoto();
+
+    expect(await screen.findByText('$4.50')).toBeInTheDocument();
   });
 
   // Accepting a matched dish rewrites the live one: opt-in, with the changes shown.

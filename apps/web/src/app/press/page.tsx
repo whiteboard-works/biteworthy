@@ -33,37 +33,35 @@ export default function PressPage(): ReactElement {
 
       <Section title="One-line">
         <p className="text-bw-lg text-zinc-800">
-          BiteWorthy is a pocket food filter for celiac, allergies, vegan, and every other dietary
-          need &mdash; scan any restaurant menu, see only the dishes you can actually eat.
+          BiteWorthy ranks any restaurant menu by what you like &mdash; scan it, and the dishes most
+          likely to suit you come first.
         </p>
       </Section>
 
       <Section title="50 words">
         <p className="text-bw-base text-zinc-800">
-          BiteWorthy is a free dietary filter for restaurant menus. Pick a preset (Celiac, Tree
-          Nut, Vegan, &hellip;) or build your own avoid list. Scan a menu with the camera or paste
-          a link. Hidden dishes each say <em>why</em>. Built for independent restaurants, launched
-          in Durango, Colorado.
+          BiteWorthy is a free app that ranks restaurant menus by taste. Say a few things you love
+          and a few you would rather skip, then scan a menu with the camera or paste a link. Your
+          best bets come first, each saying <em>why</em>. Built for independent restaurants,
+          launched in Durango, Colorado.
         </p>
       </Section>
 
       <Section title="200 words">
         <p className="text-bw-base text-zinc-800">
-          BiteWorthy turns the question &ldquo;is there anything I can eat here?&rdquo; into a
-          glanceable answer. The app reads any restaurant menu &mdash; from a phone-camera scan, a
-          PDF, or an online link &mdash; and applies a dietary filter you set in four steps. Items
-          you can&rsquo;t eat get hidden, with a transparent label explaining
-          <em> why</em> (&ldquo;Contains dairy (cheese)&rdquo;, &ldquo;Contains gluten
-          (wheat)&rdquo;). Tap &ldquo;show anyway&rdquo; to override one for tonight; flag
-          &ldquo;never hide this dish&rdquo; to teach the filter your nuance.
+          BiteWorthy turns &ldquo;what should I order here?&rdquo; into a glanceable answer. The app
+          reads any restaurant menu &mdash; from a phone-camera scan, a PDF, or an online link
+          &mdash; and ranks it by the likes and dislikes you set on one screen, with no account
+          needed. The dishes most likely to suit you come first, each with its reason
+          (&ldquo;because you like basil&rdquo;). A dish with something you would rather skip drops
+          down the list and says so (&ldquo;Has olives&rdquo;); nothing is hidden.
         </p>
         <p className="mt-bw-3 text-bw-base text-zinc-800">
-          The launch beta is adding independent Durango restaurants &mdash; not chains, not
-          delivery aggregators. Reviews are by real diners with the same dietary needs as you;
-          owners can claim their listings to fix mistakes; everyone can suggest fixes through a
-          community moderation queue. Free, no ads, and analytics you can switch off. Built in
-          Durango, Colorado,
-          with the same dietary-filter logic running identically on web and mobile.
+          BiteWorthy ranks by taste and is not an allergy filter: menus are read by AI, so anyone
+          with an allergy should ask the restaurant. The launch beta is adding independent Durango
+          restaurants &mdash; not chains, not delivery aggregators. Owners can claim their listings
+          to fix mistakes, and everyone can suggest fixes through a community moderation queue.
+          Free, no ads, and analytics you can switch off. Built in Durango, Colorado.
         </p>
       </Section>
 
@@ -75,30 +73,38 @@ export default function PressPage(): ReactElement {
         </p>
         <ul className="mt-bw-3 list-disc pl-bw-6 text-bw-sm text-zinc-700">
           <li>
-            <a href="/logo.svg" data-testid="press-logo-svg">Logo &mdash; SVG</a>
-            {' '}(coming with Phase 5.9-wiring)
+            <a href="/logo.svg" data-testid="press-logo-svg">
+              Logo &mdash; SVG
+            </a>{' '}
+            (coming with Phase 5.9-wiring)
           </li>
           <li>
-            <a href="/logo.png" data-testid="press-logo-png">Logo &mdash; PNG (1024&times;1024)</a>
-            {' '}(coming with Phase 5.9-wiring)
+            <a href="/logo.png" data-testid="press-logo-png">
+              Logo &mdash; PNG (1024&times;1024)
+            </a>{' '}
+            (coming with Phase 5.9-wiring)
           </li>
-          <li>App Store + Play Store listing copy lives in
-            {' '}<code>apps/mobile/store-listing/</code> (open-source, see GitHub).
+          <li>
+            App Store + Play Store listing copy lives in <code>apps/mobile/store-listing/</code>{' '}
+            (public, see GitHub).
           </li>
         </ul>
       </Section>
 
       <Section title="Founder">
         <p className="text-bw-base text-zinc-800">
-          Skylar Bolton &mdash; software engineer based in Durango, Colorado.
-          {' '}<a href="https://github.com/whiteboard-works" className="underline">Whiteboard Works</a>.
+          Skylar Bolton &mdash; software engineer based in Salt Lake City, Utah.{' '}
+          <a href="https://github.com/whiteboard-works" className="underline">
+            Whiteboard Works
+          </a>
+          .
         </p>
       </Section>
 
       <Section title="Contact">
         <p className="text-bw-base text-zinc-800">
-          Press inquiries: <a href="mailto:press@bite-worthy.com">press@bite-worthy.com</a>.
-          {' '}General: <a href="mailto:hello@bite-worthy.com">hello@bite-worthy.com</a>.
+          Press inquiries: <a href="mailto:press@bite-worthy.com">press@bite-worthy.com</a>.{' '}
+          General: <a href="mailto:hello@bite-worthy.com">hello@bite-worthy.com</a>.
         </p>
       </Section>
     </main>

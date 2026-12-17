@@ -58,6 +58,12 @@ module Api
         # invalidated implicitly — its `jti`/`sub` no longer match any
         # user once the row is gone.
         def destroy
+          # A guest's row is what the guest caps count; deleting it and
+          # making another would reset them.
+          if current_user.guest?
+            return render json: { error: "Sign up to do that.", code: "guest_not_allowed" }, status: :forbidden
+          end
+
           current_user.destroy!
           head :no_content
         end

@@ -7,12 +7,25 @@ The v2 data model lives in `apps/api/db/migrate/`. This is a 60-second tour.
 - `users` — Devise-backed (email + JWT), Apple/Google OAuth via `provider`
   + `uid`. UUID PKs throughout. `email` is `citext`, so uniqueness holds
   across case even on the write paths Devise doesn't own
-  (`from_omniauth`, admin creates, seeds).
+  (`from_omniauth`, admin creates, seeds). `guest` marks an account made
+  silently so someone can scan a menu before signing up
+  (`POST /api/v1/auth/guest`): it has a placeholder `.invalid` email, can
+  only add a restaurant, upload, and scan a restaurant it added
+  (`allow_guest` in the controllers), and has its own scan quotas in `Ingestion::StartRun`.
 - `user_profiles` — one per user. `avoid_ingredient_ids[]`,
   `avoid_tag_ids[]`, `prefer_tag_ids[]`, plus `strictness` enum and
   `home_city_id` (nullable FK to `cities`, nullified on delete — the
   chat's default for "nearby", never a filter), and `chat_notes`
   (private free text the chat reads as context, never a filter).
+- `diners` — up to 10 per user: the people they order for (a spouse, a
+  child, a friend), each with a `name` (unique per user, case-insensitive),
+  `avoid_ingredient_ids[]`, `avoid_tag_ids[]`, and `strictness`. Private to
+  the one account: not shared, searchable, or linked to another user.
+  `?diners=me,<id>` on the items endpoints filters a menu for several
+  people at once (`Menus::Party`): avoid lists are unioned inside
+  `Menus::Filter.build` and the strictest setting applies. `you` / `me` are
+  reserved names (the caller's own label). Included in the
+  account export and destroyed with the account.
 
 ## Taxonomy (the unique-value engine)
 

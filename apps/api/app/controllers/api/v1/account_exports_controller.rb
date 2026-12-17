@@ -6,7 +6,7 @@ module Api
     # backing the Privacy Policy "Access / export your data" right.
     # Authenticated only — a user can export only their own data.
     #
-    # Scope: the personal records tied to the account (profile, reviews,
+    # Scope: the personal records tied to the account (profile, diners, reviews,
     # suggestions, visit history). It intentionally does NOT dump the
     # shared menu graph (restaurants, items, taxonomy) — that's public
     # data, not the user's personal data.
@@ -17,6 +17,7 @@ module Api
           exported_at:       Time.current.iso8601,
           account:           account_section(user),
           profile:           profile_section(user.profile),
+          diners:            user.diners.order(:created_at).map { |d| diner_section(d) },
           reviews:           user.reviews.order(:created_at).map { |r| review_section(r) },
           photo_submissions: user.dish_photo_submissions.order(:created_at).map { |s| photo_submission_section(s) },
           suggestions:       user.suggestions.order(:created_at).map { |s| suggestion_section(s) },
@@ -52,6 +53,17 @@ module Api
           chat_notes:              profile.chat_notes,
           primary_dietary_profile_slug: profile.primary_dietary_profile&.slug,
           home_city_slug:          profile.home_city&.slug
+        }
+      end
+
+      def diner_section(diner)
+        {
+          id:                   diner.id,
+          name:                 diner.name,
+          avoid_ingredient_ids: diner.avoid_ingredient_ids,
+          avoid_tag_ids:        diner.avoid_tag_ids,
+          strictness:           diner.strictness,
+          created_at:           diner.created_at.iso8601
         }
       end
 

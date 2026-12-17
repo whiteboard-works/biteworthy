@@ -14,6 +14,10 @@ updates:
       timezone: America/Denver
     open-pull-requests-limit: 5
     commit-message:
+      # Produces `chore(deps): Bump foo from x to y`. Dependabot always
+      # capitalizes "Bump"; pr-title.yml allows that for dependabot[bot]
+      # only, so do not drop this prefix (it is what makes the type+scope
+      # conventional).
       prefix: chore
       prefix-development: chore
       include: scope
@@ -36,6 +40,10 @@ updates:
       - dependency-name: "jest"
       - dependency-name: "@types/jest"
       - dependency-name: "react-test-renderer"
+      # babel-preset-expo is Expo-managed (SDK 56 wants ~56.0.0) but is NOT
+      # matched by expo-*. Dependabot #993/#1006 bumped it onto the 58.x line;
+      # expo-align owns it.
+      - dependency-name: "babel-preset-expo"
       # Stay on Tailwind v3. v4 moved its PostCSS plugin to
       # @tailwindcss/postcss and switched to CSS-first config, which breaks
       # apps/web's v3-style postcss.config.mjs + tailwind.config.ts under
@@ -45,6 +53,12 @@ updates:
       - dependency-name: "tailwindcss"
         update-types: ["version-update:semver-major"]
     groups:
+      # sdk-logs, resources and the exporter pin each other's exact versions,
+      # and @opentelemetry/api must sit in sdk-logs' peer range (web pins it
+      # to ~1.10 for that). A lone exporter bump (#1017) broke the web tests;
+      # grouping keeps companion releases in one PR, and CI still has to pass.
+      opentelemetry:
+        patterns: ["@opentelemetry/*"]
       types:
         patterns: ["@types/*"]
       eslint:
@@ -63,6 +77,8 @@ updates:
       timezone: America/Denver
     open-pull-requests-limit: 5
     commit-message:
+      # Same as the npm ecosystem: type+scope prefix is conventional;
+      # the capital "Bump" is allowed for dependabot[bot] in pr-title.yml.
       prefix: chore
       prefix-development: chore
       include: scope
@@ -86,5 +102,7 @@ updates:
       timezone: America/Denver
     open-pull-requests-limit: 3
     commit-message:
+      # Same as the npm ecosystem: type+scope prefix is conventional;
+      # the capital "Bump" is allowed for dependabot[bot] in pr-title.yml.
       prefix: chore
       include: scope

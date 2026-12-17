@@ -1,7 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { hiddenReasonLabel, type HideReason, type ItemSection } from '@biteworthy/filter-engine';
+import {
+  hiddenReasonLabel,
+  reasonDinersLabel,
+  type HideReason,
+  type ItemSection,
+} from '@biteworthy/filter-engine';
 import type { RestaurantItem } from '../../../../../../lib/restaurants';
 import { ItemRow, hasDishPhoto } from './ItemRow';
 
@@ -12,12 +17,15 @@ import { ItemRow, hasDishPhoto } from './ItemRow';
  */
 
 export function HiddenReasonChip({ reason }: { reason: HideReason }) {
+  const who = reasonDinersLabel(reason);
   return (
     <span
       data-testid={`chip-${reason.kind}`}
       className="rounded-bw-pill border border-zinc-200 bg-zinc-50 px-bw-2 py-bw-0_5 text-bw-xs font-semibold text-hide"
     >
       {hiddenReasonLabel(reason)}
+      {/* On a "who's eating" menu: whose restriction this is. */}
+      {who && <span className="font-normal text-zinc-500"> · {who}</span>}
     </span>
   );
 }
@@ -68,7 +76,7 @@ export function SectionBlock({
         {section.visible.length === 0 && section.hidden.length > 0 && (
           <li className="col-span-full py-bw-2 text-bw-sm text-zinc-500">
             {/* "here", not "in this section" — the heading may be suppressed. */}
-            Every item here is hidden by your filter.
+            Every dish here is hidden for you.
           </li>
         )}
       </ul>
@@ -81,7 +89,7 @@ export function SectionBlock({
           aria-controls={`hidden-${section.id ?? 'none'}`}
           className="mt-bw-2 text-bw-sm font-semibold text-bite hover:text-bite-dark"
         >
-          {hiddenOpen ? '▾ Hide' : '▸ Show'} items hidden by your filter ({section.hidden.length})
+          {hiddenOpen ? '▾ Hide' : '▸ Show'} hidden dishes ({section.hidden.length})
         </button>
       )}
 

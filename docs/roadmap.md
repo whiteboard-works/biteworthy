@@ -21,21 +21,55 @@ Three kinds of work remain, each with its own section below:
 - **Launch** — what only a person can do before the app is in the stores. See *Launch* below and [`launch-readiness.md`](launch-readiness.md) for the step-by-step.
 - **Growth bets** — the strategy's unscheduled ideas, kept here so the reasoning is not lost with the archived planning docs.
 
+## Taste-first (active, 2026-12-15)
+
+**North star (owner, 2026-12-15):** scan a menu at a restaurant the app has
+never seen and, within five minutes, it is imported, ranked by a few likes
+and dislikes ("I like onions, I don't like olives"), and a dish is picked.
+Simple, fun, quick, and no account needed to try it.
+
+The app stops leading with allergens and diets. The screens and copy change;
+the filter, the taxonomy and the allergen data stay in the API, unsurfaced
+(a reframe, not a deletion). A dislike sinks a dish and is named on it
+("has olives"); it never hides one. Nothing in this arc may describe a dish
+as safe: the copy has to say it is about taste, not allergies.
+
+- [x] API: an anonymous caller's likes and dislikes rank the menu (`liked_*_ids` / `disliked_*_ids` on the items endpoint), a like or dislike covers everything under it in the taxonomy, and each dish names what it has that the caller dislikes (`taste_dislikes`).
+- [x] Web: onboarding becomes "what do you like, what don't you like", works signed out (kept in the browser), and the menu page leads with the ranked picks and the "has …" labels.
+- [x] Web: take diet presets, strict mode, "who's eating" and the diet pages off the screens; rewrite the home page, `/privacy`, `/terms` and the disclaimers for taste. (The per-ingredient confidence marks on the dish page stay: they say how sure the AI is, which is the honest part.)
+- [x] Web: the pitch becomes a personal menu (owner, 2026-12-15: "remembers what you ordered, recommends for places you don't know, ingests quickly, integrates with AI"). The home page says so and shows a signed-in visitor the dishes they rated; onboarding opens on "What do you usually order?" (30 common dishes that stand for likes) and leads into the chat. A rating is the order log: there is no separate "I ordered this" record.
+- [x] Scanning without an account, behind caps, so the first scan can be the first screen. API done: a guest account (`POST /api/v1/auth/guest`) that can only add a restaurant, upload, and scan a restaurant it added (never someone else's, and never through `/mcp`), with 3 scans a day per guest, 30 a day across all guests, 3 new guests a day per IP and 100 a day in total. Web done: `/restaurants/new` and a draft's scan screen offer "continue without an account" (`GuestGate`), which records the 13+ and Terms affirmations; the guest token lives in its own `bw_guest` cookie that only the scan-flow proxies read, so the rest of the site still treats the visitor as signed out.
+- [ ] Time a full run, signed out, from opening the site at a new restaurant to a picked dish, against the five-minute target; fix whatever step is slowest.
+- [ ] Mobile and the chat/MCP `get_menu` tool still speak avoid lists and strictness; decide whether they follow.
+
 ## Multi-city (in progress)
 
 Biteworthy launched as Durango-only; Salt Lake City is next.
 
 - [x] Add cities (admin: `create_city` tool, `/admin/cities`) and add restaurants from the web (`/restaurants/new`); `list_cities` lets the chat find a city with nothing published yet.
 - [x] Location URLs: `/restaurants/usa/colorado/durango/<slug>`, computed once in `Restaurant#web_path`, with 301s from every old `/restaurants/<slug>` shape.
+- [x] Admin city reassignment (WBW-247): `PATCH /admin/restaurants/:id` and the MCP admin tools (`edit_restaurant`, `update_restaurant`, `edit_place`) accept a city slug or id in the same state/country; the restaurant slug stays put so the old city path 307s (city assignment is reversible).
 - [x] Home city on the profile (`set_home_city`, settings picker): "what's nearby" in chat defaults `search_restaurants` to it. Plan: [`docs/plans/profile-location.md`](plans/profile-location.md).
 - [x] Location P2 (web) — "Use my location" in the chat header (moved out of the composer so the input has room on a phone); the device location rides one turn into the tool context (never the prompt, profile, or transcript) and `search_restaurants near_me: true` sorts by distance. Plan: [`docs/plans/profile-location.md`](plans/profile-location.md).
 - [ ] Location P2 follow-ups — production count of published addresses with coordinates (backfill if thin), distance in the results pane's `restaurants` kind, mobile `expo-location` behind the same `near_me`.
+
+## Diners: family mode (shipped 2026-12-05; one follow-up open)
+
+Save the people you order for (spouse, kids, a friend) and switch a menu
+between them, or filter it for several at once. Diners live on one account
+only; there is no user search or account linking.
+
+- [x] API — `diners` table, `/api/v1/profile/diners` CRUD, `?diners=` on the items endpoints (union of avoid lists, strictest setting, per-reason attribution), account export + deletion.
+- [x] Web — "People you order for" in account settings (add, rename, strictness, avoids, apply a diet, remove); "Who's eating?" on the menu page, remembered per browser, with each hidden reason naming whose restriction it is. `/privacy` covers health data entered about other people, children included.
+- [x] Mobile — Settings → People you order for (add, rename, strictness, avoids, add a diet, remove), and "Who's eating?" on the menu screen. The table is remembered on the device and cleared when the session changes hands.
+- [x] Add a friend by pasting their share link: `POST /api/v1/profile/diners` takes `share_link` and saves the link's avoid lists and strictness for the new diner; a field for it on the web and mobile add forms.
+- [ ] Follow-up: `get_menu` (chat/MCP) takes diners.
 
 ## Import-flow hardening (active, 2026-10-12)
 
 An agent-driven import of Riverton restaurants over MCP found the places the scan-to-menu flow showed an unsafe dish as safe, failed without saying why, or doubled a menu. Plan and checklist: [`docs/plans/import-flow-hardening.md`](plans/import-flow-hardening.md).
 
-- [x] Allergen safety fixes: invented-slug fallback, compound-sauce implications (resolve, gap-fill, accept, backfill), cheese/olives/false-friend matching, honest staged edits (#906–#916).
+- [x] Allergen safety fixes: invented-slug fallback, compound-sauce implications (resolve, gap-fill, accept, backfill), cheese/olives/false-friend matching, honest staged edits (#906–#916); catalog follow-up for hard sodas as beer, named-nut aliases, and offer-before-claim (#923, #925). Post-merge Codex on #925: accepted/rejected hard-soda payloads and the nut-node alias guard. Laan Thai (WBW-243–246 / #1021): published edits re-derive allergens on name/description/ingredient changes; egg noodles/wonton wrappers derive contains-egg; beer/ale always derive contains-gluten (no name exemption; live-row backfills, including drafts); rice/glass noodles beat generic wheat pasta; rice paper drops spring-roll wheat only with wrap words and no other wheat keyword; `promote!` re-derives stale staged allergen tags.
 - [x] Scan reliability: visible-text URL scans, honest timing, no duplicate dishes from parallel scans (#911, #913, #917–#919).
 - [ ] Run the sauce-allergen backfill in production (human).
 - [ ] Constrain gap-fill output (needs the cassette re-recorded with a live key, human).
@@ -476,7 +510,7 @@ per week by users), and **strict-mode `visible_count`**.
 - [ ] **Instrument the two decision metrics.** Week-2 return rate (derived in PostHog from `app_open`) and Top Pick acceptance: `packages/analytics` has no tap-or-save event for a pick yet.
 - [ ] **Contribution identity on `/u/<handle>`** — confirmations count, "menus you keep accurate", city rank. The confirm-and-dispute loop it builds on exists in part: dish verification shipped in #838 (two levels, verifier attribution). Build the identity only once verification shows repeat use.
 - [ ] **Anonymous onboarding** — the avoid list as a `profile_token` in the browser, applied across restaurants, "save to account" offered afterwards. Today `/onboarding` still bounces a signed-out visitor to `/login`; the anonymous presets and share links shipped 2026-09-26 cover the first visit, not a custom list.
-- [ ] **Visibility** — the sitemap still lists only the static pages and `/durango/<diet>` (the `restaurantPaths` hook in `apps/web/src/lib/sitemap.ts` is unfilled); restaurant pages have `generateMetadata` but no Restaurant or Menu JSON-LD; share links and `/u/<handle>` have no Open Graph unfurl.
+- [ ] **Visibility** — the sitemap still lists only the static pages (the diet pages were removed 2026-12-15; the `restaurantPaths` hook in `apps/web/src/lib/sitemap.ts` is unfilled); restaurant pages have `generateMetadata` but no Restaurant or Menu JSON-LD; share links and `/u/<handle>` have no Open Graph unfurl.
 - [ ] **Restaurant QR program** — phase 1 encodes the restaurant's share URL for a table tent (web-only, small); phase 2 deep-links into the app (`associatedDomains`, `intentFilters`, AASA and assetlinks) and needs the Team ID and signing SHA from the store accounts. The read path is already anonymous, so this is mostly image generation and an admin action.
 - [ ] **Taste quiz and starter taste profiles** — [`plans/taste-quiz.md`](plans/taste-quiz.md) is the spec; the scoring engine exists (`TasteScoring`), onboarding is dietary-first and taste is a skippable step. Gated on the acceptance metric above.
 - [ ] **Vandalism gate before city #2** — trusted-contributor weighting on community publishing (two independent verifiers, or one trusted, for auto-publish). Salt Lake City is next in *Multi-city*, so this moves up when that opens to the public.

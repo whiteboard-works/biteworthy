@@ -1,621 +1,497 @@
 'use client';
 
-import { Suspense, useEffect, useReducer, useState, type FormEvent } from 'react';
+import { Suspense, useEffect, useReducer, useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import type { Route } from 'next';
 import {
   initialDraft,
   onboardingReducer,
   tasteStateOf,
-  toProfilePayload,
   toTastePayload,
-  type DietaryPreset,
   type DraftProfile,
-  type Strictness,
+  type OnboardingAction,
   type TasteState,
 } from '@biteworthy/filter-engine';
 import {
-  fetchDietaryProfiles,
   fetchTags,
-  saveProfile,
   saveTaste,
   searchIngredients,
   ONBOARDED_HINT_KEY,
   type IngredientSearchResult,
   type TasteTag,
 } from '../../lib/onboarding';
+import { fetchProfile, NotSignedInError } from '../../lib/profile';
+import { safeNext } from '../../lib/safe-next';
+import { rememberedGuestTaste, saveGuestTaste, GUEST_TASTE_MAX_IDS } from '../../lib/taste';
+import { USUAL_ORDERS, type UsualOrder } from '../../lib/usual-orders';
 import { useTracker } from '../_PostHogProvider';
 
 /**
- * Phase 3.8 + 4.1 — web mirror of the mobile onboarding flow.
+ * Taste-first onboarding: one screen, "what do you like, what don't you".
  *
- *   1. Pick presets ("What can't you eat?")
- *   2. Add specific ingredients ("Anything else?")
- *   3. Set strictness ("How strict?")
- *   4. Done → PATCH /api/profile (Next proxy reads the bw_session
- *      cookie + forwards to Rails), navigate home.
+ * It replaced the four-step dietary wizard (presets, ingredients,
+ * strictness, allergen disclaimer) on 2026-12-15, when the product
+ * stopped leading with allergens. What is picked here only ranks menus;
+ * it never hides a dish, and the copy must not suggest it is safe to
+ * rely on for an allergy.
  *
- * Phase 4.1 dropped the paste-the-JWT input; if the request comes
- * back 401, the user is bounced to /login?next=/onboarding so they
- * can sign in and resume.
- *
- * "Value before signup" — the taste step ("What do you love?") no
- * longer sits in the first-run sequence above; it's optional ranking,
- * not safety, and made a new user do a 5th tap before reaching a
- * filtered menu. It's still reachable standalone via `?step=taste`
- * ("Improve my picks" on the profile/menu pages), which is now the
- * ONLY entry point — `step` never becomes `'taste'` outside that mode.
- * That mode saves ONLY the taste arrays (toTastePayload), so refining
- * picks can never wipe the avoid lists. Taste is soft: safety filters,
- * taste ranks.
+ * No account is needed. Signed out, the picks are kept in this browser
+ * (lib/taste) and the menu pages rank by them; signed in, they are saved
+ * to the profile. Someone who picks first and signs up afterwards lands
+ * back here with their picks filled in, and saving moves them to the
+ * account.
  */
-type Step = 'presets' | 'ingredients' | 'strictness' | 'taste' | 'done';
 
-const STRICTNESSES: Strictness[] = ['relaxed', 'balanced', 'strict'];
-const STRICTNESS_BLURB: Record<Strictness, string> = {
-  relaxed: 'Show items even if some ingredients are inferred.',
-  balanced: 'Hide items where the avoid match is confident.',
-  strict: 'Also hide items the AI marked suggested or inferred.',
+// Ingredient names for the picks, which the cookie (ids only) cannot
+// show. Display only; nothing reads it but this screen.
+const NAMES_KEY = 'bw_taste_names';
+
+/**
+ * A "usual order" stands for several likes at once. Picking it likes
+ * them all (and un-skips any of them); unpicking it takes back the ones
+ * the caller names.
+ */
+type UsualOrderAction = {
+  type: 'USUAL_ORDER';
+  on: boolean;
+  tagIds: string[];
+  ingredientIds: string[];
 };
 
-// Persist the in-progress draft so an anonymous user who fills out the flow,
-// hits "Done", and gets bounced through sign-up (the 401 → /login redirect in
-// `finalize`) comes back to their selections instead of a blank form.
-// sessionStorage: scoped to the tab session (survives the client-side redirect,
-// gone when the tab closes — no stale health-adjacent draft left behind).
-const DRAFT_KEY = 'bw_onboarding_draft';
+// The list names ingredients; the taxonomy has their ids. Looked up once
+// per name. One the search cannot find is skipped; a failed lookup is
+// retried on the next tap.
+const ingredientLookups = new Map<string, Promise<IngredientSearchResult | undefined>>();
 
-function loadDraft(): DraftProfile | null {
-  if (typeof window === 'undefined') return null;
+function ingredientNamed(name: string): Promise<IngredientSearchResult | undefined> {
+  const cached = ingredientLookups.get(name);
+  if (cached) return cached;
+  // 100 (the API's most), because a short name like "Rice" matches many.
+  const lookup = searchIngredients(name, {}, 100)
+    .then((results) => results.find((r) => r.name === name))
+    .catch(() => {
+      ingredientLookups.delete(name);
+      return undefined;
+    });
+  ingredientLookups.set(name, lookup);
+  return lookup;
+}
+
+function tasteReducer(draft: DraftProfile, action: OnboardingAction | UsualOrderAction) {
+  if (action.type !== 'USUAL_ORDER') return onboardingReducer(draft, action);
+  const without = (ids: string[], drop: string[]) => ids.filter((id) => !drop.includes(id));
+  const likes = (ids: string[], more: string[]) =>
+    action.on ? [...new Set([...ids, ...more])] : without(ids, more);
+  return {
+    ...draft,
+    likedTagIds: likes(draft.likedTagIds, action.tagIds),
+    likedIngredientIds: likes(draft.likedIngredientIds, action.ingredientIds),
+    dislikedTagIds: action.on ? without(draft.dislikedTagIds, action.tagIds) : draft.dislikedTagIds,
+    dislikedIngredientIds: action.on
+      ? without(draft.dislikedIngredientIds, action.ingredientIds)
+      : draft.dislikedIngredientIds,
+  };
+}
+
+function loadNames(): Record<string, string> {
   try {
-    const raw = window.sessionStorage.getItem(DRAFT_KEY);
-    return raw ? (JSON.parse(raw) as DraftProfile) : null;
+    return JSON.parse(window.localStorage.getItem(NAMES_KEY) ?? '{}') as Record<string, string>;
   } catch {
-    return null;
+    return {};
   }
 }
 
-function saveDraft(draft: DraftProfile): void {
+function storeNames(names: Record<string, string> | null): void {
   try {
-    window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    if (names) window.localStorage.setItem(NAMES_KEY, JSON.stringify(names));
+    else window.localStorage.removeItem(NAMES_KEY);
   } catch {
-    // Private mode / quota — persistence is best-effort, never fatal.
-  }
-}
-
-function clearDraft(): void {
-  try {
-    window.sessionStorage.removeItem(DRAFT_KEY);
-  } catch {
-    // no-op
+    // Private mode or quota: the picks still save, they just show unnamed.
   }
 }
 
 export default function OnboardingPage() {
-  // useSearchParams (in OnboardingFlow) needs a Suspense boundary or
-  // Next 15's prod build bails the whole page out of static rendering.
+  // useSearchParams (in TasteFlow) needs a Suspense boundary or the
+  // production build bails the whole page out of static rendering.
   return (
     <Suspense>
-      <OnboardingFlow />
+      <TasteFlow />
     </Suspense>
   );
 }
 
-function OnboardingFlow() {
+function TasteFlow() {
   const router = useRouter();
   const tracker = useTracker();
-  const searchParams = useSearchParams();
-  const standalone = searchParams.get('step') === 'taste';
-
-  const [step, setStep] = useState<Step>(standalone ? 'taste' : 'presets');
-  const [draft, dispatch] = useReducer(onboardingReducer, initialDraft);
-  const [presets, setPresets] = useState<DietaryPreset[]>([]);
-  const [presetsError, setPresetsError] = useState<string | null>(null);
-  const [loadingPresets, setLoadingPresets] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<IngredientSearchResult[]>([]);
+  // The menu they came from ("Tell us what you like" on a menu page), so
+  // the picks are seen working on the dish list they were choosing from.
+  const next = safeNext(useSearchParams().get('next'), '/restaurants?from_onboarding=1');
+  const [draft, dispatch] = useReducer(tasteReducer, initialDraft);
+  // What each picked usual order stands for.
+  const [orders, setOrders] = useState<
+    Record<string, { tagIds: string[]; ingredientIds: string[] }>
+  >({});
+  // The likes a dish added (not ones already there), across all picked dishes.
+  const [fromOrders, setFromOrders] = useState<string[]>([]);
+  const [busy, setBusy] = useState<string[]>([]);
+  const [tagsLoaded, setTagsLoaded] = useState(false);
+  // null until we know; the save path depends on it.
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [names, setNames] = useState<Record<string, string>>({});
   const [tags, setTags] = useState<TasteTag[]>([]);
-  const [tasteQuery, setTasteQuery] = useState('');
-  const [tasteResults, setTasteResults] = useState<IngredientSearchResult[]>([]);
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<IngredientSearchResult[]>([]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [hydrated, setHydrated] = useState(false);
 
-  // Restore a persisted draft once, after mount. A lazy useReducer initializer
-  // would read sessionStorage during render and mismatch the SSR HTML, so
-  // hydrate post-mount instead. Skipped in standalone taste mode so an old
-  // full-onboarding draft can't leak into "Improve my picks".
+  // Start from what is already picked. A save replaces the lists, so a
+  // screen that opened empty would wipe the picks it did not show.
   useEffect(() => {
-    if (!standalone) {
-      const saved = loadDraft();
-      if (saved) dispatch({ type: 'HYDRATE', draft: saved });
-    }
-    setHydrated(true);
-  }, [standalone]);
-
-  // Persist on change, but only after hydration so the empty initialDraft on
-  // the first render can't clobber a saved draft.
-  useEffect(() => {
-    if (hydrated && !standalone) saveDraft(draft);
-  }, [draft, hydrated, standalone]);
-
-  useEffect(() => {
-    fetchDietaryProfiles()
-      .then(setPresets)
-      .catch((e) => setPresetsError((e as Error).message))
-      .finally(() => setLoadingPresets(false));
+    let active = true;
+    const fromBrowser = () => {
+      const guest = rememberedGuestTaste();
+      if (guest) dispatch({ type: 'HYDRATE', draft: { ...initialDraft, ...guest } });
+      setNames(loadNames());
+    };
+    fetchProfile()
+      .then((profile) => {
+        if (!active) return;
+        setSignedIn(true);
+        const saved = {
+          likedIngredientIds: profile.liked_ingredient_ids,
+          dislikedIngredientIds: profile.disliked_ingredient_ids,
+          likedTagIds: profile.liked_tag_ids,
+          dislikedTagIds: profile.disliked_tag_ids,
+        };
+        // Picked before signing up: carry the browser's picks over.
+        if (Object.values(saved).every((ids) => ids.length === 0)) return fromBrowser();
+        dispatch({ type: 'HYDRATE', draft: { ...initialDraft, ...saved } });
+        setNames(
+          Object.fromEntries(
+            [...profile.liked_ingredients, ...profile.disliked_ingredients].map((i) => [
+              i.id,
+              i.name,
+            ]),
+          ),
+        );
+      })
+      .catch((e) => {
+        if (!active) return;
+        if (e instanceof NotSignedInError) {
+          setSignedIn(false);
+          fromBrowser();
+        } else {
+          setLoadError((e as Error).message);
+        }
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  // Load taste tag chips once (cuisine + flavor families).
   useEffect(() => {
-    fetchTags()
+    // `prep` is not shown as chips; the usual orders need it (fried, grilled).
+    fetchTags(['cuisine', 'flavor', 'prep'])
       .then(setTags)
       .catch(() => {
-        // Tags are optional — taste is skippable, so a load failure
-        // just leaves the chip grid empty.
-      });
+        // The chips are a shortcut; the ingredient search still works.
+      })
+      .finally(() => setTagsLoaded(true));
   }, []);
 
-  // Debounced ingredient search (avoid-list step).
   useEffect(() => {
-    if (step !== 'ingredients') return;
-    const handle = setTimeout(() => {
-      searchIngredients(searchQuery)
-        .then(setSearchResults)
-        .catch(() => {
-          // Search errors are non-fatal — silently no-op.
-        });
-    }, 250);
-    return () => clearTimeout(handle);
-  }, [searchQuery, step]);
-
-  // Debounced ingredient search (taste step — separate query so the
-  // two searches don't bleed into each other).
-  useEffect(() => {
-    if (step !== 'taste' || tasteQuery.trim().length === 0) {
-      setTasteResults([]);
+    if (query.trim().length === 0) {
+      setResults([]);
       return;
     }
     const handle = setTimeout(() => {
-      searchIngredients(tasteQuery)
-        .then(setTasteResults)
+      searchIngredients(query)
+        .then(setResults)
         .catch(() => {
           // Non-fatal.
         });
     }, 250);
     return () => clearTimeout(handle);
-  }, [tasteQuery, step]);
+  }, [query]);
 
-  const tasteSignalCount =
-    draft.likedTagIds.length +
-    draft.dislikedTagIds.length +
-    draft.likedIngredientIds.length +
-    draft.dislikedIngredientIds.length;
+  const taste = toTastePayload(draft);
+  const signalCount =
+    taste.liked_tag_ids.length +
+    taste.disliked_tag_ids.length +
+    taste.liked_ingredient_ids.length +
+    taste.disliked_ingredient_ids.length;
+  const pickedIngredientIds = [...draft.likedIngredientIds, ...draft.dislikedIngredientIds];
+  const tooMany = [
+    draft.likedIngredientIds,
+    draft.dislikedIngredientIds,
+    draft.likedTagIds,
+    draft.dislikedTagIds,
+  ].some((ids) => ids.length > GUEST_TASTE_MAX_IDS);
 
-  const finalize = async (e: FormEvent) => {
-    e.preventDefault();
-    try {
-      setSaving(true);
-      setSaveError(null);
-      const payload = toProfilePayload(draft, presets);
-      // Legal remediation E1 — the review step gates this submit behind
-      // the allergen-disclaimer checkbox, so record the acknowledgment.
-      await saveProfile({ ...payload, acknowledge_disclaimer: true });
-      clearDraft();
-      // Tell the header the profile is now set up so its resume nudge
-      // turns off immediately on the redirect home (no flash while the
-      // /api/auth/onboarded read is still in flight).
+  const toggleOrder = async (order: UsualOrder) => {
+    // One lookup at a time per dish, so two quick taps cannot finish out of order.
+    if (busy.includes(order.slug)) return;
+    const picked = orders[order.slug];
+    if (picked) {
+      // Take back only what no other picked dish also stands for.
+      const others = Object.entries(orders).filter(([slug]) => slug !== order.slug);
+      const kept = new Set(others.flatMap(([, ids]) => [...ids.tagIds, ...ids.ingredientIds]));
+      // And only what a dish added: a like that was there before stays.
+      const mine = (id: string) => fromOrders.includes(id) && !kept.has(id);
+      const gone = [...picked.tagIds, ...picked.ingredientIds].filter(mine);
+      setOrders(Object.fromEntries(others));
+      setFromOrders((prev) => prev.filter((id) => !gone.includes(id)));
+      dispatch({
+        type: 'USUAL_ORDER',
+        on: false,
+        tagIds: picked.tagIds.filter(mine),
+        ingredientIds: picked.ingredientIds.filter(mine),
+      });
+      return;
+    }
+    setBusy((prev) => [...prev, order.slug]);
+    const found = await Promise.all(order.ingredients.map(ingredientNamed));
+    const ingredients = found.filter((r) => r !== undefined);
+    const ids = {
+      tagIds: tags.filter((t) => order.tags.includes(t.slug)).map((t) => t.id),
+      ingredientIds: ingredients.map((r) => r.id),
+    };
+    setNames((prev) => ({
+      ...prev,
+      ...Object.fromEntries(ingredients.map((r) => [r.id, r.name])),
+    }));
+    const liked = [...draft.likedTagIds, ...draft.likedIngredientIds];
+    setFromOrders((prev) => [
+      ...prev,
+      ...[...ids.tagIds, ...ids.ingredientIds].filter((id) => !liked.includes(id)),
+    ]);
+    setOrders((prev) => ({ ...prev, [order.slug]: ids }));
+    dispatch({ type: 'USUAL_ORDER', on: true, ...ids });
+    setBusy((prev) => prev.filter((slug) => slug !== order.slug));
+  };
+
+  const cycleIngredient = (id: string, name: string) => {
+    setNames((prev) => ({ ...prev, [id]: name }));
+    dispatch({ type: 'CYCLE_TASTE_INGREDIENT', ingredientId: id });
+  };
+
+  const done = (savedToAccount: boolean) => {
+    // Only the account counts as onboarded: someone who signs up with
+    // picks still in the browser should get the header's nudge back here,
+    // where one tap saves them.
+    if (savedToAccount) {
       try {
         sessionStorage.setItem(ONBOARDED_HINT_KEY, '1');
       } catch {
-        // Best-effort — a missed hint just means the header confirms via
-        // the normal fetch instead.
+        // Best-effort: the header confirms with its own fetch.
       }
-      // Legal remediation E7 — funnel conversion only; the dietary
-      // profile (preset/strictness/avoid sizes) is health data and is
-      // never attached to this identified event.
-      tracker.track('profile_set', {
-        taste_signal_count: tasteSignalCount,
-      });
-      // Redirect to restaurants list with brief confirmation instead of
-      // marketing home (per filter-loop.md: minimal, sensible landing).
-      router.replace('/restaurants?from_onboarding=1');
+    }
+    // Funnel marker only, as before: a count, never what was picked.
+    tracker.track('profile_set', { taste_signal_count: signalCount });
+    // `next` is a runtime query value — typedRoutes can't prove it.
+    router.replace(next as Route);
+  };
+
+  const save = async () => {
+    setSaving(true);
+    setSaveError(null);
+    const keepInBrowser = () => {
+      saveGuestTaste(draft);
+      storeNames(
+        Object.fromEntries(
+          pickedIngredientIds.flatMap((id) => (names[id] ? [[id, names[id]]] : [])),
+        ),
+      );
+      done(false);
+    };
+    try {
+      if (signedIn === false) return keepInBrowser();
+      await saveTaste(taste);
+      // The account has them now; a copy left in the browser would come
+      // back as someone else's picks after they sign out.
+      saveGuestTaste(null);
+      storeNames(null);
+      done(true);
     } catch (err) {
       const message = (err as Error).message;
-      // 401 from the proxy means the cookie expired or never existed
-      // — bounce to login and come back here to finish.
-      if (message.includes('401')) {
-        router.replace(`/login?next=${encodeURIComponent('/onboarding')}`);
-        return;
-      }
+      // The session ended while the screen was open: keep the picks here
+      // rather than lose them to a login page.
+      if (message.includes('401')) return keepInBrowser();
       setSaveError(message);
     } finally {
       setSaving(false);
     }
   };
 
-  // Standalone "Improve my picks" save — taste arrays only, so it can
-  // never wipe the user's existing avoid lists (wholesale-replace
-  // semantics on the endpoint).
-  const finalizeTaste = async () => {
-    try {
-      setSaving(true);
-      setSaveError(null);
-      await saveTaste(toTastePayload(draft));
-      router.replace('/');
-    } catch (err) {
-      const message = (err as Error).message;
-      if (message.includes('401')) {
-        router.replace(`/login?next=${encodeURIComponent('/onboarding?step=taste')}`);
-        return;
-      }
-      setSaveError(message);
-    } finally {
-      setSaving(false);
-    }
-  };
+  if (loadError) {
+    return (
+      <main className="mx-auto max-w-2xl px-bw-6 py-bw-12">
+        <p className="rounded-bw-md bg-bite-light px-bw-3 py-bw-2 text-bw-sm text-bite-dark">
+          Could not load your picks ({loadError}). Reload to try again.
+        </p>
+      </main>
+    );
+  }
 
   return (
     <main className="mx-auto max-w-2xl px-bw-6 py-bw-12">
-      {/* Persistent escape hatch — without it the only way out of the
-          multi-step flow was to complete it (or edit the URL). Standalone
-          "Improve my picks" already has its own Cancel on the taste step. */}
-      {!standalone && (
-        <div className="mb-bw-6 flex justify-end">
-          <button
-            type="button"
-            onClick={() => {
-              clearDraft();
-              router.replace('/');
-            }}
-            data-testid="onboarding-exit"
-            className="text-bw-sm font-semibold text-zinc-500 hover:text-zinc-800"
-          >
-            Exit
-          </button>
-        </div>
+      <h1 className="text-bw-2xl font-bold">What do you usually order?</h1>
+      <p className="mt-bw-2 text-bw-base text-zinc-700">
+        Tap a few. BiteWorthy uses them to pick for you at places you have never been.
+      </p>
+
+      {/* Locked until the saved picks are in: loading them replaces the
+          draft, so a tap made before then would be lost. Locked again
+          while a picked dish is looked up, so what it added is clear. */}
+      <fieldset
+        disabled={signedIn === null || busy.length > 0}
+        className="m-0 min-w-0 border-0 p-0"
+      >
+        {/* A dish stands for tags too, so it waits for them to load. */}
+        <fieldset
+          disabled={!tagsLoaded}
+          className="m-0 mt-bw-4 flex min-w-0 flex-wrap gap-bw-2 border-0 p-0"
+          data-testid="usual-orders"
+        >
+          {USUAL_ORDERS.map((order) => (
+            <TasteChip
+              key={order.slug}
+              label={order.label}
+              state={orders[order.slug] ? 'liked' : 'neutral'}
+              onClick={() => void toggleOrder(order)}
+              testId={`usual-order-${order.slug}`}
+            />
+          ))}
+        </fieldset>
+
+        <h2 className="mt-bw-8 text-bw-lg font-bold">Fine-tune it</h2>
+        <p className="mt-bw-2 text-bw-base text-zinc-700">
+          Tap once for something you love, twice for something you&rsquo;d rather skip.
+        </p>
+        <p className="mt-bw-2 text-bw-sm text-zinc-500" data-testid="taste-not-safety">
+          This is about taste. Nothing is hidden, and it is not an allergy filter: for an allergy,
+          ask the restaurant.
+        </p>
+        {tags.length > 0 && (
+          <div className="mt-bw-4 flex flex-wrap gap-bw-2" data-testid="taste-tags">
+            {tags
+              .filter((t) => t.family !== 'prep')
+              .map((t) => (
+                <TasteChip
+                  key={t.id}
+                  label={t.name}
+                  state={tasteStateOf(t.id, draft.likedTagIds, draft.dislikedTagIds)}
+                  onClick={() => dispatch({ type: 'CYCLE_TASTE_TAG', tagId: t.id })}
+                  testId={`taste-tag-${t.slug}`}
+                />
+              ))}
+          </div>
+        )}
+
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search an ingredient (onions, olives, basil…)"
+          aria-label="taste-ingredient-search"
+          className="mt-bw-4 w-full rounded-bw-md border border-zinc-300 px-bw-3 py-bw-2 text-bw-base"
+        />
+        <ul className="mt-bw-2 divide-y divide-zinc-100">
+          {results.map((r) => {
+            const state = tasteStateOf(r.id, draft.likedIngredientIds, draft.dislikedIngredientIds);
+            return (
+              <li key={r.id}>
+                <button
+                  type="button"
+                  onClick={() => cycleIngredient(r.id, r.name)}
+                  data-testid={`taste-ing-${r.slug}`}
+                  data-state={state}
+                  className="flex w-full items-center justify-between py-bw-3 text-left"
+                >
+                  <span className="text-bw-base text-zinc-900">{r.name}</span>
+                  <span
+                    className={[
+                      'font-semibold',
+                      state === 'liked'
+                        ? 'text-ok'
+                        : state === 'disliked'
+                          ? 'text-bite'
+                          : 'text-zinc-400',
+                    ].join(' ')}
+                  >
+                    {state === 'liked' ? '♥ love' : state === 'disliked' ? '✕ skip' : '+ love'}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+
+        {pickedIngredientIds.length > 0 && (
+          <div className="mt-bw-4 flex flex-wrap gap-bw-2" data-testid="taste-picked">
+            {pickedIngredientIds.map((id) => (
+              <TasteChip
+                key={id}
+                label={names[id] ?? 'An ingredient'}
+                state={tasteStateOf(id, draft.likedIngredientIds, draft.dislikedIngredientIds)}
+                onClick={() => cycleIngredient(id, names[id] ?? 'An ingredient')}
+                testId={`taste-picked-${id}`}
+              />
+            ))}
+          </div>
+        )}
+      </fieldset>
+
+      {tooMany && signedIn === false && (
+        <p className="mt-bw-3 text-bw-sm text-bite-dark" data-testid="taste-too-many">
+          That&rsquo;s a lot of one kind. Only the first {GUEST_TASTE_MAX_IDS} of each are used
+          without an account.
+        </p>
       )}
 
-      {step === 'presets' && (
-        <PresetsStep
-          presets={presets}
-          loading={loadingPresets}
-          error={presetsError}
-          selectedSlugs={draft.selectedPresetSlugs}
-          onToggle={(slug) => dispatch({ type: 'TOGGLE_PRESET', slug })}
-          onNext={() => setStep('ingredients')}
-          onSkip={() => {
-            clearDraft();
-            router.replace('/');
-          }}
-        />
+      {saveError && (
+        <p className="mt-bw-3 rounded-bw-md bg-bite-light px-bw-3 py-bw-2 text-bw-sm text-bite-dark">
+          {saveError}
+        </p>
       )}
 
-      {step === 'ingredients' && (
-        <IngredientsStep
-          query={searchQuery}
-          results={searchResults}
-          addedIds={draft.manualIngredientIds}
-          presetCount={presets
-            .filter((p) => draft.selectedPresetSlugs.includes(p.slug))
-            .reduce(
-              (sum, p) => sum + p.avoid_ingredient_ids.length + p.avoid_tag_ids.length,
-              0,
-            )}
-          onQueryChange={setSearchQuery}
-          onToggle={(id, added) =>
-            dispatch({
-              type: added ? 'REMOVE_MANUAL_INGREDIENT' : 'ADD_MANUAL_INGREDIENT',
-              ingredientId: id,
-            })
-          }
-          onNext={() => setStep('strictness')}
-        />
-      )}
-
-      {step === 'strictness' && (
-        <StrictnessStep
-          active={draft.strictness}
-          onPick={(s) => dispatch({ type: 'SET_STRICTNESS', strictness: s })}
-          onNext={() => setStep('done')}
-        />
-      )}
-
-      {step === 'taste' && (
-        <TasteStep
-          standalone={standalone}
-          tags={tags}
-          likedTagIds={draft.likedTagIds}
-          dislikedTagIds={draft.dislikedTagIds}
-          onCycleTag={(tagId) => dispatch({ type: 'CYCLE_TASTE_TAG', tagId })}
-          query={tasteQuery}
-          results={tasteResults}
-          likedIngredientIds={draft.likedIngredientIds}
-          dislikedIngredientIds={draft.dislikedIngredientIds}
-          onQueryChange={setTasteQuery}
-          onCycleIngredient={(ingredientId) =>
-            dispatch({ type: 'CYCLE_TASTE_INGREDIENT', ingredientId })
-          }
-          signalCount={tasteSignalCount}
-          saving={saving}
-          error={saveError}
-          onNext={() => setStep('done')}
-          onSave={finalizeTaste}
-          onSkip={() => (standalone ? router.replace('/') : setStep('done'))}
-        />
-      )}
-
-      {step === 'done' && (
-        <ReviewStep
-          presetCount={draft.selectedPresetSlugs.length}
-          ingredientCount={draft.manualIngredientIds.length}
-          strictness={draft.strictness}
-          saving={saving}
-          error={saveError}
-          onSubmit={finalize}
-        />
-      )}
+      <button
+        type="button"
+        onClick={save}
+        disabled={saving || signedIn === null || busy.length > 0}
+        data-testid="save-taste"
+        className={[
+          'mt-bw-6 w-full rounded-bw-md bg-bite px-bw-4 py-bw-3 font-bold text-white',
+          saving || signedIn === null || busy.length > 0 ? 'opacity-60' : 'hover:bg-bite-dark',
+        ].join(' ')}
+      >
+        {saving ? 'Saving…' : 'See menus →'}
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          router.replace(safeNext(next, '/restaurants').replace('?from_onboarding=1', '') as Route)
+        }
+        data-testid="skip-taste"
+        className="mt-bw-3 w-full text-bw-sm font-semibold text-zinc-500 hover:text-zinc-700"
+      >
+        Skip for now
+      </button>
+      <p className="mt-bw-6 text-center text-bw-sm text-zinc-600">
+        Harder to put in a tap, like &ldquo;nothing too sweet&rdquo;?{' '}
+        <Link
+          href="/chat"
+          data-testid="taste-to-chat"
+          className="font-bold text-bite hover:text-bite-dark"
+        >
+          Tell the chat (free account) →
+        </Link>
+      </p>
     </main>
   );
 }
-
-// ─── Step components ──────────────────────────────────────────────
-
-function StepHeader({
-  step,
-  title,
-  body,
-}: {
-  step: number;
-  title: string;
-  body: string;
-}) {
-  return (
-    <>
-      <p className="text-bite text-bw-sm font-semibold uppercase tracking-wider">
-        Step {step} of 4
-      </p>
-      <h1 className="mt-bw-2 text-bw-2xl font-bold">{title}</h1>
-      <p className="mt-bw-2 text-bw-base text-zinc-700">{body}</p>
-    </>
-  );
-}
-
-function NextButton({
-  label,
-  onClick,
-  testId,
-}: {
-  label: string;
-  onClick: () => void;
-  testId: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      data-testid={testId}
-      className="mt-bw-6 w-full rounded-bw-md bg-bite px-bw-4 py-bw-3 font-bold text-white hover:bg-bite-dark"
-    >
-      {label}
-    </button>
-  );
-}
-
-function PresetsStep({
-  presets,
-  loading,
-  error,
-  selectedSlugs,
-  onToggle,
-  onNext,
-  onSkip,
-}: {
-  presets: DietaryPreset[];
-  loading: boolean;
-  error: string | null;
-  selectedSlugs: string[];
-  onToggle: (slug: string) => void;
-  onNext: () => void;
-  onSkip: () => void;
-}) {
-  return (
-    <>
-      <StepHeader step={1} title="What can't you eat?" body="Tap any presets that apply. You can multi-select." />
-      {error && (
-        <p className="mt-bw-3 rounded-bw-md bg-bite-light px-bw-3 py-bw-2 text-bw-sm text-bite-dark">
-          Could not load presets — {error}
-        </p>
-      )}
-      {loading ? (
-        <p className="mt-bw-6 text-bw-sm text-zinc-500" data-testid="presets-loading">
-          Loading presets…
-        </p>
-      ) : (
-        <div className="mt-bw-4 grid grid-cols-1 gap-bw-2 sm:grid-cols-2">
-          {presets.map((p) => {
-            const selected = selectedSlugs.includes(p.slug);
-            return (
-              <button
-                key={p.slug}
-                type="button"
-                aria-pressed={selected}
-                data-testid={`preset-${p.slug}`}
-                onClick={() => onToggle(p.slug)}
-                className={[
-                  'rounded-bw-md border p-bw-3 text-left transition',
-                  selected
-                    ? 'border-bite bg-bite-light'
-                    : 'border-zinc-200 bg-white hover:border-zinc-300',
-                ].join(' ')}
-              >
-                <p className={['font-bold', selected ? 'text-bite-dark' : 'text-zinc-900'].join(' ')}>
-                  {p.name}
-                </p>
-                <p
-                  className={[
-                    'mt-1 text-bw-sm',
-                    selected ? 'text-bite-dark' : 'text-zinc-500',
-                  ].join(' ')}
-                >
-                  {p.description}
-                </p>
-              </button>
-            );
-          })}
-        </div>
-      )}
-      <NextButton label="Next →" onClick={onNext} testId="next-to-ingredients" />
-      {/* Safety is the whole product, but it's optional to set up right now —
-          a signed-in skipper gets nudged to finish later (SiteHeader). */}
-      <button
-        type="button"
-        onClick={onSkip}
-        data-testid="onboarding-skip"
-        className="mt-bw-3 w-full text-bw-sm font-semibold text-zinc-500 hover:text-zinc-700"
-      >
-        Skip for now — you can set this up later
-      </button>
-    </>
-  );
-}
-
-function IngredientsStep({
-  query,
-  results,
-  addedIds,
-  presetCount,
-  onQueryChange,
-  onToggle,
-  onNext,
-}: {
-  query: string;
-  results: IngredientSearchResult[];
-  addedIds: string[];
-  presetCount: number;
-  onQueryChange: (q: string) => void;
-  onToggle: (id: string, isAlreadyAdded: boolean) => void;
-  onNext: () => void;
-}) {
-  return (
-    <>
-      <StepHeader
-        step={2}
-        title="Anything else?"
-        body="Search for specific ingredients to avoid. Your chosen presets already cover common items."
-      />
-      <input
-        type="search"
-        value={query}
-        onChange={(e) => onQueryChange(e.target.value)}
-        placeholder="Search ingredients (e.g. 'cilantro')"
-        aria-label="ingredient-search"
-        className="mt-bw-4 w-full rounded-bw-md border border-zinc-300 px-bw-3 py-bw-2 text-bw-base"
-      />
-      <ul className="mt-bw-3 divide-y divide-zinc-100">
-        {results.map((r) => {
-          const added = addedIds.includes(r.id);
-          return (
-            <li key={r.id}>
-              <button
-                type="button"
-                onClick={() => onToggle(r.id, added)}
-                data-testid={`add-${r.slug}`}
-                className={[
-                  'flex w-full items-center justify-between py-bw-3 text-left',
-                  added ? 'bg-bite-light px-bw-3' : '',
-                ].join(' ')}
-              >
-                <span>
-                  <span className="block text-bw-base text-zinc-900">{r.name}</span>
-                  {r.aliases.length > 0 && (
-                    <span className="block text-bw-xs text-zinc-500">
-                      aka {r.aliases.join(', ')}
-                    </span>
-                  )}
-                </span>
-                <span className={['font-semibold', added ? 'text-ok' : 'text-bite'].join(' ')}>
-                  {added ? '✓ added' : '+ add'}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-        {results.length === 0 && (
-          <li className="py-bw-6 text-center text-bw-sm text-zinc-500">
-            {query ? 'No matches — try a different word.' : 'Type to search the ingredient catalog.'}
-          </li>
-        )}
-      </ul>
-      {presetCount > 0 && (
-        <p className="mt-bw-3 text-bw-sm text-zinc-500">
-          {presetCount} item{presetCount === 1 ? '' : 's'} from your chosen preset
-          {addedIds.length > 0 ? `, plus ${addedIds.length} added manually` : ''}
-        </p>
-      )}
-      {presetCount === 0 && addedIds.length > 0 && (
-        <p className="mt-bw-3 text-bw-sm text-zinc-500">{addedIds.length} added manually</p>
-      )}
-      {presetCount === 0 && addedIds.length === 0 && (
-        <p className="mt-bw-3 text-bw-sm text-zinc-400">
-          No preset chosen and nothing added yet — that&rsquo;s fine, you can skip this.
-        </p>
-      )}
-      <NextButton label="Next →" onClick={onNext} testId="next-to-strictness" />
-    </>
-  );
-}
-
-function StrictnessStep({
-  active,
-  onPick,
-  onNext,
-}: {
-  active: Strictness;
-  onPick: (s: Strictness) => void;
-  onNext: () => void;
-}) {
-  return (
-    <>
-      <StepHeader
-        step={3}
-        title="How strict?"
-        body="Strict mode also hides items the AI hasn't fully confirmed. Pick balanced if unsure."
-      />
-      <div className="mt-bw-4 flex flex-col gap-bw-2">
-        {STRICTNESSES.map((s) => {
-          const selected = active === s;
-          return (
-            <button
-              key={s}
-              type="button"
-              data-testid={`strictness-${s}`}
-              aria-pressed={selected}
-              onClick={() => onPick(s)}
-              className={[
-                'rounded-bw-md border p-bw-3 text-left transition',
-                selected ? 'border-bite bg-bite-light' : 'border-zinc-200 bg-white hover:border-zinc-300',
-              ].join(' ')}
-            >
-              <p className={['font-bold', selected ? 'text-bite-dark' : 'text-zinc-900'].join(' ')}>
-                {s.charAt(0).toUpperCase() + s.slice(1)}
-              </p>
-              <p
-                className={['mt-1 text-bw-sm', selected ? 'text-bite-dark' : 'text-zinc-500'].join(' ')}
-              >
-                {STRICTNESS_BLURB[s]}
-              </p>
-            </button>
-          );
-        })}
-      </div>
-      <NextButton label="Next →" onClick={onNext} testId="next-to-review" />
-    </>
-  );
-}
-
-// ─── Phase 8.5 — taste step ("What do you love?"), standalone-only ─
-// since "Value before signup": no longer part of the first-run
-// sequence above, only reachable via `?step=taste`.
 
 function TasteChip({
   label,
@@ -642,229 +518,13 @@ function TasteChip({
       data-state={state}
       aria-pressed={state !== 'neutral'}
       onClick={onClick}
-      className={['rounded-full border px-bw-3 py-bw-2 text-bw-sm font-semibold transition', tone].join(
-        ' ',
-      )}
+      className={[
+        'rounded-full border px-bw-3 py-bw-2 text-bw-sm font-semibold transition',
+        tone,
+      ].join(' ')}
     >
       {prefix}
       {label}
     </button>
-  );
-}
-
-function TasteStep({
-  standalone,
-  tags,
-  likedTagIds,
-  dislikedTagIds,
-  onCycleTag,
-  query,
-  results,
-  likedIngredientIds,
-  dislikedIngredientIds,
-  onQueryChange,
-  onCycleIngredient,
-  signalCount,
-  saving,
-  error,
-  onNext,
-  onSave,
-  onSkip,
-}: {
-  standalone: boolean;
-  tags: TasteTag[];
-  likedTagIds: string[];
-  dislikedTagIds: string[];
-  onCycleTag: (tagId: string) => void;
-  query: string;
-  results: IngredientSearchResult[];
-  likedIngredientIds: string[];
-  dislikedIngredientIds: string[];
-  onQueryChange: (q: string) => void;
-  onCycleIngredient: (ingredientId: string) => void;
-  signalCount: number;
-  saving: boolean;
-  error: string | null;
-  onNext: () => void;
-  onSave: () => void;
-  onSkip: () => void;
-}) {
-  return (
-    <>
-      {standalone ? (
-        <>
-          <p className="text-bite text-bw-sm font-semibold uppercase tracking-wider">
-            Improve your picks
-          </p>
-          <h1 className="mt-bw-2 text-bw-2xl font-bold">What do you love?</h1>
-          <p className="mt-bw-2 text-bw-base text-zinc-700">
-            Tap to love a cuisine or flavor; tap again to pass. This only ranks your menus —
-            it never hides anything your dietary filter allows.
-          </p>
-        </>
-      ) : (
-        <StepHeader
-          step={4}
-          title="What do you love?"
-          body="Tap to love a cuisine or flavor; tap again to pass. Optional — this only ranks your Top Picks, it never hides safe food."
-        />
-      )}
-
-      {tags.length > 0 && (
-        <div className="mt-bw-4 flex flex-wrap gap-bw-2" data-testid="taste-tags">
-          {tags.map((t) => (
-            <TasteChip
-              key={t.id}
-              label={t.name}
-              state={tasteStateOf(t.id, likedTagIds, dislikedTagIds)}
-              onClick={() => onCycleTag(t.id)}
-              testId={`taste-tag-${t.slug}`}
-            />
-          ))}
-        </div>
-      )}
-
-      <input
-        type="search"
-        value={query}
-        onChange={(e) => onQueryChange(e.target.value)}
-        placeholder="Search a favorite ingredient (e.g. 'basil')"
-        aria-label="taste-ingredient-search"
-        className="mt-bw-4 w-full rounded-bw-md border border-zinc-300 px-bw-3 py-bw-2 text-bw-base"
-      />
-      <ul className="mt-bw-2 divide-y divide-zinc-100">
-        {results.map((r) => {
-          const state = tasteStateOf(r.id, likedIngredientIds, dislikedIngredientIds);
-          return (
-            <li key={r.id}>
-              <button
-                type="button"
-                onClick={() => onCycleIngredient(r.id)}
-                data-testid={`taste-ing-${r.slug}`}
-                data-state={state}
-                className="flex w-full items-center justify-between py-bw-3 text-left"
-              >
-                <span className="text-bw-base text-zinc-900">{r.name}</span>
-                <span
-                  className={[
-                    'font-semibold',
-                    state === 'liked'
-                      ? 'text-ok'
-                      : state === 'disliked'
-                        ? 'text-bite'
-                        : 'text-zinc-400',
-                  ].join(' ')}
-                >
-                  {state === 'liked' ? '♥ love' : state === 'disliked' ? '✕ pass' : '+ love'}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-
-      <p className="mt-bw-3 text-bw-sm text-zinc-500">{signalCount} taste signal(s) set</p>
-
-      {error && (
-        <p className="mt-bw-3 rounded-bw-md bg-bite-light px-bw-3 py-bw-2 text-bw-sm text-bite-dark">
-          {error}
-        </p>
-      )}
-
-      {standalone ? (
-        <button
-          type="button"
-          onClick={onSave}
-          disabled={saving}
-          data-testid="save-taste"
-          className={[
-            'mt-bw-6 w-full rounded-bw-md bg-bite px-bw-4 py-bw-3 font-bold text-white',
-            saving ? 'opacity-60' : 'hover:bg-bite-dark',
-          ].join(' ')}
-        >
-          {saving ? 'Saving…' : 'Save picks'}
-        </button>
-      ) : (
-        <NextButton label="Review →" onClick={onNext} testId="next-to-done" />
-      )}
-
-      <button
-        type="button"
-        onClick={onSkip}
-        data-testid="skip-taste"
-        className="mt-bw-3 w-full text-bw-sm font-semibold text-zinc-500 hover:text-zinc-700"
-      >
-        {standalone ? 'Cancel' : 'Skip for now'}
-      </button>
-    </>
-  );
-}
-
-function ReviewStep({
-  presetCount,
-  ingredientCount,
-  strictness,
-  saving,
-  error,
-  onSubmit,
-}: {
-  presetCount: number;
-  ingredientCount: number;
-  strictness: Strictness;
-  saving: boolean;
-  error: string | null;
-  onSubmit: (e: FormEvent) => void;
-}) {
-  // Legal remediation E1 — the user must accept the allergen disclaimer
-  // before the profile saves; the acceptance is recorded server-side.
-  const [acknowledged, setAcknowledged] = useState(false);
-  return (
-    <form onSubmit={onSubmit}>
-      <StepHeader step={4} title="Ready?" body="Saving will replace any existing avoid lists on your profile." />
-
-      <p className="mt-bw-4 text-bw-base text-zinc-700">
-        Avoiding{' '}
-        <span className="font-bold">
-          {presetCount} preset{presetCount === 1 ? '' : 's'}
-        </span>{' '}
-        +{' '}
-        <span className="font-bold">
-          {ingredientCount} ingredient{ingredientCount === 1 ? '' : 's'}
-        </span>
-        , strictness <span className="font-bold">{strictness}</span>.
-      </p>
-
-      <label className="mt-bw-6 flex items-start gap-bw-3 rounded-bw-md border border-warn/40 bg-warn/10 p-bw-3 text-bw-sm text-zinc-800">
-        <input
-          type="checkbox"
-          checked={acknowledged}
-          onChange={(e) => setAcknowledged(e.target.checked)}
-          data-testid="acknowledge-disclaimer"
-          className="mt-bw-1 h-4 w-4 shrink-0"
-        />
-        <span>
-          I understand BiteWorthy is a planning tool, not a guarantee — results can miss an
-          allergen, and I’ll confirm with the restaurant before ordering for a serious allergy.
-        </span>
-      </label>
-
-      {error && (
-        <p className="mt-bw-3 rounded-bw-md bg-bite-light px-bw-3 py-bw-2 text-bw-sm text-bite-dark">
-          {error}
-        </p>
-      )}
-
-      <button
-        type="submit"
-        disabled={saving || !acknowledged}
-        data-testid="finish"
-        className={[
-          'mt-bw-6 w-full rounded-bw-md bg-bite px-bw-4 py-bw-3 font-bold text-white',
-          saving || !acknowledged ? 'opacity-60' : 'hover:bg-bite-dark',
-        ].join(' ')}
-      >
-        {saving ? 'Saving…' : 'Save profile'}
-      </button>
-    </form>
   );
 }

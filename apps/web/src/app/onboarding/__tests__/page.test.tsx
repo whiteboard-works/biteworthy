@@ -1,20 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 /**
- * Phase 8.5 — web taste-onboarding step.
- *
- * The pure cycle (neutral → liked → disliked → neutral) is covered in
- * the filter-engine reducer spec, and the saveTaste/fetchTags wire
- * shapes in `lib/__tests__/onboarding.test.ts`. This file targets the
- * React page: that the taste chips render + cycle, and that standalone
- * `?step=taste` saves ONLY the taste arrays (toTastePayload, can't
- * wipe avoid lists).
- *
- * "Value before signup" — the taste step no longer sits in the
- * first-run sequence (a new user reaches a filtered menu after
- * presets → ingredients → strictness → review, without the taste
- * quiz); it's reachable only standalone via `?step=taste`.
+ * Taste-first onboarding: one screen of likes and dislikes that works
+ * with no account. What matters here is where the picks go (the profile
+ * when signed in, this browser when not), that opening the screen never
+ * wipes picks it did not show, and that the copy says it is about taste.
  */
 
 const mockReplace = vi.fn();
@@ -24,160 +15,305 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => ({ get: mockGet }),
 }));
 
-const mockFetchDietaryProfiles = vi.fn();
 const mockFetchTags = vi.fn();
 const mockSearchIngredients = vi.fn();
-const mockSaveProfile = vi.fn();
 const mockSaveTaste = vi.fn();
 vi.mock('../../../lib/onboarding', () => ({
-  fetchDietaryProfiles: (...a: unknown[]) => mockFetchDietaryProfiles(...a),
   fetchTags: (...a: unknown[]) => mockFetchTags(...a),
   searchIngredients: (...a: unknown[]) => mockSearchIngredients(...a),
-  saveProfile: (...a: unknown[]) => mockSaveProfile(...a),
   saveTaste: (...a: unknown[]) => mockSaveTaste(...a),
+  ONBOARDED_HINT_KEY: 'bw_onboarded_hint',
 }));
 
+class NotSignedInError extends Error {}
+const mockFetchProfile = vi.fn();
+vi.mock('../../../lib/profile', () => ({
+  fetchProfile: () => mockFetchProfile(),
+  get NotSignedInError() {
+    return NotSignedInError;
+  },
+}));
+
+const mockTrack = vi.fn();
 vi.mock('../../_PostHogProvider', () => ({
-  useTracker: () => ({ track: vi.fn() }),
+  useTracker: () => ({ track: mockTrack }),
 }));
 
 import OnboardingPage from '../page';
+import { rememberedGuestTaste, saveGuestTaste } from '../../../lib/taste';
 
-const THAI = { id: 'tag-thai', slug: 'cuisine-thai', name: 'Thai', family: 'cuisine' };
+const THAI = {
+  id: '33333333-3333-4333-8333-333333333333',
+  slug: 'cuisine-thai',
+  name: 'Thai',
+  family: 'cuisine',
+};
+const OLIVE_ID = '22222222-2222-4222-8222-222222222222';
+const OLIVES = {
+  id: OLIVE_ID,
+  slug: 'olive',
+  name: 'Olives',
+  path: 'olive',
+  aliases: [],
+  allergen: false,
+};
+const ITALIAN_ID = '44444444-4444-4444-8444-444444444444';
+const MOZZ_ID = '55555555-5555-4555-8555-555555555555';
+const emptyProfile = {
+  liked_ingredient_ids: [],
+  disliked_ingredient_ids: [],
+  liked_tag_ids: [],
+  disliked_tag_ids: [],
+  liked_ingredients: [],
+  disliked_ingredients: [],
+};
 
 beforeEach(() => {
   mockReplace.mockReset();
-  mockGet.mockReset();
-  mockFetchDietaryProfiles.mockReset().mockResolvedValue([]);
+  mockGet.mockReset().mockReturnValue(null);
+  mockTrack.mockReset();
   mockFetchTags.mockReset().mockResolvedValue([THAI]);
-  mockSearchIngredients.mockReset().mockResolvedValue([]);
-  mockSaveProfile.mockReset().mockResolvedValue(undefined);
+  mockSearchIngredients.mockReset().mockResolvedValue([OLIVES]);
   mockSaveTaste.mockReset().mockResolvedValue(undefined);
+  mockFetchProfile.mockReset().mockRejectedValue(new NotSignedInError());
 });
 
 afterEach(() => {
-  vi.clearAllTimers();
+  saveGuestTaste(null);
+  window.localStorage.clear();
 });
 
-describe('OnboardingPage — taste step (standalone "Improve my picks")', () => {
-  beforeEach(() => mockGet.mockReturnValue('taste'));
+async function ready() {
+  render(<OnboardingPage />);
+  await waitFor(() => expect(screen.getByTestId('save-taste')).toBeEnabled());
+}
 
-  it('opens directly on the taste step with the standalone framing', async () => {
-    render(<OnboardingPage />);
-    expect(await screen.findByText('What do you love?')).toBeInTheDocument();
-    expect(screen.getByText('Improve your picks')).toBeInTheDocument();
-    // No "Step X of 4" eyebrow in standalone mode.
-    expect(screen.queryByText(/Step \d of 4/)).not.toBeInTheDocument();
-    expect(screen.getByTestId('save-taste')).toBeInTheDocument();
+describe('OnboardingPage (taste-first)', () => {
+  it('says it is about taste and is not an allergy filter', async () => {
+    await ready();
+    expect(screen.getByText('What do you usually order?')).toBeInTheDocument();
+    expect(screen.getByTestId('taste-not-safety')).toHaveTextContent('it is not an allergy filter');
   });
 
-  it('does not show the full-flow Exit control (standalone has its own Cancel)', async () => {
-    render(<OnboardingPage />);
-    await screen.findByText('What do you love?');
-    expect(screen.queryByTestId('onboarding-exit')).not.toBeInTheDocument();
-  });
+  describe('signed out', () => {
+    it('keeps a like and a dislike in this browser and goes to the menus, with no account', async () => {
+      await ready();
+      fireEvent.click(await screen.findByTestId('taste-tag-cuisine-thai'));
+      fireEvent.change(screen.getByLabelText('taste-ingredient-search'), {
+        target: { value: 'oliv' },
+      });
+      const olives = await screen.findByTestId('taste-ing-olive');
+      fireEvent.click(olives); // love
+      fireEvent.click(olives); // skip
+      expect(screen.getByTestId(`taste-picked-${OLIVE_ID}`)).toHaveTextContent('✕ Olives');
 
-  it('cycles a tag chip neutral → liked on tap and saves only taste arrays', async () => {
-    render(<OnboardingPage />);
-    const chip = await screen.findByTestId('taste-tag-cuisine-thai');
-    expect(chip).toHaveAttribute('data-state', 'neutral');
-
-    fireEvent.click(chip);
-    expect(screen.getByTestId('taste-tag-cuisine-thai')).toHaveAttribute('data-state', 'liked');
-
-    await act(async () => {
       fireEvent.click(screen.getByTestId('save-taste'));
+
+      await waitFor(() =>
+        expect(mockReplace).toHaveBeenCalledWith('/restaurants?from_onboarding=1'),
+      );
+      expect(mockSaveTaste).not.toHaveBeenCalled();
+      expect(rememberedGuestTaste()).toEqual({
+        likedIngredientIds: [],
+        dislikedIngredientIds: [OLIVE_ID],
+        likedTagIds: [THAI.id],
+        dislikedTagIds: [],
+      });
+      // A count only: what was picked never goes to analytics.
+      expect(mockTrack).toHaveBeenCalledWith('profile_set', { taste_signal_count: 2 });
     });
 
-    await waitFor(() => expect(mockSaveTaste).toHaveBeenCalledTimes(1));
-    expect(mockSaveTaste.mock.calls[0]![0]).toEqual({
-      liked_tag_ids: ['tag-thai'],
-      disliked_tag_ids: [],
-      liked_ingredient_ids: [],
-      disliked_ingredient_ids: [],
+    it('opens with the picks already in this browser, named, so a save cannot drop them', async () => {
+      saveGuestTaste({
+        likedIngredientIds: [],
+        dislikedIngredientIds: [OLIVE_ID],
+        likedTagIds: [],
+        dislikedTagIds: [],
+      });
+      window.localStorage.setItem('bw_taste_names', JSON.stringify({ [OLIVE_ID]: 'Olives' }));
+
+      await ready();
+
+      expect(screen.getByTestId(`taste-picked-${OLIVE_ID}`)).toHaveTextContent('✕ Olives');
     });
-    // The footgun guard: a taste save must NOT touch the avoid lists.
-    expect(mockSaveProfile).not.toHaveBeenCalled();
-    expect(mockReplace).toHaveBeenCalledWith('/');
+
+    it('returns to the menu the visitor came from', async () => {
+      mockGet.mockImplementation((key: string) =>
+        key === 'next' ? '/restaurants/usa/colorado/durango/ninis?profile=vegan' : null,
+      );
+      await ready();
+      fireEvent.click(screen.getByTestId('save-taste'));
+      await waitFor(() =>
+        expect(mockReplace).toHaveBeenCalledWith(
+          '/restaurants/usa/colorado/durango/ninis?profile=vegan',
+        ),
+      );
+    });
+
+    it('refuses a next that leaves the site', async () => {
+      mockGet.mockImplementation((key: string) =>
+        key === 'next' ? 'https://evil.example/' : null,
+      );
+      await ready();
+      fireEvent.click(screen.getByTestId('save-taste'));
+      await waitFor(() =>
+        expect(mockReplace).toHaveBeenCalledWith('/restaurants?from_onboarding=1'),
+      );
+    });
   });
 
-  it('Cancel leaves without saving', async () => {
+  describe('signed in', () => {
+    it('saves only the taste lists to the profile, so avoid lists are never touched', async () => {
+      mockFetchProfile.mockResolvedValue(emptyProfile);
+      await ready();
+      fireEvent.click(await screen.findByTestId('taste-tag-cuisine-thai'));
+      fireEvent.click(screen.getByTestId('save-taste'));
+
+      await waitFor(() => expect(mockReplace).toHaveBeenCalled());
+      expect(mockSaveTaste).toHaveBeenCalledWith({
+        liked_tag_ids: [THAI.id],
+        disliked_tag_ids: [],
+        liked_ingredient_ids: [],
+        disliked_ingredient_ids: [],
+      });
+    });
+
+    it('opens with the saved picks, so adding one does not wipe the rest', async () => {
+      mockFetchProfile.mockResolvedValue({
+        ...emptyProfile,
+        disliked_ingredient_ids: [OLIVE_ID],
+        disliked_ingredients: [{ id: OLIVE_ID, slug: 'olive', name: 'Olives' }],
+      });
+      await ready();
+      fireEvent.click(await screen.findByTestId('taste-tag-cuisine-thai'));
+      fireEvent.click(screen.getByTestId('save-taste'));
+
+      await waitFor(() => expect(mockSaveTaste).toHaveBeenCalled());
+      expect(mockSaveTaste.mock.calls[0]![0]).toMatchObject({
+        liked_tag_ids: [THAI.id],
+        disliked_ingredient_ids: [OLIVE_ID],
+      });
+    });
+
+    it('carries picks made before signing up into the account, then clears the browser copy', async () => {
+      saveGuestTaste({
+        likedIngredientIds: [],
+        dislikedIngredientIds: [OLIVE_ID],
+        likedTagIds: [],
+        dislikedTagIds: [],
+      });
+      mockFetchProfile.mockResolvedValue(emptyProfile);
+      await ready();
+      await screen.findByTestId(`taste-picked-${OLIVE_ID}`);
+      fireEvent.click(screen.getByTestId('save-taste'));
+
+      await waitFor(() => expect(mockReplace).toHaveBeenCalled());
+      expect(mockSaveTaste.mock.calls[0]![0]).toMatchObject({
+        disliked_ingredient_ids: [OLIVE_ID],
+      });
+      expect(rememberedGuestTaste()).toBeNull();
+    });
+
+    it('keeps the picks in the browser if the session ended while the screen was open', async () => {
+      mockFetchProfile.mockResolvedValue(emptyProfile);
+      mockSaveTaste.mockRejectedValue(new Error('saveTaste failed: 401 null'));
+      await ready();
+      fireEvent.click(await screen.findByTestId('taste-tag-cuisine-thai'));
+      fireEvent.click(screen.getByTestId('save-taste'));
+
+      await waitFor(() => expect(mockReplace).toHaveBeenCalled());
+      expect(rememberedGuestTaste()?.likedTagIds).toEqual([THAI.id]);
+    });
+  });
+
+  // A usual order stands for several likes: its tags come from the loaded
+  // tags, its ingredients are looked up by name, and one the taxonomy
+  // lacks is skipped. Unpicking takes them back.
+  it('turns a usual order into likes, and takes them back when unpicked', async () => {
+    mockFetchTags.mockResolvedValue([
+      THAI,
+      { id: ITALIAN_ID, slug: 'italian', name: 'Italian', family: 'cuisine' },
+    ]);
+    mockSearchIngredients.mockImplementation(async (q: string) =>
+      q === 'Mozzarella'
+        ? [{ ...OLIVES, id: MOZZ_ID, slug: 'mozzarella', name: 'Mozzarella' }]
+        : [],
+    );
+    await ready();
+    const pizza = screen.getByTestId('usual-order-pizza');
+
+    await waitFor(() => expect(pizza).toBeEnabled());
+    // Margherita also stands for Italian and mozzarella: unpicking pizza keeps them.
+    const margherita = screen.getByTestId('usual-order-margherita');
+    fireEvent.click(margherita);
+    await waitFor(() => expect(margherita).toHaveAttribute('data-state', 'liked'));
+    fireEvent.click(pizza);
+    await waitFor(() => expect(pizza).toHaveAttribute('data-state', 'liked'));
+    fireEvent.click(pizza);
+    expect(screen.getByTestId(`taste-picked-${MOZZ_ID}`)).toBeInTheDocument();
+    fireEvent.click(margherita);
+    await waitFor(() =>
+      expect(screen.queryByTestId(`taste-picked-${MOZZ_ID}`)).not.toBeInTheDocument(),
+    );
+
+    fireEvent.click(pizza);
+    await waitFor(() => expect(screen.getByTestId(`taste-picked-${MOZZ_ID}`)).toBeInTheDocument());
+    expect(pizza).toHaveAttribute('data-state', 'liked');
+    fireEvent.click(screen.getByTestId('save-taste'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalled());
+    expect(rememberedGuestTaste()).toEqual({
+      likedIngredientIds: [MOZZ_ID],
+      dislikedIngredientIds: [],
+      likedTagIds: [ITALIAN_ID],
+      dislikedTagIds: [],
+    });
+
+    fireEvent.click(pizza);
+    await waitFor(() =>
+      expect(screen.queryByTestId(`taste-picked-${MOZZ_ID}`)).not.toBeInTheDocument(),
+    );
+  });
+
+  it('keeps a like that was there before the dish was picked and unpicked', async () => {
+    mockFetchTags.mockResolvedValue([
+      { id: ITALIAN_ID, slug: 'italian', name: 'Italian', family: 'cuisine' },
+    ]);
+    mockSearchIngredients.mockResolvedValue([]);
+    await ready();
+    fireEvent.click(await screen.findByTestId('taste-tag-italian'));
+    const pasta = screen.getByTestId('usual-order-pasta');
+    await waitFor(() => expect(pasta).toBeEnabled());
+
+    fireEvent.click(pasta);
+    await waitFor(() => expect(pasta).toHaveAttribute('data-state', 'liked'));
+    fireEvent.click(pasta);
+
+    expect(screen.getByTestId('taste-tag-italian')).toHaveAttribute('data-state', 'liked');
+  });
+
+  it('does not save while a picked dish is still being looked up', async () => {
+    mockSearchIngredients.mockReturnValue(new Promise(() => {}));
+    await ready();
+    const tacos = screen.getByTestId('usual-order-tacos');
+    await waitFor(() => expect(tacos).toBeEnabled());
+
+    fireEvent.click(tacos);
+
+    await waitFor(() => expect(screen.getByTestId('save-taste')).toBeDisabled());
+  });
+
+  it('does not offer a save over picks it could not load', async () => {
+    mockFetchProfile.mockRejectedValue(new Error('fetchProfile failed: 500'));
     render(<OnboardingPage />);
-    await screen.findByTestId('skip-taste');
+    expect(await screen.findByText(/Could not load your picks/)).toBeInTheDocument();
+    expect(screen.queryByTestId('save-taste')).not.toBeInTheDocument();
+  });
+
+  it('skip leaves without saving anything', async () => {
+    await ready();
+    fireEvent.click(await screen.findByTestId('taste-tag-cuisine-thai'));
     fireEvent.click(screen.getByTestId('skip-taste'));
-    expect(mockSaveTaste).not.toHaveBeenCalled();
-    expect(mockReplace).toHaveBeenCalledWith('/');
-  });
-});
-
-describe('OnboardingPage — taste step in the full flow', () => {
-  beforeEach(() => mockGet.mockReturnValue(null));
-
-  it('offers a persistent Exit from the very first step that returns home', async () => {
-    render(<OnboardingPage />);
-    // Rendered on presets (step 1) — the flow used to have no way out
-    // but completing it, so Exit must be reachable from the start.
-    const exit = await screen.findByTestId('onboarding-exit');
-    fireEvent.click(exit);
-    expect(mockReplace).toHaveBeenCalledWith('/');
-    expect(mockSaveProfile).not.toHaveBeenCalled();
-  });
-
-  it('offers a labelled Skip-for-now on step 1 that returns home without saving', async () => {
-    render(<OnboardingPage />);
-    const skip = await screen.findByTestId('onboarding-skip');
-    fireEvent.click(skip);
-    expect(mockReplace).toHaveBeenCalledWith('/');
-    expect(mockSaveProfile).not.toHaveBeenCalled();
-  });
-
-  // "Value before signup" — a new user reaches a filtered menu without
-  // the taste quiz: strictness is the last first-run step, and it goes
-  // straight to review. Taste stays reachable only via `?step=taste`
-  // (covered by the standalone describe block above).
-  it('a new user reaches review straight after strictness — no taste quiz in first-run', async () => {
-    render(<OnboardingPage />);
-    // presets (1) → ingredients (2) → strictness (3) → review (4)
-    fireEvent.click(await screen.findByTestId('next-to-ingredients'));
-    fireEvent.click(screen.getByTestId('next-to-strictness'));
-    expect(screen.getByText('Step 3 of 4')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByTestId('next-to-review'));
-
-    expect(screen.getByText('Step 4 of 4')).toBeInTheDocument();
-    expect(screen.getByText('Ready?')).toBeInTheDocument();
-    expect(screen.queryByText('What do you love?')).not.toBeInTheDocument();
-  });
-});
-
-describe('OnboardingPage — allergen acknowledgment (legal E1)', () => {
-  beforeEach(() => mockGet.mockReturnValue(null));
-
-  const goToReview = async () => {
-    render(<OnboardingPage />);
-    fireEvent.click(await screen.findByTestId('next-to-ingredients'));
-    fireEvent.click(screen.getByTestId('next-to-strictness'));
-    fireEvent.click(screen.getByTestId('next-to-review'));
-  };
-
-  it('blocks the save until the disclaimer is acknowledged, then records it', async () => {
-    await goToReview();
-
-    // Save is disabled and saveProfile is never called while unchecked.
-    expect(screen.getByTestId('finish')).toBeDisabled();
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('finish'));
-    });
-    expect(mockSaveProfile).not.toHaveBeenCalled();
-
-    // Check the box → save enables and sends acknowledge_disclaimer.
-    fireEvent.click(screen.getByTestId('acknowledge-disclaimer'));
-    expect(screen.getByTestId('finish')).not.toBeDisabled();
-
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('finish'));
-    });
-    await waitFor(() => expect(mockSaveProfile).toHaveBeenCalledTimes(1));
-    expect(mockSaveProfile.mock.calls[0]![0]).toMatchObject({ acknowledge_disclaimer: true });
+    expect(mockReplace).toHaveBeenCalledWith('/restaurants');
+    expect(rememberedGuestTaste()).toBeNull();
   });
 });

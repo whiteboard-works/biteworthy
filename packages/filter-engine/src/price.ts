@@ -28,6 +28,14 @@ function formatAmount(amount: number, currency: string, digits: number, known: b
   }).format(amount);
 }
 
+/** One amount at full precision: "$4.00", "R$24.90", "¥1,200". */
+export function formatPrice(minorUnits: number, currency: string | null | undefined): string {
+  const code = (currency || 'USD').toUpperCase();
+  const known = minorDigits(code);
+  const digits = known ?? 2;
+  return formatAmount(minorUnits / 10 ** digits, code, digits, known !== null);
+}
+
 /**
  * The price chip text for a dish: "$12", "$12.50", or "$9–$14" across
  * sizes. Unpriced and zero-priced sizes are skipped, and only sizes in

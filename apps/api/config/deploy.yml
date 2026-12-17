@@ -6,8 +6,11 @@
 # to a second host only if launch volume reveals headroom issues.
 #
 # Postgres lives on Neon (managed, free tier, aws-us-east-1). The
-# pooled DATABASE_URL is in `.kamal/secrets`; the app box stays
-# stateless so rebuilding it never risks data.
+# pooled DATABASE_URL is in `.kamal/secrets`, so rebuilding the box
+# never risks BiteWorthy's data. The box is NOT stateless, though:
+# Lantern (lanternplayer.com) runs here too, behind the same
+# kamal-proxy, with its SQLite database in a local Docker volume.
+# Read docs/launch-readiness.md section 1 before a rebuild.
 #
 # Image registry: GitHub Container Registry (ghcr.io). Same
 # whiteboard-works/ permissions as the source repo; free for private

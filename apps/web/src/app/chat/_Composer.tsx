@@ -10,7 +10,7 @@ import {
   type KeyboardEvent,
   type ReactElement,
 } from 'react';
-import { uploadAttachment, type Attachment } from '../../lib/chat';
+import { forgetPreview, previewFor, uploadAttachment, type Attachment } from '../../lib/chat';
 
 /** A message typed while the assistant was busy. Held here until the
  *  turn it was typed during finishes. */
@@ -31,8 +31,12 @@ interface ComposerProps {
    *  point is that the next thought can be typed while this one lands. */
   queueing: boolean;
   queued: QueuedMessage[];
+  /** False while a confirmation or question is parked: the server refuses
+   *  a message behind one, and "now" must not be a way around the gate. */
+  canSendNow: boolean;
   onSend: (text: string, attachments: Attachment[]) => void;
   onCancelQueued: (id: string) => void;
+  onSendQueuedNow: (id: string) => void;
 }
 
 const ACCEPT = 'image/jpeg,image/png,image/heic,image/heif,image/webp,application/pdf';
@@ -45,18 +49,56 @@ const obviouslyUnusable = (file: File) =>
 
 const carriesFiles = (types: readonly string[]) => types.includes('Files');
 
+/** A picked file whose upload has not landed yet. */
+interface Pending {
+  key: number;
+  name: string;
+  /** The picked file itself, so the tile shows the page before it uploads. */
+  preview?: string;
+}
+
+const localPreview = (file: File) =>
+  file.type.startsWith('image/') && typeof URL.createObjectURL === 'function'
+    ? URL.createObjectURL(file)
+    : undefined;
+
+const releasePreview = (tile: Pending) => {
+  if (tile.preview) URL.revokeObjectURL(tile.preview);
+};
+
 export function Composer({
   queueing,
   queued,
+  canSendNow,
   onSend,
   onCancelQueued,
+  onSendQueuedNow,
 }: ComposerProps): ReactElement {
   const [text, setText] = useState('');
   const [attachments, setAttachments] = useState<Attachment[]>([]);
-  // A count, not a flag: a paste can land while a drop is still uploading,
-  // and Send must wait for both.
-  const [uploads, setUploads] = useState(0);
-  const uploading = uploads > 0;
+  // Every picked file not yet uploaded, across overlapping batches (a paste
+  // can land while a drop is still uploading). Send waits for all of them.
+  const [pending, setPending] = useState<Pending[]>([]);
+  const uploading = pending.length > 0;
+  const nextKey = useRef(0);
+  // Keys of tiles taken back with ×: the upload loop skips them, or drops
+  // the result if theirs was already under way.
+  const canceled = useRef(new Set<number>());
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const pendingNow = useRef(pending);
+  pendingNow.current = pending;
+
+  // Leaving the page mid-upload: free the picked photos' previews, and
+  // mark their uploads canceled so whatever lands is dropped.
+  useEffect(
+    () => () => {
+      for (const tile of pendingNow.current) {
+        canceled.current.add(tile.key);
+        releasePreview(tile);
+      }
+    },
+    [],
+  );
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   // dragenter/dragleave fire for every child crossed; the target is up
@@ -126,25 +168,51 @@ export function Composer({
     }
     setError(problems.join(' ') || null);
 
-    const usable = picked.filter((file) => !obviouslyUnusable(file));
-    if (usable.length === 0) return;
-    setUploads((n) => n + 1);
-    try {
-      // One at a time: each upload shrinks a full-size photo first, and
-      // several decoded at once can exceed Safari's canvas memory. Each
-      // lands as it finishes, so one bad page does not cost the others.
-      for (const file of usable) {
+    const batch = picked
+      .filter((file) => !obviouslyUnusable(file))
+      .map((file) => ({
+        file,
+        tile: { key: nextKey.current++, name: file.name, preview: localPreview(file) },
+      }));
+    if (batch.length === 0) return;
+    setPending((current) => [...current, ...batch.map(({ tile }) => tile)]);
+
+    // One at a time, across every drop, paste and pick: each upload
+    // shrinks a full-size photo first, and several decoded at once can
+    // exceed Safari's canvas memory. Each lands as it finishes, so one
+    // bad page does not cost the others.
+    const run = async () => {
+      for (const { file, tile } of batch) {
+        if (canceled.current.delete(tile.key)) continue;
         try {
           const uploaded = await uploadAttachment(file);
-          setAttachments((current) => [...current, uploaded]);
+          if (canceled.current.has(tile.key)) forgetPreview(uploaded.id);
+          else setAttachments((current) => [...current, uploaded]);
         } catch (e) {
-          problems.push(`${file.name}: ${(e as Error).message}`);
-          setError(problems.join(' '));
+          if (!canceled.current.has(tile.key)) {
+            problems.push(`${file.name}: ${e instanceof Error ? e.message : 'Upload failed.'}`);
+            setError(problems.join(' '));
+          }
+        } finally {
+          // A tile taken back with × was settled then; every other one is
+          // settled here, whatever happened, so Send never waits forever.
+          if (!canceled.current.delete(tile.key)) settle(tile);
         }
       }
-    } finally {
-      setUploads((n) => n - 1);
-    }
+    };
+    // run never rejects: each upload's failure is caught above.
+    queue.current = queue.current.then(run);
+    await queue.current;
+  };
+
+  const settle = (tile: Pending) => {
+    releasePreview(tile);
+    setPending((current) => current.filter((t) => t.key !== tile.key));
+  };
+
+  const cancelPending = (tile: Pending) => {
+    canceled.current.add(tile.key);
+    settle(tile);
   };
 
   const onDragEnter = (event: DragEvent<HTMLDivElement>) => {
@@ -220,6 +288,16 @@ export function Composer({
               <span className="min-w-0 flex-1 truncate">
                 {message.text || `${message.attachments.length} attachment(s)`}
               </span>
+              {canSendNow ? (
+                <button
+                  type="button"
+                  aria-label={`Send queued message now: ${message.text || 'attachments'}`}
+                  onClick={() => onSendQueuedNow(message.id)}
+                  className="font-bold text-bite hover:underline"
+                >
+                  Send now
+                </button>
+              ) : null}
               <button
                 type="button"
                 aria-label={`Cancel queued message: ${message.text || 'attachments'}`}
@@ -233,22 +311,28 @@ export function Composer({
         </ul>
       ) : null}
 
-      {attachments.length > 0 ? (
-        <ul className="mb-bw-2 flex flex-wrap gap-bw-2" data-testid="attachment-chips">
+      {attachments.length > 0 || pending.length > 0 ? (
+        // One scrolling row: nine menu pages would otherwise stack up and push
+        // the conversation off a phone screen. The top/right padding keeps
+        // each tile's × inside the scroll box, which clips overflow.
+        <ul
+          className="-mx-bw-4 mb-bw-1 flex snap-x scroll-px-bw-4 items-center gap-bw-2 overflow-x-auto px-bw-4 pb-bw-1 pt-bw-1"
+          data-testid="attachment-chips"
+        >
           {attachments.map((file) => (
-            <li
-              key={file.id}
-              className="flex items-center gap-bw-2 rounded-bw-pill bg-zinc-100 px-bw-3 py-bw-1 text-bw-sm text-zinc-700"
-            >
-              {file.filename}
-              <button
-                type="button"
-                aria-label={`Remove ${file.filename}`}
-                onClick={() => setAttachments((c) => c.filter((f) => f.id !== file.id))}
-                className="text-zinc-400 hover:text-zinc-700"
-              >
-                ×
-              </button>
+            <li key={file.id} className="shrink-0 snap-start">
+              <AttachmentChip
+                file={file}
+                onRemove={() => {
+                  forgetPreview(file.id);
+                  setAttachments((c) => c.filter((f) => f.id !== file.id));
+                }}
+              />
+            </li>
+          ))}
+          {pending.map((tile) => (
+            <li key={`pending-${tile.key}`} data-pending="" className="shrink-0 snap-start">
+              <UploadingTile tile={tile} onCancel={() => cancelPending(tile)} />
             </li>
           ))}
         </ul>
@@ -303,5 +387,110 @@ export function Composer({
         </button>
       </div>
     </div>
+  );
+}
+
+/** The photo, so a stack of IMG_90xx pages can be told apart before
+ *  sending; the name for a PDF, or when the browser cannot draw the photo
+ *  (HEIC outside Safari). */
+function AttachmentChip({
+  file,
+  onRemove,
+}: {
+  file: Attachment;
+  onRemove: () => void;
+}): ReactElement {
+  const [broken, setBroken] = useState(false);
+  const src = previewFor(file.id);
+  const remove = (
+    <button
+      type="button"
+      aria-label={`Remove ${file.filename}`}
+      onClick={onRemove}
+      className={
+        src && !broken
+          ? // A 20px circle, with a hit area big enough for a thumb.
+            'absolute -right-bw-1 -top-bw-1 flex h-5 w-5 items-center justify-center rounded-full bg-zinc-700 text-bw-xs leading-none text-white before:absolute before:-inset-bw-2 hover:bg-zinc-900'
+          : 'text-zinc-400 hover:text-zinc-700'
+      }
+    >
+      ×
+    </button>
+  );
+
+  if (src && !broken) {
+    return (
+      <span className="relative block" title={file.filename}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- a local blob: URL, nothing to optimize */}
+        <img
+          src={src}
+          alt={file.filename}
+          onError={() => setBroken(true)}
+          className="h-16 w-16 rounded-bw-md border border-zinc-200 object-cover"
+        />
+        {remove}
+      </span>
+    );
+  }
+  return (
+    <span className="flex items-center gap-bw-2 whitespace-nowrap rounded-bw-pill bg-zinc-100 px-bw-3 py-bw-1 text-bw-sm text-zinc-700">
+      <span className="max-w-[12rem] truncate">{file.filename}</span>
+      {remove}
+    </span>
+  );
+}
+
+/** A page on its way up: the picked photo, dimmed under a spinner, or its
+ *  name when there is nothing to draw (a PDF, or HEIC outside Safari). */
+function UploadingTile({ tile, onCancel }: { tile: Pending; onCancel: () => void }): ReactElement {
+  const [broken, setBroken] = useState(false);
+  const spinner = (
+    <span
+      aria-hidden="true"
+      className="h-5 w-5 animate-spin rounded-full border-2 border-zinc-300 border-t-bite"
+    />
+  );
+  const cancel = (
+    <button
+      type="button"
+      aria-label={`Cancel ${tile.name}`}
+      onClick={onCancel}
+      className={
+        tile.preview && !broken
+          ? // A 20px circle, with a hit area big enough for a thumb.
+            'absolute -right-bw-1 -top-bw-1 flex h-5 w-5 items-center justify-center rounded-full bg-zinc-700 text-bw-xs leading-none text-white before:absolute before:-inset-bw-2 hover:bg-zinc-900'
+          : 'text-zinc-400 hover:text-zinc-700'
+      }
+    >
+      ×
+    </button>
+  );
+
+  if (tile.preview && !broken) {
+    return (
+      <span role="status" aria-label={`Uploading ${tile.name}`} className="relative block">
+        {/* eslint-disable-next-line @next/next/no-img-element -- a local blob: URL, nothing to optimize */}
+        <img
+          src={tile.preview}
+          alt=""
+          decoding="async"
+          onError={() => setBroken(true)}
+          className="h-16 w-16 rounded-bw-md border border-zinc-200 object-cover opacity-40"
+        />
+        <span className="absolute inset-0 flex items-center justify-center">{spinner}</span>
+        {cancel}
+      </span>
+    );
+  }
+  return (
+    <span
+      role="status"
+      aria-label={`Uploading ${tile.name}`}
+      className="flex items-center gap-bw-2 whitespace-nowrap rounded-bw-pill bg-zinc-100 px-bw-3 py-bw-1 text-bw-sm text-zinc-500"
+    >
+      {spinner}
+      <span className="max-w-[12rem] truncate">{tile.name}</span>
+      {cancel}
+    </span>
   );
 }
