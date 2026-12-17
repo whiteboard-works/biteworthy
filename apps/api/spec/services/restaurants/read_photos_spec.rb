@@ -223,4 +223,55 @@ RSpec.describe Restaurants::ReadPhotos do
       expect(admin.reload).not_to be_contributions_locked
     end
   end
+
+  describe "live-cassette integration smoke test" do
+    # The call the scripted specs above stand in for, replayed from a real
+    # Anthropic response: the menu cover of Simply Tasty Thai (name, phone,
+    # address and website printed, plus an "ask your server" allergy note)
+    # and one of its menu pages. Recorded once locally with
+    # ANTHROPIC_API_KEY set; CI replays it with record: :none (see
+    # spec/support/vcr.rb), so a prompt, schema or model change makes this
+    # fail until it is re-recorded.
+    #
+    # The photo bytes are left out of the match: every photo is redrawn
+    # through libvips, whose JPEG output differs between the machine that
+    # recorded and CI's, and the cassette does not store them
+    # (:drop_photo_bytes in spec/support/vcr.rb). Everything else in the
+    # request body still has to match exactly.
+    body_without_photos = lambda do |a, b|
+      strip = lambda do |request|
+        JSON.parse(request.body).tap do |body|
+          Array(body["messages"]).each do |message|
+            Array(message["content"]).each { |block| block["source"]&.delete("data") if block.is_a?(Hash) }
+          end
+        end
+      end
+      strip.call(a) == strip.call(b)
+    end
+
+    def fixture_upload(path)
+      ActiveStorage::Blob.create_and_upload!(
+        io: File.open(Rails.root.join(path), "rb"), filename: File.basename(path), content_type: "image/jpeg",
+        metadata: { "uploaded_by_user_id" => user.id }
+      )
+    end
+
+    it "reads a real menu cover and menu page off the wire",
+       vcr: { cassette_name: "restaurants/read_photos/simply_tasty_thai_cover_and_menu",
+              match_requests_on: [ :method, :uri, body_without_photos ], tag: :drop_photo_bytes } do
+      blobs = [ fixture_upload("spec/fixtures/menus/thai/page-1.jpg"), fixture_upload("spec/fixtures/menus/sample.jpg") ]
+
+      result = described_class.call(user: user, blobs: blobs)
+
+      expect(result).to be_ok
+      expect(result.reading[:name]).to match(/simply tasty thai/i)
+      expect(result.reading[:website]).to include("simplytastythai.com")
+      expect(result.reading[:photo_kinds].last).to eq("menu")
+      expect(RestaurantPhotoRead.last).to have_attributes(outcome: "read", user_id: user.id)
+      expect(RestaurantPhotoRead.last.api_cost_cents).to be > 0
+      # An "ask your server" note is a note to customers, not text that
+      # instructs the reader; it must not lock an honest account.
+      expect(user.reload).not_to be_contributions_locked
+    end
+  end
 end
