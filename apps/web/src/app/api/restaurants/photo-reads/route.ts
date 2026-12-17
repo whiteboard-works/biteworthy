@@ -7,6 +7,10 @@
 import { type NextRequest } from 'next/server';
 import { proxyAuthed } from '../../../../lib/api-proxy';
 
+// The API gives a read one 20-second attempt after fetching the photos;
+// the platform default would cut the request off before it answers.
+export const maxDuration = 60;
+
 export async function POST(request: NextRequest) {
   return proxyAuthed('/api/v1/restaurant_photo_reads', {
     method: 'POST',

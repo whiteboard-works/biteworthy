@@ -665,9 +665,11 @@ RSpec.configure do |config|
               },
               city: {
                 type: :object,
-                required: %w[covered city printed],
+                required: %w[covered ambiguous city printed],
                 properties: {
-                  covered: { type: :boolean, description: "Whether the printed city is one we already cover." },
+                  covered:   { type: :boolean, description: "Whether the printed city is one we already cover." },
+                  ambiguous: { type: :boolean, description: "The printed name fits more than one city we " \
+                                                            "cover; the person must pick one." },
                   city:    { allOf: [ { "$ref" => "#/components/schemas/City" } ], nullable: true },
                   printed: {
                     type: :object,

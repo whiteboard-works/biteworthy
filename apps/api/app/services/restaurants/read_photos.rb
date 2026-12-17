@@ -27,6 +27,10 @@ module Restaurants
     MAX_OUTPUT_TOKENS = 1_500
     # A person is waiting on this inside a tool call or a form.
     TIMEOUT_SECONDS   = 60
+    # The REST door answers a browser through proxies that give up at
+    # about 30 seconds. A read that outlived them would still count, and
+    # could still flag, with nobody told; so it gets one short attempt.
+    INTERACTIVE_TIMEOUT_SECONDS = 20
     MAX_PHOTOS        = 6
     # Anthropic downsizes anything past ~1568px on the long edge anyway;
     # sending less costs less and reads a sign just as well.
@@ -41,7 +45,9 @@ module Restaurants
     # one this user uploaded: a read of some of what was asked would label
     # photos the caller cannot line up with the ids it sent.
     def self.owned_blobs(attachment_ids, user)
-      ids   = Array(attachment_ids).map(&:to_s).reject(&:blank?).uniq
+      # One past the limit is enough for `call` to answer "too many"
+      # without looking up everything a caller cares to send.
+      ids   = Array(attachment_ids).map(&:to_s).reject(&:blank?).uniq.first(MAX_PHOTOS + 1)
       blobs = ids.filter_map do |id|
         blob = ActiveStorage::Blob.find_signed(id)
         blob if blob && blob.metadata["uploaded_by_user_id"].to_s == user.id.to_s
@@ -146,10 +152,11 @@ module Restaurants
       Integer(ENV.fetch("RESTAURANT_PHOTO_READS_PER_USER_PER_DAY", PER_USER_DAILY_DEFAULT))
     end
 
-    def initialize(user:, blobs:, client: nil)
-      @user   = user
-      @blobs  = Array(blobs)
-      @client = client
+    def initialize(user:, blobs:, client: nil, interactive: false)
+      @user        = user
+      @blobs       = Array(blobs)
+      @client      = client
+      @interactive = interactive
     end
 
     def call
@@ -246,7 +253,11 @@ module Restaurants
     end
 
     def client
-      @client ||= AnthropicClient.new(model: MODEL, timeout: TIMEOUT_SECONDS, retries: 1)
+      @client ||= if @interactive
+        AnthropicClient.new(model: MODEL, timeout: INTERACTIVE_TIMEOUT_SECONDS, retries: 0)
+      else
+        AnthropicClient.new(model: MODEL, timeout: TIMEOUT_SECONDS, retries: 1)
+      end
     end
 
     def flag(read, outcome)

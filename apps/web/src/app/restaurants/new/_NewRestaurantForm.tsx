@@ -15,6 +15,7 @@ import { NotSignedInError } from '../../../lib/chat';
 import { MAX_UPLOAD_BYTES, shrinkForUpload, tooLargeToUpload } from '../../../lib/shrink-image';
 import {
   addCity,
+  tidyCityName,
   type PrintedCity,
   type RestaurantPhotoRead,
 } from '../../../lib/restaurant-photos';
@@ -172,8 +173,14 @@ export function NewRestaurantForm({
   // From a photo read: the city as printed when we do not cover it, and
   // the uploads that are menu pages, scanned once the restaurant exists.
   const [uncovered, setUncovered] = useState<PrintedCity | null>(null);
+  // The printed name fits more than one city we cover: pick, don't add.
+  const [ambiguousCity, setAmbiguousCity] = useState(false);
   const [addingCity, setAddingCity] = useState(false);
   const [menuIds, setMenuIds] = useState<string[]>([]);
+  const [readingPhotos, setReadingPhotos] = useState(false);
+  // What the last read put in the form, so a later read of another
+  // place can take its values back out instead of mixing two restaurants.
+  const filled = useRef({ name: '', street: '', postalCode: '', citySlug: '' });
   const [name, setName] = useState('');
   const [street, setStreet] = useState('');
   const [postalCode, setPostalCode] = useState('');
@@ -206,32 +213,60 @@ export function NewRestaurantForm({
     setKnown((list) => (list.some((c) => c.slug === city.slug) ? list : [...list, city]));
     setCitySlug(city.slug);
     setUncovered(null);
+    setAmbiguousCity(false);
+  };
+
+  // A new read replaces the last one's menu pages, and a read still in
+  // flight must not land on a form that was already submitted.
+  const photosBusy = (busy: boolean) => {
+    setReadingPhotos(busy);
+    if (busy) setMenuIds([]);
   };
 
   // What was read is what a stranger printed: it only fills the fields,
-  // and the person submits the form themselves.
+  // and the person submits the form themselves. A field this read could
+  // not see is emptied if the previous read filled it, and left alone if
+  // the person typed it.
   const applyRead = (read: RestaurantPhotoRead) => {
+    const last = filled.current;
+    const next = (value: string | null, current: string, was: string) =>
+      value ?? (current === was ? '' : current);
+    const printed = read.city.printed;
+    const city = read.city.city;
     setError(null);
     setCandidates(null);
-    if (read.restaurant.name) setName(read.restaurant.name);
-    if (read.restaurant.street) setStreet(read.restaurant.street);
-    if (read.restaurant.postal_code) setPostalCode(read.restaurant.postal_code);
+    setName((v) => next(read.restaurant.name, v, last.name));
+    setStreet((v) => next(read.restaurant.street, v, last.street));
+    setPostalCode((v) => next(read.restaurant.postal_code, v, last.postalCode));
     setMenuIds(read.photos.filter((p) => p.kind === 'menu').map((p) => p.attachment_id));
-    if (read.city.city) selectCity(read.city.city);
-    else {
-      setUncovered(read.city.printed);
-      // A city chosen earlier is not the one on the sign; make the
-      // person pick or add one rather than file the place under it.
-      if (read.city.printed) setCitySlug('');
+    if (city) {
+      selectCity(city);
+    } else {
+      setAmbiguousCity(read.city.ambiguous);
+      setUncovered(
+        printed && !read.city.ambiguous ? { ...printed, name: tidyCityName(printed.name) } : null,
+      );
+      // A city chosen earlier, or by the last read, is not the one on
+      // this sign; make the person pick or add one rather than file the
+      // place under it.
+      setCitySlug((v) => (printed || v === last.citySlug ? '' : v));
     }
+    filled.current = {
+      name: read.restaurant.name ?? '',
+      street: read.restaurant.street ?? '',
+      postalCode: read.restaurant.postal_code ?? '',
+      citySlug: city?.slug ?? '',
+    };
   };
 
   const addUncoveredCity = async () => {
-    if (!uncovered?.region) return;
+    if (!uncovered?.region || !uncovered.name.trim()) return;
     setAddingCity(true);
     setError(null);
     try {
-      selectCity(await addCity({ ...uncovered, region: uncovered.region }));
+      selectCity(
+        await addCity({ ...uncovered, name: uncovered.name.trim(), region: uncovered.region }),
+      );
     } catch (err) {
       if (err instanceof NotSignedInError) {
         router.push('/login?next=%2Frestaurants%2Fnew');
@@ -244,6 +279,7 @@ export function NewRestaurantForm({
   };
 
   const submit = async (force: boolean) => {
+    if (readingPhotos) return;
     // The restaurant already exists; a second create would only trip the
     // duplicate guard. Enter in a field after the image failure goes on.
     if (brandingFailed) {
@@ -328,6 +364,7 @@ export function NewRestaurantForm({
         <PhotoStart
           disabled={submitting}
           onRead={applyRead}
+          onBusy={photosBusy}
           onSignedOut={() => router.push('/login?next=%2Frestaurants%2Fnew')}
         />
       )}
@@ -339,6 +376,7 @@ export function NewRestaurantForm({
             setCitySlug(e.target.value);
             setCandidates(null);
             setUncovered(null);
+            setAmbiguousCity(false);
           }}
           required
           disabled={submitting}
@@ -355,6 +393,14 @@ export function NewRestaurantForm({
           ))}
         </select>
       </label>
+      {ambiguousCity && (
+        <p
+          data-testid="new-restaurant-ambiguous-city"
+          className="rounded-bw-lg border border-amber-300 bg-amber-50 p-bw-4 text-bw-sm text-zinc-900"
+        >
+          More than one city we cover has the name on the photo. Pick the right one above.
+        </p>
+      )}
       {uncovered && (
         <div
           data-testid="new-restaurant-uncovered-city"
@@ -368,15 +414,28 @@ export function NewRestaurantForm({
             , which we don&apos;t cover yet.
           </p>
           {uncovered.region ? (
-            <button
-              type="button"
-              disabled={submitting || addingCity}
-              onClick={() => void addUncoveredCity()}
-              data-testid="new-restaurant-add-city"
-              className="mt-bw-2 font-semibold text-bite underline hover:text-bite-dark disabled:opacity-50"
-            >
-              {addingCity ? 'Adding…' : `Add ${uncovered.name}`}
-            </button>
+            <>
+              <label className="mt-bw-2 block font-semibold text-zinc-800">
+                City name, as it should appear
+                <input
+                  value={uncovered.name}
+                  onChange={(e) => setUncovered({ ...uncovered, name: e.target.value })}
+                  disabled={submitting || addingCity}
+                  maxLength={40}
+                  data-testid="new-restaurant-uncovered-name"
+                  className={INPUT}
+                />
+              </label>
+              <button
+                type="button"
+                disabled={submitting || addingCity || !uncovered.name.trim()}
+                onClick={() => void addUncoveredCity()}
+                data-testid="new-restaurant-add-city"
+                className="mt-bw-2 font-semibold text-bite underline hover:text-bite-dark disabled:opacity-50"
+              >
+                {addingCity ? 'Adding…' : `Add ${uncovered.name.trim()}`}
+              </button>
+            </>
           ) : (
             <p className="mt-bw-1 text-zinc-600">Pick the city from the list if it is there.</p>
           )}
@@ -417,6 +476,22 @@ export function NewRestaurantForm({
           className={INPUT}
         />
       </label>
+
+      {menuIds.length > 0 && (
+        <p data-testid="new-restaurant-menu-photos" className="text-bw-sm text-zinc-700">
+          {menuIds.length === 1 ? 'Your menu photo' : `Your ${menuIds.length} menu photos`} will be
+          scanned into this restaurant when you add it.{' '}
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => setMenuIds([])}
+            data-testid="new-restaurant-menu-photos-drop"
+            className="font-semibold text-zinc-600 underline hover:text-zinc-900 disabled:opacity-50"
+          >
+            Don&apos;t scan {menuIds.length === 1 ? 'it' : 'them'}
+          </button>
+        </p>
+      )}
 
       {!guest && (
         <>
@@ -504,7 +579,7 @@ export function NewRestaurantForm({
       ) : (
         <button
           type="submit"
-          disabled={submitting}
+          disabled={submitting || readingPhotos}
           data-testid="new-restaurant-submit"
           className="rounded-bw-md bg-bite px-bw-4 py-bw-2 font-semibold text-white disabled:opacity-50"
         >

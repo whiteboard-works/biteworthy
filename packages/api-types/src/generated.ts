@@ -7559,6 +7559,8 @@ export interface components {
             city: {
                 /** @description Whether the printed city is one we already cover. */
                 covered: boolean;
+                /** @description The printed name fits more than one city we cover; the person must pick one. */
+                ambiguous: boolean;
                 city: components["schemas"]["City"] | null;
                 /** @description The city as printed, null when none could be read. */
                 printed: {

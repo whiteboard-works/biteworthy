@@ -41,7 +41,7 @@ module Api
         ids, blobs = ::Restaurants::ReadPhotos.owned_blobs(params[:attachment_ids], current_user)
         return render_read_error(:no_photos) if blobs.nil?
 
-        result = ::Restaurants::ReadPhotos.call(user: current_user, blobs: blobs)
+        result = ::Restaurants::ReadPhotos.call(user: current_user, blobs: blobs, interactive: true)
         return render_read_error(result.error) unless result.ok?
 
         reading = result.reading
@@ -55,12 +55,16 @@ module Api
       private
 
       # `covered` is whether the printed city is one we already have; when
-      # it is not, `printed` is what the form offers to add.
+      # it is not, `printed` is what the form offers to add. `ambiguous`
+      # means the printed name fits more than one city we cover, so the
+      # person picks from the list rather than adding another.
       def city_payload(reading)
-        printed = reading[:city] && reading.slice(:city, :region, :country).transform_keys(city: :name)
-        city    = printed && ::Cities::Create.find_existing(name: reading[:city], region: reading[:region],
-                                                             country: reading[:country])
-        { covered: city.present?, city: city&.summary, printed: printed }
+        return { covered: false, ambiguous: false, city: nil, printed: nil } if reading[:city].nil?
+
+        place = { name: reading[:city], region: reading[:region], country: reading[:country] }
+        city  = ::Cities::Create.find_existing(**place)
+        { covered: city.present?, ambiguous: city.nil? && ::Cities::Create.ambiguous?(**place),
+          city: city&.summary, printed: place }
       end
 
       def render_read_error(code)

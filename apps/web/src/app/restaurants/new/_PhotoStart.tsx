@@ -20,10 +20,13 @@ export function PhotoStart({
   disabled,
   onRead,
   onSignedOut,
+  onBusy,
 }: {
   disabled: boolean;
   onRead: (read: RestaurantPhotoRead) => void;
   onSignedOut: () => void;
+  /** True from the moment photos are picked until the read settles. */
+  onBusy: (busy: boolean) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState(false);
@@ -41,6 +44,7 @@ export function PhotoStart({
     setError(null);
     setDone(false);
     setReading(true);
+    onBusy(true);
     try {
       onRead(await readRestaurantPhotos(files));
       setDone(true);
@@ -52,6 +56,7 @@ export function PhotoStart({
       setError((err as Error).message || 'Those photos could not be read. Type the name instead.');
     } finally {
       setReading(false);
+      onBusy(false);
     }
   };
 

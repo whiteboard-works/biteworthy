@@ -13765,6 +13765,7 @@
             "type": "object",
             "required": [
               "covered",
+              "ambiguous",
               "city",
               "printed"
             ],
@@ -13772,6 +13773,10 @@
               "covered": {
                 "type": "boolean",
                 "description": "Whether the printed city is one we already cover."
+              },
+              "ambiguous": {
+                "type": "boolean",
+                "description": "The printed name fits more than one city we cover; the person must pick one."
               },
               "city": {
                 "allOf": [

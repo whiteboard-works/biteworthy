@@ -1,13 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockUpload = vi.fn();
+const mockForget = vi.fn();
 vi.mock('../chat', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../chat')>()),
   uploadAttachment: (file: File) => mockUpload(file),
+  forgetPreview: (id: string) => mockForget(id),
 }));
 
 import { NotSignedInError } from '../chat';
-import { addCity, PhotoReadError, readRestaurantPhotos } from '../restaurant-photos';
+import { addCity, PhotoReadError, readRestaurantPhotos, tidyCityName } from '../restaurant-photos';
 
 const fetchMock = vi.fn();
 
@@ -22,6 +24,7 @@ function respond(status: number, body: unknown) {
 
 beforeEach(() => {
   mockUpload.mockReset();
+  mockForget.mockReset();
   fetchMock.mockReset();
   vi.stubGlobal('fetch', fetchMock);
 });
@@ -38,6 +41,8 @@ describe('readRestaurantPhotos', () => {
     const [path, init] = fetchMock.mock.calls[0]!;
     expect(path).toBe('/api/restaurants/photo-reads');
     expect(JSON.parse(init.body)).toEqual({ attachment_ids: ['a1', 'a2'] });
+    // The chat composer's previews are not shown here; they must not pile up.
+    expect(mockForget.mock.calls.flat()).toEqual(['a1', 'a2']);
   });
 
   it("carries the API's sentence and code when the read is refused", async () => {
@@ -88,5 +93,13 @@ describe('addCity', () => {
 
     expect(error.message).toMatch(/could not be added/);
     expect(error.code).toBe('invalid_argument');
+  });
+});
+
+describe('tidyCityName', () => {
+  it('lowers a name printed in capitals, and leaves mixed case alone', () => {
+    expect(tidyCityName('SALT LAKE CITY')).toBe('Salt Lake City');
+    expect(tidyCityName('winston-salem')).toBe('Winston-Salem');
+    expect(tidyCityName("Coeur d'Alene")).toBe("Coeur d'Alene");
   });
 });

@@ -126,14 +126,46 @@ RSpec.describe "restaurant photo reads", type: :request do
       read_returns(reading: reading.merge(city: "Moab"))
       read!(account)
       expect(response.parsed_body["city"]).to eq(
-        "covered" => false, "city" => nil, "printed" => { "name" => "Moab", "region" => "UT", "country" => "US" }
+        "covered" => false, "ambiguous" => false, "city" => nil,
+        "printed" => { "name" => "Moab", "region" => "UT", "country" => "US" }
       )
     end
 
     it "has no city at all when none was printed" do
       read_returns(reading: reading.merge(city: nil, region: nil, country: nil))
       read!(account)
-      expect(response.parsed_body["city"]).to eq("covered" => false, "city" => nil, "printed" => nil)
+      expect(response.parsed_body["city"]).to eq(
+        "covered" => false, "ambiguous" => false, "city" => nil, "printed" => nil
+      )
+    end
+
+    it "calls a name that fits two of our cities ambiguous rather than not covered" do
+      create(:city, slug: "springfield", name: "Springfield", region: "Illinois")
+      create(:city, slug: "springfield-missouri", name: "Springfield", region: "Missouri")
+      read_returns(reading: reading.merge(city: "Springfield", region: nil))
+      read!(account)
+      expect(response.parsed_body["city"]).to include("covered" => false, "ambiguous" => true, "city" => nil)
+    end
+
+    it "does not match a city by name when the printed region is not one we can place" do
+      create(:city, slug: "durango", name: "Durango", region: "Colorado")
+      read_returns(reading: reading.merge(city: "Durango", region: "Dgo.", country: nil))
+      read!(account)
+      expect(response.parsed_body["city"]).to include("covered" => false, "ambiguous" => false, "city" => nil)
+    end
+
+    it "gives the read one short attempt, so it cannot outlive the proxy in front of it" do
+      expect(Restaurants::ReadPhotos).to receive(:call)
+        .with(hash_including(interactive: true)).and_return(Restaurants::ReadPhotos::Result.new(reading: reading))
+      read!(account)
+    end
+
+    it "looks up no more ids than one read can take" do
+      ids = Array.new(50) { |i| "junk-#{i}" }
+      expect(ActiveStorage::Blob).to receive(:find_signed).at_most(Restaurants::ReadPhotos::MAX_PHOTOS + 1).times
+      post "/api/v1/restaurant_photo_reads", params: { attachment_ids: ids },
+                                             headers: { "Authorization" => bearer_for(account) }, as: :json
+      expect(response).to have_http_status(:unprocessable_entity)
     end
   end
 end

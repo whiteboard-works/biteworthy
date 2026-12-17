@@ -7,7 +7,7 @@
  * nothing here creates a restaurant.
  */
 import type { components } from '@biteworthy/api-types';
-import { NotSignedInError, uploadAttachment } from './chat';
+import { forgetPreview, NotSignedInError, uploadAttachment } from './chat';
 import type { City } from './cities';
 
 export type RestaurantPhotoRead = components['schemas']['RestaurantPhotoRead'];
@@ -46,15 +46,30 @@ async function post<T>(path: string, body: unknown, fallback: string): Promise<T
 
 /** Uploads the photos, then reads them. The ids come back labelled by what each photo shows. */
 export async function readRestaurantPhotos(files: File[]): Promise<RestaurantPhotoRead> {
-  const uploaded = [];
-  // One at a time: each upload shrinks a photo first, and phones run out
-  // of memory decoding several 12 MP images at once.
-  for (const file of files) uploaded.push(await uploadAttachment(file));
-  return post<RestaurantPhotoRead>(
-    '/api/restaurants/photo-reads',
-    { attachment_ids: uploaded.map((a) => a.id) },
-    'Those photos could not be read. Type the name instead.',
-  );
+  const ids: string[] = [];
+  try {
+    // One at a time: each upload shrinks a photo first, and phones run
+    // out of memory decoding several 12 MP images at once.
+    for (const file of files) ids.push((await uploadAttachment(file)).id);
+    return await post<RestaurantPhotoRead>(
+      '/api/restaurants/photo-reads',
+      { attachment_ids: ids },
+      'Those photos could not be read. Type the name instead.',
+    );
+  } finally {
+    // `uploadAttachment` keeps a preview of each file for the chat
+    // composer; this form shows none, so let the bytes go.
+    ids.forEach(forgetPreview);
+  }
+}
+
+/** A sign in capitals is still "Moab": a city's name is permanent once added. */
+export function tidyCityName(printed: string): string {
+  const name = printed.trim().replace(/\s+/g, ' ');
+  if (name !== name.toUpperCase() && name !== name.toLowerCase()) return name;
+  return name
+    .toLowerCase()
+    .replace(/(^|[\s-])(\p{L})/gu, (_, gap: string, letter: string) => gap + letter.toUpperCase());
 }
 
 /** Adds a city we do not cover; resolves to the existing one when we already do. */

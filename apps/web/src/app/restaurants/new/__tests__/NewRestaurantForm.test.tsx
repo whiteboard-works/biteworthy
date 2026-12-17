@@ -326,6 +326,7 @@ describe('NewRestaurantForm', () => {
       },
       city: {
         covered: true,
+        ambiguous: false,
         city: SLC,
         printed: { name: 'Salt Lake City', region: 'UT', country: 'US' },
       },
@@ -401,8 +402,9 @@ describe('NewRestaurantForm', () => {
         read({
           city: {
             covered: false,
+            ambiguous: false,
             city: null,
-            printed: { name: 'Moab', region: 'UT', country: 'US' },
+            printed: { name: 'MOAB', region: 'UT', country: 'US' },
           },
         }),
       );
@@ -417,6 +419,8 @@ describe('NewRestaurantForm', () => {
       await waitFor(() =>
         expect(screen.getByTestId('new-restaurant-uncovered-city')).toHaveTextContent('Moab, UT'),
       );
+      // The sign shouted; the city's permanent name should not.
+      expect(screen.getByTestId('new-restaurant-uncovered-name')).toHaveValue('Moab');
       // Not filed under Durango because that was selected before the read.
       expect(screen.getByTestId('new-restaurant-city')).toHaveValue('');
 
@@ -425,6 +429,125 @@ describe('NewRestaurantForm', () => {
       await waitFor(() => expect(screen.getByTestId('new-restaurant-city')).toHaveValue('moab'));
       expect(mockAddCity).toHaveBeenCalledWith({ name: 'Moab', region: 'UT', country: 'US' });
       expect(screen.queryByTestId('new-restaurant-uncovered-city')).not.toBeInTheDocument();
+    });
+
+    it('lets the person drop the menu photos, so a renamed place is not scanned with them', async () => {
+      mockRead.mockResolvedValue(read());
+      mockCreate.mockResolvedValue(created);
+      render(<NewRestaurantForm cities={[SLC, DURANGO]} />);
+      await pickPhotos();
+      await waitFor(() =>
+        expect(screen.getByTestId('new-restaurant-menu-photos')).toHaveTextContent(
+          'Your menu photo will be scanned',
+        ),
+      );
+
+      fireEvent.click(screen.getByTestId('new-restaurant-menu-photos-drop'));
+      fireEvent.submit(screen.getByTestId('new-restaurant-form'));
+
+      await waitFor(() => expect(mockPush).toHaveBeenCalledWith(`${created.web_path}/scan`));
+      expect(mockStartScan).not.toHaveBeenCalled();
+    });
+
+    it('does not mix two restaurants when different photos are read next', async () => {
+      mockRead.mockResolvedValueOnce(read());
+      render(<NewRestaurantForm cities={[SLC, DURANGO]} />);
+      await pickPhotos();
+      await waitFor(() =>
+        expect(screen.getByTestId('new-restaurant-street')).toHaveValue('736 W North Temple'),
+      );
+
+      // A storefront somewhere else: a name and nothing more.
+      mockRead.mockResolvedValueOnce(
+        read({
+          restaurant: {
+            name: 'Ore House',
+            street: null,
+            postal_code: null,
+            phone: null,
+            website: null,
+          },
+          city: { covered: false, ambiguous: false, city: null, printed: null },
+          photos: [{ attachment_id: 'att-front', kind: 'storefront' }],
+        }),
+      );
+      await pickPhotos(1);
+
+      await waitFor(() =>
+        expect(screen.getByTestId('new-restaurant-name')).toHaveValue('Ore House'),
+      );
+      expect(screen.getByTestId('new-restaurant-street')).toHaveValue('');
+      expect(screen.getByTestId('new-restaurant-postal')).toHaveValue('');
+      expect(screen.getByTestId('new-restaurant-city')).toHaveValue('');
+      expect(screen.queryByTestId('new-restaurant-menu-photos')).not.toBeInTheDocument();
+    });
+
+    it('keeps what the person typed when a read cannot see that field', async () => {
+      mockRead.mockResolvedValue(
+        read({
+          restaurant: {
+            name: 'Ore House',
+            street: null,
+            postal_code: null,
+            phone: null,
+            website: null,
+          },
+          city: { covered: false, ambiguous: false, city: null, printed: null },
+        }),
+      );
+      render(<NewRestaurantForm cities={[SLC, DURANGO]} />);
+      fireEvent.change(screen.getByTestId('new-restaurant-city'), { target: { value: 'durango' } });
+      fireEvent.change(screen.getByTestId('new-restaurant-street'), {
+        target: { value: '147 E College Dr' },
+      });
+
+      await pickPhotos(1);
+
+      await waitFor(() =>
+        expect(screen.getByTestId('new-restaurant-name')).toHaveValue('Ore House'),
+      );
+      expect(screen.getByTestId('new-restaurant-street')).toHaveValue('147 E College Dr');
+      expect(screen.getByTestId('new-restaurant-city')).toHaveValue('durango');
+    });
+
+    it('asks the person to pick when the printed name fits two cities, and offers no add', async () => {
+      mockRead.mockResolvedValue(
+        read({
+          city: {
+            covered: false,
+            ambiguous: true,
+            city: null,
+            printed: { name: 'Springfield', region: null, country: null },
+          },
+        }),
+      );
+      render(<NewRestaurantForm cities={[SLC, DURANGO]} />);
+
+      await pickPhotos();
+
+      await waitFor(() =>
+        expect(screen.getByTestId('new-restaurant-ambiguous-city')).toBeInTheDocument(),
+      );
+      expect(screen.queryByTestId('new-restaurant-uncovered-city')).not.toBeInTheDocument();
+    });
+
+    it('cannot be submitted while a read is still running', async () => {
+      let finish: (value: unknown) => void = () => {};
+      mockRead.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+      render(<NewRestaurantForm cities={[SLC, DURANGO]} />);
+      fireEvent.change(screen.getByTestId('new-restaurant-city'), {
+        target: { value: 'salt-lake-city' },
+      });
+      fireEvent.change(screen.getByTestId('new-restaurant-name'), { target: { value: 'Typed' } });
+
+      await pickPhotos();
+
+      await waitFor(() => expect(screen.getByTestId('new-restaurant-submit')).toBeDisabled());
+      fireEvent.submit(screen.getByTestId('new-restaurant-form'));
+      expect(mockCreate).not.toHaveBeenCalled();
+
+      finish(read());
+      await waitFor(() => expect(screen.getByTestId('new-restaurant-submit')).toBeEnabled());
     });
 
     it("shows the API's sentence when a read is refused, and fills nothing", async () => {
