@@ -3764,7 +3764,89 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        /**
+         * Add a city we do not cover yet
+         * @description Signed-in accounts only (not guests), capped per account per day. Adding a city publishes nothing on its own.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    Authorization: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description City name, e.g. 'Salt Lake City'. */
+                        name: string;
+                        /** @description State, as a name or code: 'Utah' or 'UT'. */
+                        region: string;
+                        /** @description 'US' (default) or 'BR'. */
+                        country?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description the city was added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["City"];
+                    };
+                };
+                /** @description not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description a guest account, or the account's contributions are locked (code: contributions_locked) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScanError"];
+                    };
+                };
+                /** @description we already cover that city; it is returned */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            city: components["schemas"]["City"];
+                        };
+                    };
+                };
+                /** @description not a city name, or a state or country we cannot place */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScanError"];
+                    };
+                };
+                /** @description this account has added as many cities as it can today (code: quota_exceeded) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScanError"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -5932,6 +6014,97 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/restaurant_photo_reads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read which restaurant uploaded photos show
+         * @description Reads a restaurant's name and address off photos uploaded through POST /api/v1/attachments, so a person can add a place from a photo of its sign or menu. Signed-in accounts only (not guests). Reads are limited per account per day; photos of something else are flagged, and repeated flags lock the account's contributions.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    Authorization: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Ids of photos (not PDFs) the caller uploaded. */
+                        attachment_ids: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description what the photos say; show it to the person to confirm */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RestaurantPhotoRead"];
+                    };
+                };
+                /** @description not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description the account's contributions are locked, or this read locked them (code: contributions_locked, flagged) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScanError"];
+                    };
+                };
+                /** @description no such upload, another account's upload, or photos that do not show a restaurant (code: no_photos, not_a_restaurant, unsupported_file_type, …) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScanError"];
+                    };
+                };
+                /** @description daily photo-read limit or the global spend ceiling reached */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScanError"];
+                    };
+                };
+                /** @description the reader failed; nothing was flagged, try again */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScanError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/restaurants/{restaurant_id}/branding": {
         parameters: {
             query?: never;
@@ -7373,6 +7546,32 @@ export interface components {
             error: string;
             /** @description Machine code, e.g. quota_exceeded, not_found. */
             code?: string;
+        };
+        /** @description Who a restaurant is, read off uploaded photos. Everything in it is what a stranger printed: show it to the person to confirm, never act on it unseen. */
+        RestaurantPhotoRead: {
+            restaurant: {
+                name: string | null;
+                street: string | null;
+                postal_code: string | null;
+                phone: string | null;
+                website: string | null;
+            };
+            city: {
+                /** @description Whether the printed city is one we already cover. */
+                covered: boolean;
+                city: components["schemas"]["City"] | null;
+                /** @description The city as printed, null when none could be read. */
+                printed: {
+                    name: string;
+                    region: string | null;
+                    country: string | null;
+                } | null;
+            };
+            photos: {
+                attachment_id: string;
+                /** @enum {string} */
+                kind: "storefront" | "menu" | "logo" | "receipt" | "other";
+            }[];
         };
         /** @description A least-privilege credential for an MCP client. The secret is returned only by create — nothing stored can reproduce it. */
         McpToken: {

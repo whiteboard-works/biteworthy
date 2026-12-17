@@ -13,6 +13,13 @@ import {
 } from '../../../lib/cities';
 import { NotSignedInError } from '../../../lib/chat';
 import { MAX_UPLOAD_BYTES, shrinkForUpload, tooLargeToUpload } from '../../../lib/shrink-image';
+import {
+  addCity,
+  type PrintedCity,
+  type RestaurantPhotoRead,
+} from '../../../lib/restaurant-photos';
+import { startScan } from '../../../lib/scans';
+import { PhotoStart } from './_PhotoStart';
 
 const INPUT = 'mt-bw-1 w-full rounded-bw-md border border-zinc-300 px-bw-3 py-bw-2 text-bw-base';
 const IMAGE_TYPES = 'image/jpeg,image/jpg,image/png,image/heic,image/heif,image/webp';
@@ -154,11 +161,19 @@ export function NewRestaurantForm({
 }: {
   cities: City[];
   loadFailed?: boolean;
-  /** A guest account: it cannot set a logo or banner, so those fields are left out. */
+  /** A guest account: it cannot set a logo or banner or start from a photo, so those are left out. */
   guest?: boolean;
 }) {
   const router = useRouter();
+  // The list can grow: a photo can name a city we do not cover yet, which
+  // the person may add from here.
+  const [known, setKnown] = useState(cities);
   const [citySlug, setCitySlug] = useState(cities.length === 1 ? cities[0]!.slug : '');
+  // From a photo read: the city as printed when we do not cover it, and
+  // the uploads that are menu pages, scanned once the restaurant exists.
+  const [uncovered, setUncovered] = useState<PrintedCity | null>(null);
+  const [addingCity, setAddingCity] = useState(false);
+  const [menuIds, setMenuIds] = useState<string[]>([]);
   const [name, setName] = useState('');
   const [street, setStreet] = useState('');
   const [postalCode, setPostalCode] = useState('');
@@ -187,6 +202,47 @@ export function NewRestaurantForm({
     );
   }
 
+  const selectCity = (city: City) => {
+    setKnown((list) => (list.some((c) => c.slug === city.slug) ? list : [...list, city]));
+    setCitySlug(city.slug);
+    setUncovered(null);
+  };
+
+  // What was read is what a stranger printed: it only fills the fields,
+  // and the person submits the form themselves.
+  const applyRead = (read: RestaurantPhotoRead) => {
+    setError(null);
+    setCandidates(null);
+    if (read.restaurant.name) setName(read.restaurant.name);
+    if (read.restaurant.street) setStreet(read.restaurant.street);
+    if (read.restaurant.postal_code) setPostalCode(read.restaurant.postal_code);
+    setMenuIds(read.photos.filter((p) => p.kind === 'menu').map((p) => p.attachment_id));
+    if (read.city.city) selectCity(read.city.city);
+    else {
+      setUncovered(read.city.printed);
+      // A city chosen earlier is not the one on the sign; make the
+      // person pick or add one rather than file the place under it.
+      if (read.city.printed) setCitySlug('');
+    }
+  };
+
+  const addUncoveredCity = async () => {
+    if (!uncovered?.region) return;
+    setAddingCity(true);
+    setError(null);
+    try {
+      selectCity(await addCity({ ...uncovered, region: uncovered.region }));
+    } catch (err) {
+      if (err instanceof NotSignedInError) {
+        router.push('/login?next=%2Frestaurants%2Fnew');
+        return;
+      }
+      setError((err as Error).message);
+    } finally {
+      setAddingCity(false);
+    }
+  };
+
   const submit = async (force: boolean) => {
     // The restaurant already exists; a second create would only trip the
     // duplicate guard. Enter in a field after the image failure goes on.
@@ -208,7 +264,18 @@ export function NewRestaurantForm({
         setCandidates(result.candidates);
         return;
       }
-      const scanPath = `${result.web_path}/scan`;
+      let scanPath = `${result.web_path}/scan`;
+      if (menuIds.length > 0) {
+        // The menu pages are already uploaded: start their scan now so
+        // the person lands on it running. If it cannot start, the scan
+        // page still takes the photos by hand.
+        try {
+          const started = await startScan(result.slug, { attachmentIds: menuIds });
+          scanPath = `${scanPath}?scan=${encodeURIComponent(started.scan_id)}`;
+        } catch {
+          // Fall through to the plain scan page.
+        }
+      }
       if (logo || banner) {
         // Both images ride one request through the web server's body
         // cap; two files that each passed the check can fail together,
@@ -257,6 +324,13 @@ export function NewRestaurantForm({
       data-testid="new-restaurant-form"
       className="mt-bw-6 space-y-bw-4"
     >
+      {!guest && (
+        <PhotoStart
+          disabled={submitting}
+          onRead={applyRead}
+          onSignedOut={() => router.push('/login?next=%2Frestaurants%2Fnew')}
+        />
+      )}
       <label className="block text-bw-sm font-semibold text-zinc-800">
         City
         <select
@@ -264,6 +338,7 @@ export function NewRestaurantForm({
           onChange={(e) => {
             setCitySlug(e.target.value);
             setCandidates(null);
+            setUncovered(null);
           }}
           required
           disabled={submitting}
@@ -273,13 +348,40 @@ export function NewRestaurantForm({
           <option value="" disabled>
             Pick a city
           </option>
-          {cities.map((c) => (
+          {known.map((c) => (
             <option key={c.slug} value={c.slug}>
               {c.name}, {c.region}
             </option>
           ))}
         </select>
       </label>
+      {uncovered && (
+        <div
+          data-testid="new-restaurant-uncovered-city"
+          className="rounded-bw-lg border border-amber-300 bg-amber-50 p-bw-4 text-bw-sm"
+        >
+          <p className="text-zinc-900">
+            The photo says{' '}
+            <span className="font-semibold">
+              {[uncovered.name, uncovered.region].filter(Boolean).join(', ')}
+            </span>
+            , which we don&apos;t cover yet.
+          </p>
+          {uncovered.region ? (
+            <button
+              type="button"
+              disabled={submitting || addingCity}
+              onClick={() => void addUncoveredCity()}
+              data-testid="new-restaurant-add-city"
+              className="mt-bw-2 font-semibold text-bite underline hover:text-bite-dark disabled:opacity-50"
+            >
+              {addingCity ? 'Adding…' : `Add ${uncovered.name}`}
+            </button>
+          ) : (
+            <p className="mt-bw-1 text-zinc-600">Pick the city from the list if it is there.</p>
+          )}
+        </div>
+      )}
       <label className="block text-bw-sm font-semibold text-zinc-800">
         Restaurant name
         <input

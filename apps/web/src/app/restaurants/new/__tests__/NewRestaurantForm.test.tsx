@@ -15,6 +15,20 @@ vi.mock('../../../../lib/cities', async (importOriginal) => ({
   brandRestaurant: (slug: string, images: unknown) => mockBrand(slug, images),
 }));
 
+const mockRead = vi.fn();
+const mockAddCity = vi.fn();
+vi.mock('../../../../lib/restaurant-photos', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../../lib/restaurant-photos')>()),
+  readRestaurantPhotos: (files: File[]) => mockRead(files),
+  addCity: (printed: unknown) => mockAddCity(printed),
+}));
+
+const mockStartScan = vi.fn();
+vi.mock('../../../../lib/scans', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../../lib/scans')>()),
+  startScan: (restaurant: string, source: unknown) => mockStartScan(restaurant, source),
+}));
+
 vi.mock('../../../../lib/shrink-image', () => ({
   MAX_UPLOAD_BYTES: 4 * 1024 * 1024,
   shrinkForUpload: async (file: File) => file,
@@ -48,6 +62,9 @@ beforeEach(() => {
   mockCreate.mockReset();
   mockBrand.mockReset();
   mockPush.mockReset();
+  mockRead.mockReset();
+  mockAddCity.mockReset();
+  mockStartScan.mockReset();
   // jsdom has no object URLs; add the two statics without replacing the
   // URL constructor itself.
   URL.createObjectURL = vi.fn(() => 'blob:preview');
@@ -291,5 +308,155 @@ describe('NewRestaurantForm', () => {
     expect((screen.getByTestId('new-restaurant-city') as HTMLSelectElement).value).toBe(
       'salt-lake-city',
     );
+  });
+
+  /**
+   * Photo-first: the read only fills the fields. The person still checks
+   * them and presses the button, because everything read is what a
+   * stranger printed on a sign.
+   */
+  describe('starting from a photo', () => {
+    const read = (over: Record<string, unknown> = {}) => ({
+      restaurant: {
+        name: 'Red Iguana',
+        street: '736 W North Temple',
+        postal_code: '84116',
+        phone: null,
+        website: null,
+      },
+      city: {
+        covered: true,
+        city: SLC,
+        printed: { name: 'Salt Lake City', region: 'UT', country: 'US' },
+      },
+      photos: [
+        { attachment_id: 'att-sign', kind: 'storefront' },
+        { attachment_id: 'att-menu', kind: 'menu' },
+      ],
+      ...over,
+    });
+
+    async function pickPhotos(count = 2) {
+      const files = Array.from(
+        { length: count },
+        (_, i) => new File(['x'], `photo-${i}.jpg`, { type: 'image/jpeg' }),
+      );
+      fireEvent.change(screen.getByTestId('new-restaurant-photo-input'), { target: { files } });
+      return files;
+    }
+
+    it('fills the form from the photos without creating anything', async () => {
+      mockRead.mockResolvedValue(read());
+      render(<NewRestaurantForm cities={[SLC, DURANGO]} />);
+
+      const files = await pickPhotos();
+
+      await waitFor(() =>
+        expect(screen.getByTestId('new-restaurant-name')).toHaveValue('Red Iguana'),
+      );
+      expect(mockRead).toHaveBeenCalledWith(files);
+      expect(screen.getByTestId('new-restaurant-street')).toHaveValue('736 W North Temple');
+      expect(screen.getByTestId('new-restaurant-postal')).toHaveValue('84116');
+      expect(screen.getByTestId('new-restaurant-city')).toHaveValue('salt-lake-city');
+      expect(mockCreate).not.toHaveBeenCalled();
+    });
+
+    it('scans the menu photos it already holds and lands on the running scan', async () => {
+      mockRead.mockResolvedValue(read());
+      mockCreate.mockResolvedValue(created);
+      mockStartScan.mockResolvedValue({ scan_id: 'scan-1' });
+      render(<NewRestaurantForm cities={[SLC, DURANGO]} />);
+      await pickPhotos();
+      await waitFor(() =>
+        expect(screen.getByTestId('new-restaurant-name')).toHaveValue('Red Iguana'),
+      );
+
+      fireEvent.submit(screen.getByTestId('new-restaurant-form'));
+
+      await waitFor(() =>
+        expect(mockPush).toHaveBeenCalledWith(`${created.web_path}/scan?scan=scan-1`),
+      );
+      // Only the menu page: a storefront has no dishes on it.
+      expect(mockStartScan).toHaveBeenCalledWith('red-iguana', { attachmentIds: ['att-menu'] });
+    });
+
+    it('still reaches the scan page when the scan cannot start', async () => {
+      mockRead.mockResolvedValue(read());
+      mockCreate.mockResolvedValue(created);
+      mockStartScan.mockRejectedValue(new Error('quota'));
+      render(<NewRestaurantForm cities={[SLC, DURANGO]} />);
+      await pickPhotos();
+      await waitFor(() =>
+        expect(screen.getByTestId('new-restaurant-name')).toHaveValue('Red Iguana'),
+      );
+
+      fireEvent.submit(screen.getByTestId('new-restaurant-form'));
+
+      await waitFor(() => expect(mockPush).toHaveBeenCalledWith(`${created.web_path}/scan`));
+    });
+
+    it('offers to add a city we do not cover, and drops a city picked earlier', async () => {
+      const moab = { id: 'c3', slug: 'moab', name: 'Moab', region: 'Utah', country: 'US' };
+      mockRead.mockResolvedValue(
+        read({
+          city: {
+            covered: false,
+            city: null,
+            printed: { name: 'Moab', region: 'UT', country: 'US' },
+          },
+        }),
+      );
+      mockAddCity.mockResolvedValue(moab);
+      render(<NewRestaurantForm cities={[SLC, DURANGO]} />);
+      fireEvent.change(screen.getByTestId('new-restaurant-city'), {
+        target: { value: 'durango' },
+      });
+
+      await pickPhotos();
+
+      await waitFor(() =>
+        expect(screen.getByTestId('new-restaurant-uncovered-city')).toHaveTextContent('Moab, UT'),
+      );
+      // Not filed under Durango because that was selected before the read.
+      expect(screen.getByTestId('new-restaurant-city')).toHaveValue('');
+
+      fireEvent.click(screen.getByTestId('new-restaurant-add-city'));
+
+      await waitFor(() => expect(screen.getByTestId('new-restaurant-city')).toHaveValue('moab'));
+      expect(mockAddCity).toHaveBeenCalledWith({ name: 'Moab', region: 'UT', country: 'US' });
+      expect(screen.queryByTestId('new-restaurant-uncovered-city')).not.toBeInTheDocument();
+    });
+
+    it("shows the API's sentence when a read is refused, and fills nothing", async () => {
+      const { PhotoReadError } = await import('../../../../lib/restaurant-photos');
+      mockRead.mockRejectedValue(
+        new PhotoReadError('Your account can no longer add places.', 'contributions_locked'),
+      );
+      render(<NewRestaurantForm cities={[SLC, DURANGO]} />);
+
+      await pickPhotos();
+
+      await waitFor(() =>
+        expect(screen.getByTestId('new-restaurant-photo-error')).toHaveTextContent(
+          'Your account can no longer add places.',
+        ),
+      );
+      expect(screen.getByTestId('new-restaurant-name')).toHaveValue('');
+    });
+
+    it('refuses more photos than one read takes, before uploading any', async () => {
+      render(<NewRestaurantForm cities={[SLC, DURANGO]} />);
+
+      await pickPhotos(7);
+
+      expect(screen.getByTestId('new-restaurant-photo-error')).toHaveTextContent('up to 6');
+      expect(mockRead).not.toHaveBeenCalled();
+    });
+
+    it('is not offered to a guest', () => {
+      render(<NewRestaurantForm cities={[SLC, DURANGO]} guest />);
+
+      expect(screen.queryByTestId('new-restaurant-photo-start')).not.toBeInTheDocument();
+    });
   });
 });

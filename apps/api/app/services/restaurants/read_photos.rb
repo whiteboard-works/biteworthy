@@ -37,6 +37,18 @@ module Restaurants
     # or off-topic photo, so those lock on the third in a day.
     OFF_TOPIC_LOCK_AT = 3
 
+    # The uploads behind signed attachment ids, or nil unless every id is
+    # one this user uploaded: a read of some of what was asked would label
+    # photos the caller cannot line up with the ids it sent.
+    def self.owned_blobs(attachment_ids, user)
+      ids   = Array(attachment_ids).map(&:to_s).reject(&:blank?).uniq
+      blobs = ids.filter_map do |id|
+        blob = ActiveStorage::Blob.find_signed(id)
+        blob if blob && blob.metadata["uploaded_by_user_id"].to_s == user.id.to_s
+      end
+      [ ids, blobs ] if blobs.any? && blobs.size == ids.size
+    end
+
     SUBJECTS    = %w[restaurant something_else instructs_reader].freeze
     PHOTO_KINDS = %w[storefront menu logo receipt other].freeze
     NULLABLE_STRING = { type: %w[string null] }.freeze
