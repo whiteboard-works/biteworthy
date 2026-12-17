@@ -61,6 +61,7 @@ module Tools
         "History::ListSaved"
       ],
       restaurants: [
+        "Restaurants::ReadRestaurantPhotos",
         "Restaurants::CreateCity",
         "Restaurants::CreateRestaurant",
         "Restaurants::CloneMenu",
@@ -96,7 +97,8 @@ module Tools
       ],
       users: [
         "Users::ListUsers",
-        "Users::SetUserRole"
+        "Users::SetUserRole",
+        "Users::SetContributionLock"
       ],
       admin: [
         "Admin::FindRestaurants",

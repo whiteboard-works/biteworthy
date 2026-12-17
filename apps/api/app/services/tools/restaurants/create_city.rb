@@ -2,7 +2,13 @@
 
 module Tools
   module Restaurants
-    class CreateCity < Tools::AdminBase
+    # Open to any signed-in account, not only admins: a restaurant created
+    # from photos is often in a city we do not cover yet, and waiting on an
+    # admin left the person holding the photos with nowhere to put it.
+    # `Cities::Create` caps how many one account may add in a day.
+    class CreateCity < Tools::Base
+      audience :user
+
       tool_name "create_city"
       title "Add a city we cover"
       description <<~TEXT
@@ -16,6 +22,10 @@ module Tools
         its state as `region` ("Utah" or "UT"; "São Paulo" or "SP"; stored
         as the full name). The slug is derived from the name and is
         permanent: it is part of every restaurant URL in the city.
+
+        Only for a city a real restaurant is in: confirm the name and the
+        state with the user first, because the slug cannot be changed
+        afterwards. An account can add only a couple of cities a day.
 
         Adding a city publishes nothing on its own. Follow up with
         `create_restaurant` and a menu scan.
@@ -36,15 +46,19 @@ module Tools
       running_description { |args| args[:name].to_s.strip.present? ? "Adding #{args[:name].to_s.strip.truncate(30)}" : "Adding the city" }
 
       def self.perform(context:, name:, region:, country:)
-        context.admin!
-        city = ::Cities::Create.call(name: name, region: region, country: country)
+        user = contributor!(context)
+        raise Errors::Forbidden, "Sign up to add a city." if user.guest?
+
+        city = ::Cities::Create.call(name: name, region: region, country: country, creator: user)
         ok(
           created: true,
-          city: city.summary,
+          city: city.summary_for_tools,
           next_step: "Add restaurants with create_restaurant using city_slug '#{city.slug}'."
         )
       rescue ::Cities::Create::Duplicate => e
-        ok(created: false, reason: "already_exists", city: e.city.summary)
+        ok(created: false, reason: "already_exists", city: e.city.summary_for_tools)
+      rescue ::Cities::Create::LimitReached => e
+        error(e.message, code: "quota_exceeded")
       rescue ArgumentError => e
         raise Errors::InvalidArgument, e.message
       end

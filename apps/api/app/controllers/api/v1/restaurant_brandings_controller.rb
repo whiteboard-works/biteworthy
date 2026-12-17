@@ -12,6 +12,7 @@ module Api
     # before it goes live, and an owner can only hold a claim on a
     # published restaurant anyway.
     class RestaurantBrandingsController < BaseController
+      before_action :reject_locked_contributor!
       include RestaurantPayload
 
       def update

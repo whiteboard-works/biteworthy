@@ -38,6 +38,14 @@ module Api
 
       private
 
+      # A `before_action` for the doors that take a contribution (an upload,
+      # a new restaurant). A locked account keeps everything it reads.
+      def reject_locked_contributor!
+        return unless current_user&.contributions_locked?
+
+        render json: { error: User::CONTRIBUTIONS_LOCKED_MESSAGE, code: "contributions_locked" }, status: :forbidden
+      end
+
       def reject_guest!
         return unless current_user&.guest?
         return if guest_actions.include?(action_name)

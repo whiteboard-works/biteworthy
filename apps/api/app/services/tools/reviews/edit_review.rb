@@ -36,6 +36,7 @@ module Tools
       def self.perform(context:, review_id:, rating: nil, body: nil, attachment_id: nil)
         review = find_review!(review_id)
         authorize_author!(context, review)
+        contributor!(context) if attachment_id.present?
 
         attrs = {}
         attrs[:rating] = rating unless rating.nil?

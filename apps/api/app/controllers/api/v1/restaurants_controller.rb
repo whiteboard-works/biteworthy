@@ -30,6 +30,7 @@ module Api
       include RestaurantPayload
 
       skip_before_action :authenticate_user!, only: [:show, :index]
+      before_action :reject_locked_contributor!, only: :create
 
       INDEX_LIMIT = 100
 

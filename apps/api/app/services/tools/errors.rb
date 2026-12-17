@@ -29,6 +29,14 @@ module Tools
       end
     end
 
+    # The account may still read; it may not contribute. Its own code so a
+    # client can say that, instead of a generic "no permission".
+    class ContributionsLocked < Error
+      def initialize(message = User::CONTRIBUTIONS_LOCKED_MESSAGE)
+        super(message, code: "contributions_locked")
+      end
+    end
+
     class NotFound < Error
       def initialize(message = "Not found.")
         super(message, code: "not_found")

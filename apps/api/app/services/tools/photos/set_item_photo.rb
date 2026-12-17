@@ -49,7 +49,7 @@ module Tools
       running_description { "Setting the dish photo" }
 
       def self.perform(context:, item_id:, attachment_id:)
-        user = context.user!
+        user = contributor!(context)
         item = Item.published.joins(:restaurant).merge(Restaurant.published).find(item_id)
         authorize!(user, item.restaurant)
 

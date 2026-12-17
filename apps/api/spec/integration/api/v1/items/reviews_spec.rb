@@ -127,6 +127,15 @@ RSpec.describe "items/reviews", type: :request do
         end
       end
 
+      response(403, "a photo was sent and the account's contributions are locked (code: contributions_locked); a review without a photo is still accepted") do
+        schema "$ref" => "#/components/schemas/ScanError"
+        let(:Authorization) { bearer_for(create(:user, contributions_locked_at: Time.current, contributions_locked_reason: "flagged")) }
+        let(:item_id) { create(:item, :published, restaurant: create(:restaurant, :published)).id }
+        let(:rating) { 5 }
+        let(:photo) { jpeg_upload }
+        run_test! { |response| expect(response.parsed_body["code"]).to eq("contributions_locked") }
+      end
+
       response(401, "missing or invalid bearer token") do
         let(:Authorization) { "" }
         let(:item_id) { create(:item, :published, restaurant: create(:restaurant, :published)).id }
@@ -162,6 +171,16 @@ RSpec.describe "items/reviews", type: :request do
           expect(response.parsed_body["rating"]).to eq(5)
           expect(response.parsed_body["photo_url"]).to be_present
         end
+      end
+
+      response(403, "a photo was sent and the account's contributions are locked (code: contributions_locked); a review without a photo is still accepted") do
+        schema "$ref" => "#/components/schemas/ScanError"
+        let(:account) { create(:user, contributions_locked_at: Time.current, contributions_locked_reason: "flagged") }
+        let(:Authorization) { bearer_for(account) }
+        let(:id) { create(:review, user: account, rating: 3).id }
+        let(:rating) { 5 }
+        let(:photo) { jpeg_upload }
+        run_test! { |response| expect(response.parsed_body["code"]).to eq("contributions_locked") }
       end
 
       response(401, "missing or invalid bearer token") do

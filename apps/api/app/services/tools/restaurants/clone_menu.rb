@@ -50,7 +50,7 @@ module Tools
       unrecoverable_when { false }
 
       def self.perform(context:, source_restaurant:, target_restaurant:)
-        user   = context.user!
+        user   = contributor!(context)
         source = Restaurant.kept.find_by_id_or_slug!(source_restaurant)
         target = Restaurant.kept.find_by_id_or_slug!(target_restaurant)
 

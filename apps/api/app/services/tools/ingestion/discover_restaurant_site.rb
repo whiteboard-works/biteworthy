@@ -49,7 +49,7 @@ module Tools
       running_description { |args| "Looking at #{host_label(args[:url])}" }
 
       def self.perform(context:, url:)
-        context.user!
+        contributor!(context)
         if ::Ingestion::HostPolicy.forbidden?(url)
           refusal = ::Ingestion::HostPolicy.refusal(url)
           return error(refusal[:message], code: "forbidden_host", next_step: refusal[:next_step], host: refusal[:host])

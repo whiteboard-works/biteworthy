@@ -3179,6 +3179,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description the account's contributions are locked (code: contributions_locked) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScanError"];
+                    };
+                };
                 /** @description missing, too large, or a type the extractor cannot read */
                 422: {
                     headers: {
@@ -3235,6 +3244,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description the account's contributions are locked (code: contributions_locked) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScanError"];
+                    };
                 };
             };
         };
@@ -4352,6 +4370,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description a photo was sent and the account's contributions are locked (code: contributions_locked); a review without a photo is still accepted */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScanError"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -4445,6 +4472,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description a photo was sent and the account's contributions are locked (code: contributions_locked); a review without a photo is still accepted */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScanError"];
+                    };
                 };
                 /** @description unreadable or disallowed replacement photo */
                 422: {
@@ -4766,6 +4802,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description the account's contributions are locked (code: contributions_locked) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScanError"];
+                    };
                 };
             };
         };
@@ -5956,7 +6001,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description signed in, but not the owner, an admin, or the creator of this draft */
+                /** @description signed in, but not the owner, an admin, or the creator of this draft; or the account's contributions are locked (code: contributions_locked) */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -6095,6 +6140,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description the account's contributions are locked (code: contributions_locked) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScanError"];
+                    };
                 };
                 /** @description unknown city */
                 404: {
@@ -6565,7 +6619,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description a draft restaurant the caller did not create */
+                /** @description a draft restaurant the caller did not create, or the account's contributions are locked (code: contributions_locked) */
                 403: {
                     headers: {
                         [name: string]: unknown;
