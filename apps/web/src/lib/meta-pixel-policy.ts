@@ -16,7 +16,7 @@
  * `lib/sanitize-url.ts` scrubs them from the outbound pixel request and
  * event params only.
  */
-const EXACT = new Set(['/', '/signup', '/story', '/press', '/updates', '/durango', '/restaurants']);
+const EXACT = new Set(['/', '/signup', '/story', '/press', '/updates', '/restaurants']);
 
 // /restaurants/<country>[/<region>[/<city>[/<restaurant>[/items/<dish>]]]],
 // and never /restaurants/new.

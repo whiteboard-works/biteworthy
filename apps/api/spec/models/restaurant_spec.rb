@@ -36,6 +36,20 @@ RSpec.describe Restaurant, type: :model do
       expect(restaurant.web_path).to eq("/restaurants/ca/ontario/toronto/poutine-place")
     end
 
+    it "spells Brazil out and parameterizes an accented state" do
+      city = create(:city, slug: "sao-paulo", region: "São Paulo", country: "BR")
+      restaurant = create(:restaurant, city: city, slug: "padaria")
+
+      expect(restaurant.web_path).to eq("/restaurants/brazil/sao-paulo/sao-paulo/padaria")
+    end
+
+    it "spells out a Brazilian state stored as a code" do
+      city = create(:city, slug: "belem", region: "PA", country: "BR")
+      restaurant = create(:restaurant, city: city, slug: "acai")
+
+      expect(restaurant.web_path).to eq("/restaurants/brazil/para/belem/acai")
+    end
+
     it "falls back to na when the city has no region" do
       city = create(:city, slug: "nowhere", region: nil, country: "US")
       restaurant = create(:restaurant, city: city, slug: "somewhere-diner")

@@ -7,7 +7,11 @@ The v2 data model lives in `apps/api/db/migrate/`. This is a 60-second tour.
 - `users` — Devise-backed (email + JWT), Apple/Google OAuth via `provider`
   + `uid`. UUID PKs throughout. `email` is `citext`, so uniqueness holds
   across case even on the write paths Devise doesn't own
-  (`from_omniauth`, admin creates, seeds).
+  (`from_omniauth`, admin creates, seeds). `guest` marks an account made
+  silently so someone can scan a menu before signing up
+  (`POST /api/v1/auth/guest`): it has a placeholder `.invalid` email, can
+  only add a restaurant, upload, and scan a restaurant it added
+  (`allow_guest` in the controllers), and has its own scan quotas in `Ingestion::StartRun`.
 - `user_profiles` — one per user. `avoid_ingredient_ids[]`,
   `avoid_tag_ids[]`, `prefer_tag_ids[]`, plus `strictness` enum and
   `home_city_id` (nullable FK to `cities`, nullified on delete — the

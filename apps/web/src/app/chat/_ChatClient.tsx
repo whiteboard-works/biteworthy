@@ -876,6 +876,18 @@ export function ChatClient(): ReactElement {
     setQueued(queue.current);
   };
 
+  // To the head of the queue, then out of the way of whatever is blocking
+  // it. The stopped turn's teardown drains the queue as it always does, so
+  // this message goes next without a second path that could race it.
+  const sendQueuedNow = (id: string) => {
+    const chosen = queue.current.find((message) => message.id === id);
+    if (!chosen || pending !== null || question !== null) return;
+    queue.current = [chosen, ...queue.current.filter((message) => message.id !== id)];
+    setQueued(queue.current);
+    if (turn.current) void stop();
+    else flushView();
+  };
+
   const answer = async (approved: boolean) => {
     // One turn at a time per tab; the buttons are disabled while one runs,
     // and this covers the instant before `busy` catches up.
@@ -1034,7 +1046,9 @@ export function ChatClient(): ReactElement {
           queueing={busy || pending !== null || question !== null}
           queued={queued.filter((m) => m.conversationId === (active?.id ?? blankKey()))}
           onSend={send}
+          canSendNow={pending === null && question === null}
           onCancelQueued={cancelQueued}
+          onSendQueuedNow={sendQueuedNow}
         />
       </main>
 

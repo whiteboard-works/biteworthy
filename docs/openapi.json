@@ -192,7 +192,7 @@
             }
           },
           "422": {
-            "description": "region is not a US state",
+            "description": "region is not a state of the country",
             "content": {
               "application/json": {
                 "schema": {
@@ -230,7 +230,11 @@
                   },
                   "region": {
                     "type": "string",
-                    "description": "US state name or two-letter code; stored as the name"
+                    "description": "State name or two-letter code; stored as the name"
+                  },
+                  "country": {
+                    "type": "string",
+                    "description": "US (default) or BR; names like Brazil are accepted"
                   }
                 }
               }
@@ -6069,6 +6073,80 @@
         }
       }
     },
+    "/api/v1/auth/guest": {
+      "post": {
+        "summary": "Make a guest account, to scan a menu before signing up",
+        "tags": [
+          "Auth"
+        ],
+        "description": "No email or password. The JWT comes back in the Authorization header. A guest can start and review scans, upload files for them and add a restaurant; every other endpoint answers 403 `guest_not_allowed`. Capped per IP and per day.",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "guest created — JWT in Authorization header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "guest"
+                  ],
+                  "properties": {
+                    "guest": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "an affirmation is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "the day's guest accounts are used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "age_confirmation",
+                  "terms_acceptance"
+                ],
+                "properties": {
+                  "age_confirmation": {
+                    "type": "boolean",
+                    "description": "Must be true: the person is 13 or older."
+                  },
+                  "terms_acceptance": {
+                    "type": "boolean",
+                    "description": "Must be true: agreement to the Terms and Privacy Policy."
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "summary": "Log in with email + password",
@@ -10541,6 +10619,16 @@
               }
             }
           },
+          "429": {
+            "description": "a guest account has added its three restaurants for the day",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanError"
+                }
+              }
+            }
+          },
           "401": {
             "description": "not signed in"
           },
@@ -10648,6 +10736,42 @@
           "in": "query",
           "required": false,
           "description": "Who the menu is for: comma-separated diner ids from `/api/v1/profile/diners`, with `me` for the caller. The avoid lists of everyone named are combined and the strictest setting applies (`strictness` can raise it, not lower it); leaving out `me` leaves out the caller's own avoids and taste ranking. Signed-in only (401 otherwise); 404 when an id is not one of the caller's diners, rather than filtering without them.",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "liked_ingredient_ids",
+          "in": "query",
+          "required": false,
+          "description": "Anonymous callers only: comma-separated ids (at most 50) of ingredients the caller likes. They rank the menu and never hide a dish; an id covers everything under it in the taxonomy. Ignored when signed in, where the saved profile's taste is used.",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "liked_tag_ids",
+          "in": "query",
+          "required": false,
+          "description": "Anonymous callers only: comma-separated ids (at most 50) of tags (cuisines, flavours) the caller likes. They rank the menu and never hide a dish; an id covers everything under it in the taxonomy. Ignored when signed in, where the saved profile's taste is used.",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "disliked_ingredient_ids",
+          "in": "query",
+          "required": false,
+          "description": "Anonymous callers only: comma-separated ids (at most 50) of ingredients the caller dislikes. They rank the menu and never hide a dish; an id covers everything under it in the taxonomy. Ignored when signed in, where the saved profile's taste is used.",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "disliked_tag_ids",
+          "in": "query",
+          "required": false,
+          "description": "Anonymous callers only: comma-separated ids (at most 50) of tags (cuisines, flavours) the caller dislikes. They rank the menu and never hide a dish; an id covers everything under it in the taxonomy. Ignored when signed in, where the saved profile's taste is used.",
           "schema": {
             "type": "string"
           }
@@ -10877,6 +11001,40 @@
                           "taste_score": {
                             "type": "number",
                             "nullable": true
+                          },
+                          "taste_dislikes": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "kind"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "disliked_tag",
+                                    "disliked_ingredient"
+                                  ]
+                                },
+                                "tag_id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "tag_name": {
+                                  "type": "string",
+                                  "nullable": true
+                                },
+                                "ingredient_id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "ingredient_name": {
+                                  "type": "string",
+                                  "nullable": true
+                                }
+                              }
+                            }
                           },
                           "taste_reasons": {
                             "type": "array",
@@ -11121,6 +11279,12 @@
                       "nullable": true
                     },
                     "taste_reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "taste_dislikes": {
                       "type": "array",
                       "items": {
                         "type": "object"
@@ -13031,6 +13195,9 @@
           },
           "price_cents": {
             "type": "integer"
+          },
+          "currency": {
+            "type": "string"
           }
         }
       },
@@ -13043,6 +13210,7 @@
           "failed",
           "restaurant_id",
           "restaurant_published",
+          "currency",
           "dish_count",
           "pending_count",
           "accepted_count",
@@ -13090,6 +13258,10 @@
           "restaurant_published": {
             "type": "boolean",
             "description": "The restaurant's live status, not this scan's."
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO 4217 code the restaurant's prices are in (from its city's country)."
           },
           "dish_count": {
             "type": "integer"

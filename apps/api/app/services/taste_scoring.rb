@@ -51,11 +51,13 @@ class TasteScoring
     SELECT scored.id,
            (? * cardinality(scored.matched_liked_tag_ids)
           + ? * cardinality(scored.matched_liked_ingredient_ids)
-          - ? * scored.disliked_tag_count
-          - ? * scored.disliked_ingredient_count
+          - ? * cardinality(scored.matched_disliked_tag_ids)
+          - ? * cardinality(scored.matched_disliked_ingredient_ids)
           + ? * COALESCE((scored.avg_rating - 3) / 2.0, 0)) AS score,
            scored.matched_liked_tag_ids,
-           scored.matched_liked_ingredient_ids
+           scored.matched_liked_ingredient_ids,
+           scored.matched_disliked_tag_ids,
+           scored.matched_disliked_ingredient_ids
     FROM (
       SELECT items.id,
              (SELECT COALESCE(array_agg(t ORDER BY t), '{}')
@@ -64,12 +66,12 @@ class TasteScoring
              (SELECT COALESCE(array_agg(i ORDER BY i), '{}')
                 FROM unnest(items.ingredient_ids) AS i
                WHERE i = ANY(CAST(? AS uuid[])))    AS matched_liked_ingredient_ids,
-             (SELECT COUNT(*)
+             (SELECT COALESCE(array_agg(t ORDER BY t), '{}')
                 FROM unnest(items.tag_ids) AS t
-               WHERE t = ANY(CAST(? AS uuid[])))    AS disliked_tag_count,
-             (SELECT COUNT(*)
+               WHERE t = ANY(CAST(? AS uuid[])))    AS matched_disliked_tag_ids,
+             (SELECT COALESCE(array_agg(i ORDER BY i), '{}')
                 FROM unnest(items.ingredient_ids) AS i
-               WHERE i = ANY(CAST(? AS uuid[])))    AS disliked_ingredient_count,
+               WHERE i = ANY(CAST(? AS uuid[])))    AS matched_disliked_ingredient_ids,
              ratings.avg_rating
       FROM items
       LEFT JOIN (
@@ -85,9 +87,12 @@ class TasteScoring
 
   # Returns { item_id => { score: Float,
   #                        matched_liked_tag_ids: [...],
-  #                        matched_liked_ingredient_ids: [...] } }
+  #                        matched_liked_ingredient_ids: [...],
+  #                        matched_disliked_tag_ids: [...],
+  #                        matched_disliked_ingredient_ids: [...] } }
   # for every published item at the restaurant. One query; the
-  # matched arrays feed the "because you like…" line client-side.
+  # matched arrays feed the "because you like…" and "has olives"
+  # lines client-side.
   def self.scores_for(restaurant_id:, signals:)
     sql = ActiveRecord::Base.sanitize_sql_array([
       SCORES_SQL,
@@ -101,11 +106,13 @@ class TasteScoring
       restaurant_id
     ])
 
-    ActiveRecord::Base.connection.select_all(sql).rows.to_h do |id, score, tags, ings|
+    ActiveRecord::Base.connection.select_all(sql).rows.to_h do |id, score, tags, ings, no_tags, no_ings|
       [id, {
-        score:                        score.to_f,
-        matched_liked_tag_ids:        parse_uuid_array(tags),
-        matched_liked_ingredient_ids: parse_uuid_array(ings)
+        score:                           score.to_f,
+        matched_liked_tag_ids:           parse_uuid_array(tags),
+        matched_liked_ingredient_ids:    parse_uuid_array(ings),
+        matched_disliked_tag_ids:        parse_uuid_array(no_tags),
+        matched_disliked_ingredient_ids: parse_uuid_array(no_ings)
       }]
     end
   end

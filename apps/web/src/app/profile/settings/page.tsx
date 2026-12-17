@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import type { DietaryPreset, Strictness } from '@biteworthy/filter-engine';
 import posthog from 'posthog-js';
 import { OPT_OUT_KEY } from '../../../lib/track';
 import {
@@ -35,12 +34,7 @@ import {
   BIO_MAX_LENGTH,
 } from '../../../lib/me';
 import type { UserPayload } from '@biteworthy/api-types';
-import { DinersSection } from './_Diners';
-import {
-  fetchDietaryProfiles,
-  searchIngredients,
-  type IngredientSearchResult,
-} from '../../../lib/onboarding';
+import { searchIngredients, type IngredientSearchResult } from '../../../lib/onboarding';
 
 /**
  * The account page. Shows every dietary preference the profile stores
@@ -229,7 +223,7 @@ function BioEditor({ user, onSaved }: { user: UserPayload; onSaved: (user: UserP
       </label>
       <p className="mt-bw-1 text-bw-sm text-zinc-500" data-testid="bio-public-note">
         A line or two for your public profile. Anyone can read it, so leave out anything you
-        wouldn&apos;t post publicly — your dietary settings stay private either way.
+        wouldn&apos;t post publicly — your likes and dislikes stay private either way.
       </p>
       <textarea
         id="bio"
@@ -389,17 +383,9 @@ function ChatNotesSection() {
   );
 }
 
-const STRICTNESSES: Strictness[] = ['relaxed', 'balanced', 'strict'];
-const STRICTNESS_BLURB: Record<Strictness, string> = {
-  relaxed: 'Show items even if some ingredients are inferred.',
-  balanced: 'Hide items where the avoid match is confident.',
-  strict: 'Also hide items the AI marked suggested or inferred.',
-};
-
 function PreferencesSection() {
   const router = useRouter();
   const [profile, setProfile] = useState<ProfilePayload | null>(null);
-  const [presets, setPresets] = useState<DietaryPreset[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -417,21 +403,13 @@ function PreferencesSection() {
   }, [router]);
 
   // The picker's options. A failed load leaves the row showing the saved
-  // city by name with nothing to pick — the same shape as presets above.
+  // city by name with nothing to pick.
   const [cities, setCities] = useState<City[]>([]);
   useEffect(() => {
     fetchCitiesClient()
       .then(setCities)
       .catch(() => {
         // Non-fatal; the row still renders what is saved.
-      });
-  }, []);
-
-  useEffect(() => {
-    fetchDietaryProfiles()
-      .then(setPresets)
-      .catch(() => {
-        // Presets are optional sugar — a load failure just hides the picker.
       });
   }, []);
 
@@ -457,7 +435,7 @@ function PreferencesSection() {
   if (loadError) {
     return (
       <section className="mt-bw-8" data-testid="preferences-error">
-        <h2 className="text-bw-lg font-bold text-zinc-900">Dietary preferences</h2>
+        <h2 className="text-bw-lg font-bold text-zinc-900">Your taste</h2>
         <p className="mt-bw-3 rounded-bw-md bg-bite-light px-bw-3 py-bw-2 text-bw-sm text-bite-dark">
           Could not load your preferences — {loadError}
         </p>
@@ -468,7 +446,7 @@ function PreferencesSection() {
   if (!profile) {
     return (
       <section className="mt-bw-8">
-        <h2 className="text-bw-lg font-bold text-zinc-900">Dietary preferences</h2>
+        <h2 className="text-bw-lg font-bold text-zinc-900">Your taste</h2>
         <p className="mt-bw-3 text-bw-sm text-zinc-500" data-testid="preferences-loading">
           Loading your preferences…
         </p>
@@ -479,7 +457,7 @@ function PreferencesSection() {
   return (
     <section className="mt-bw-8" data-testid="preferences">
       <div className="flex items-baseline justify-between">
-        <h2 className="text-bw-lg font-bold text-zinc-900">Dietary preferences</h2>
+        <h2 className="text-bw-lg font-bold text-zinc-900">Your taste</h2>
         <span
           className="text-bw-xs text-zinc-400"
           data-testid="preferences-saving"
@@ -498,17 +476,11 @@ function PreferencesSection() {
         </p>
       )}
 
-      <PresetSubsection
-        current={profile.primary_dietary_profile}
-        presets={presets}
-        disabled={saving}
-        onApply={(slug) => save({ dietary_profile_slug: slug })}
-      />
-
-      <StrictnessSubsection
-        active={profile.strictness}
-        disabled={saving}
-        onPick={(strictness) => save({ strictness })}
+      <TasteSubsection
+        likedTags={profile.liked_tags}
+        likedIngredients={profile.liked_ingredients}
+        dislikedTags={profile.disliked_tags}
+        dislikedIngredients={profile.disliked_ingredients}
       />
 
       <HomeCitySubsection
@@ -518,11 +490,9 @@ function PreferencesSection() {
         onPick={(slug) => save({ home_city_slug: slug })}
       />
 
-      {/* Sends the one change, not a rebuilt array. This page holds a
-          profile loaded at mount, and the chat or a connected app can add
-          an allergen in the meantime — a wholesale write would silently
-          revert it, which is the one bug on this screen that could put
-          someone in front of a dish that hurts them. */}
+      {/* Sends the one change, not a rebuilt array: the chat or a connected
+          app can change the list while this page is open, and a wholesale
+          write would silently revert it. */}
       <AvoidIngredientsSubsection
         items={profile.avoid_ingredients}
         disabled={saving}
@@ -533,31 +503,13 @@ function PreferencesSection() {
         }}
       />
 
-      <AvoidTagsSubsection
-        items={profile.avoid_tags}
-        disabled={saving}
-        onRemove={(id) => save({ remove_avoid_tag_ids: [id] })}
-      />
-
-      <TasteSubsection
-        likedTags={profile.liked_tags}
-        likedIngredients={profile.liked_ingredients}
-        dislikedTags={profile.disliked_tags}
-        dislikedIngredients={profile.disliked_ingredients}
-      />
-
-      <p className="mt-bw-6 text-bw-xs text-zinc-400" data-testid="disclaimer-status">
-        {profile.disclaimer_acknowledged_at
-          ? `Allergen disclaimer accepted on ${new Date(profile.disclaimer_acknowledged_at).toLocaleDateString()}.`
-          : 'You have not accepted the allergen disclaimer yet.'}
-      </p>
-
-      {/* Here rather than beside this section because it needs the loaded
-          profile (the disclaimer) and the presets this section fetched. */}
-      <DinersSection
-        presets={presets}
-        disclaimerAccepted={Boolean(profile.disclaimer_acknowledged_at)}
-      />
+      {profile.avoid_tags.length > 0 && (
+        <AvoidTagsSubsection
+          items={profile.avoid_tags}
+          disabled={saving}
+          onRemove={(id) => save({ remove_avoid_tag_ids: [id] })}
+        />
+      )}
     </section>
   );
 }
@@ -601,107 +553,6 @@ function RemovableChip({
   );
 }
 
-function PresetSubsection({
-  current,
-  presets,
-  disabled,
-  onApply,
-}: {
-  current: ProfilePayload['primary_dietary_profile'];
-  presets: DietaryPreset[];
-  disabled: boolean;
-  onApply: (slug: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="mt-bw-6" data-testid="pref-preset">
-      <SubsectionHeader
-        title="Diet preset"
-        hint="Applying a preset adds its avoid rules on top of your lists — it never removes what you already chose."
-      />
-      <p className="mt-bw-2 text-bw-sm text-zinc-700">
-        Current: <span className="font-semibold">{current ? current.name : 'None'}</span>
-      </p>
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        data-testid="preset-toggle"
-        className="mt-bw-2 text-bw-sm font-semibold text-bite hover:text-bite-dark"
-      >
-        {open ? 'Hide presets' : 'Apply a preset'}
-      </button>
-      {open && presets.length > 0 && (
-        <div className="mt-bw-3 grid grid-cols-1 gap-bw-2 sm:grid-cols-2">
-          {presets.map((p) => (
-            <button
-              key={p.slug}
-              type="button"
-              disabled={disabled}
-              data-testid={`apply-preset-${p.slug}`}
-              onClick={() => onApply(p.slug)}
-              className="rounded-bw-md border border-zinc-200 bg-white p-bw-3 text-left transition hover:border-zinc-300 disabled:opacity-50"
-            >
-              <p className="font-bold text-zinc-900">{p.name}</p>
-              <p className="mt-1 text-bw-sm text-zinc-500">{p.description}</p>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function StrictnessSubsection({
-  active,
-  disabled,
-  onPick,
-}: {
-  active: Strictness;
-  disabled: boolean;
-  onPick: (s: Strictness) => void;
-}) {
-  return (
-    <div className="mt-bw-6" data-testid="pref-strictness">
-      <SubsectionHeader
-        title="Strictness"
-        hint="How aggressively we hide items we're unsure about."
-      />
-      <div className="mt-bw-3 flex flex-col gap-bw-2">
-        {STRICTNESSES.map((s) => {
-          const selected = active === s;
-          return (
-            <button
-              key={s}
-              type="button"
-              disabled={disabled}
-              aria-pressed={selected}
-              data-testid={`set-strictness-${s}`}
-              onClick={() => onPick(s)}
-              className={[
-                'rounded-bw-md border p-bw-3 text-left transition disabled:opacity-50',
-                selected
-                  ? 'border-bite bg-bite-light'
-                  : 'border-zinc-200 bg-white hover:border-zinc-300',
-              ].join(' ')}
-            >
-              <p className={['font-bold', selected ? 'text-bite-dark' : 'text-zinc-900'].join(' ')}>
-                {s.charAt(0).toUpperCase() + s.slice(1)}
-              </p>
-              <p
-                className={['mt-1 text-bw-sm', selected ? 'text-bite-dark' : 'text-zinc-500'].join(
-                  ' ',
-                )}
-              >
-                {STRICTNESS_BLURB[s]}
-              </p>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 function AvoidIngredientsSubsection({
   items,
   disabled,
@@ -734,8 +585,8 @@ function AvoidIngredientsSubsection({
   return (
     <div className="mt-bw-6" data-testid="pref-avoid-ingredients">
       <SubsectionHeader
-        title="Avoid ingredients"
-        hint="Items containing these are hidden. This is your hard safety filter."
+        title="Never show me"
+        hint="Dishes with these are hidden from your menus. It works from AI-read menus, so it is not an allergy filter."
       />
       {items.length > 0 ? (
         <div className="mt-bw-3 flex flex-wrap gap-bw-2">
@@ -800,8 +651,8 @@ function AvoidTagsSubsection({
   return (
     <div className="mt-bw-6" data-testid="pref-avoid-tags">
       <SubsectionHeader
-        title="Avoid categories"
-        hint="Whole tags you avoid (e.g. a preparation or allergen group). Usually added by presets."
+        title="Also hidden"
+        hint="Whole categories hidden from your menus, from an earlier setup. Remove any you no longer want."
       />
       {items.length > 0 ? (
         <div className="mt-bw-3 flex flex-wrap gap-bw-2">
@@ -841,7 +692,7 @@ function TasteSubsection({
     <div className="mt-bw-6" data-testid="pref-taste">
       <SubsectionHeader
         title="Taste"
-        hint="Soft signals that rank your Top Picks — they never hide safe food."
+        hint="What you love and what you would rather skip. They rank every menu and never hide a dish."
       />
       <div className="mt-bw-3 space-y-bw-2">
         <TasteRow label="Love" tone="text-ok" items={love} />
@@ -850,7 +701,7 @@ function TasteSubsection({
       {/* Editing taste reuses the existing "Improve my picks" flow so the
           love/pass cycling logic lives in one place. */}
       <a
-        href="/onboarding?step=taste"
+        href="/onboarding?next=%2Fprofile%2Fsettings"
         data-testid="edit-taste-link"
         className="mt-bw-3 inline-block text-bw-sm font-semibold text-bite hover:text-bite-dark"
       >
@@ -1463,8 +1314,8 @@ function AnalyticsSection() {
       <h2 className="text-bw-lg font-bold text-zinc-900">Product analytics</h2>
       <p className="mt-bw-2 text-bw-sm text-zinc-600">
         We use privacy-respecting product analytics (PostHog) and conversion tracking (Meta Pixel)
-        to understand the launch funnel. Events are never tied to your dietary profile — we don’t
-        send what you avoid, your presets, or your strictness. This toggle and your browser’s
+        to understand the launch funnel. Events are never tied to your taste — we don’t send what
+        you like, what you hide, your presets, or your strictness. This toggle and your browser’s
         Do-Not-Track signal govern both.
       </p>
 

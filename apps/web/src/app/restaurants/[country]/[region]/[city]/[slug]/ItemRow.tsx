@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactElement } from 'react';
-import { formatPriceRange } from '@biteworthy/filter-engine';
+import { formatPriceRange, tasteDislikeLine } from '@biteworthy/filter-engine';
 import type { RestaurantItem } from '../../../../../../lib/restaurants';
 import { HiddenReasonChip } from './SectionList';
 
@@ -74,12 +74,6 @@ export interface ItemRowProps {
   basePath: string;
   /** Carried onto the item link so the diet survives the hop + back. */
   presetSlug?: string | null;
-  /**
-   * The menu is for someone besides the reader. Turns off "Never hide":
-   * that is the reader's standing call about their own restrictions, and
-   * the API ignores it once someone else is at the table.
-   */
-  sharedTable?: boolean;
   hidden?: boolean;
   /** Show a placeholder tile when this dish has no photo. */
   photoPlaceholder?: boolean;
@@ -92,7 +86,6 @@ export function ItemRow({
   item,
   basePath,
   presetSlug = null,
-  sharedTable = false,
   hidden = false,
   photoPlaceholder = false,
   overridden,
@@ -106,6 +99,9 @@ export function ItemRow({
   const persistent = item.overridden_by_user === true;
   const reviewsCount = item.reviews_count ?? 0;
   const price = formatPriceRange(item.variants);
+  // Taste, not safety: the dish stays where it is on the menu's list of
+  // things to eat, with what the reader said they would rather skip named.
+  const dislike = tasteDislikeLine(item.taste_dislikes);
   const itemHref = `${basePath}/items/${encodeURIComponent(item.id)}${presetSlug ? `?profile=${encodeURIComponent(presetSlug)}` : ''}`;
   return (
     <li
@@ -164,6 +160,14 @@ export function ItemRow({
           <div className="mt-1 flex">
             <InfoChip testId={`item-price-${item.id}`}>{price}</InfoChip>
           </div>
+        )}
+        {dislike && (
+          <p
+            data-testid={`item-dislike-${item.id}`}
+            className="mt-1 text-bw-xs font-semibold text-zinc-500"
+          >
+            {dislike}
+          </p>
         )}
         {item.description && <p className="mt-1 text-bw-sm text-zinc-500">{item.description}</p>}
         {reviewsCount > 0 && (
@@ -224,7 +228,7 @@ export function ItemRow({
                 >
                   {overridden ? 'Hide again' : 'Show anyway'}
                 </button>
-                {overridden && !sharedTable && (
+                {overridden && (
                   <button
                     type="button"
                     onClick={() => onSetPersistentOverride(item.id, true)}

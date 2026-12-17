@@ -28,6 +28,11 @@ export type TasteReason =
   | { kind: 'liked_tag'; tag_id: string; tag_name: string | null }
   | { kind: 'liked_ingredient'; ingredient_id: string; ingredient_name: string | null };
 
+/** Something the dish has that the caller dislikes. It sinks the dish; it never hides it. */
+export type TasteDislike =
+  | { kind: 'disliked_tag'; tag_id: string; tag_name: string | null }
+  | { kind: 'disliked_ingredient'; ingredient_id: string; ingredient_name: string | null };
+
 export interface ScoredWireItem {
   id: string;
   name: string;
@@ -47,11 +52,12 @@ export interface ScoredWireItem {
 export function topPicksFromScores<T extends ScoredWireItem>(
   items: T[],
   n = TOP_PICKS_COUNT,
+  min = MIN_POSITIVE_PICKS,
 ): T[] {
   const positive = items.filter(
     (i) => i.status === 'visible' && typeof i.taste_score === 'number' && i.taste_score > 0,
   );
-  if (positive.length < MIN_POSITIVE_PICKS) return [];
+  if (positive.length < min) return [];
   // Score, then name. There was a `popularity DESC` tie-break between the
   // two; the server never wrote that field, so it tied on every pair it
   // was asked about, and the column is gone. Removing it changes no
@@ -68,13 +74,24 @@ export function topPicksFromScores<T extends ScoredWireItem>(
  * rating alone).
  */
 export function tasteReasonLine(reasons: TasteReason[] | undefined): string | null {
-  const names = (reasons ?? [])
-    .map((r) => (r.kind === 'liked_tag' ? r.tag_name : r.ingredient_name))
-    .filter((n): n is string => !!n);
-  if (names.length === 0) return null;
-  const list =
-    names.length === 1
-      ? names[0]
-      : `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`;
-  return `Because you like ${list}`;
+  const list = nameList(
+    (reasons ?? []).map((r) => (r.kind === 'liked_tag' ? r.tag_name : r.ingredient_name)),
+  );
+  return list && `Because you like ${list}`;
+}
+
+/** "Has olives & anchovies": what a dish has that the reader dislikes. */
+export function tasteDislikeLine(dislikes: TasteDislike[] | undefined): string | null {
+  const list = nameList(
+    (dislikes ?? []).map((d) => (d.kind === 'disliked_tag' ? d.tag_name : d.ingredient_name)),
+  );
+  return list && `Has ${list.toLowerCase()}`;
+}
+
+function nameList(names: (string | null)[]): string | null {
+  const named = names.filter((n): n is string => !!n);
+  if (named.length === 0) return null;
+  return named.length === 1
+    ? named[0]!
+    : `${named.slice(0, -1).join(', ')} & ${named[named.length - 1]}`;
 }

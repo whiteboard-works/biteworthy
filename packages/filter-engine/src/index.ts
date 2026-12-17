@@ -246,17 +246,19 @@ export {
 // ─── Top Picks selection over server-supplied scores (Phase 8.4) ───
 
 export {
+  tasteDislikeLine,
   tasteReasonLine,
   topPicksFromScores,
   MIN_POSITIVE_PICKS,
   TOP_PICKS_COUNT,
   type ScoredWireItem,
+  type TasteDislike,
   type TasteReason,
 } from './taste';
 
 // ─── Dish price chip ─────────────────────────────────────────────
 
-export { formatPriceRange, type ItemVariant } from './price';
+export { formatPrice, formatPriceRange, type ItemVariant } from './price';
 
 // ─── Shareable profile tokens (Phase 3.9) ──────────────────────────
 

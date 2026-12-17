@@ -371,6 +371,18 @@ export default function ChatScreen() {
     setQueued(queue.current);
   };
 
+  // To the head of the queue, then out of the way of whatever is blocking
+  // it. The stopped turn's teardown drains the queue as it always does, so
+  // this message goes next without a second path that could race it.
+  const sendQueuedNow = (id: string) => {
+    const chosen = queue.current.find((message) => message.id === id);
+    if (!chosen || pending !== null || question !== null) return;
+    queue.current = [chosen, ...queue.current.filter((message) => message.id !== id)];
+    setQueued(queue.current);
+    if (busy || inFlight.current) void stop();
+    else if (conversation) flush(conversation);
+  };
+
   const answer = async (approved: boolean) => {
     if (!conversation || !pending) return;
     const { fingerprint } = pending;
@@ -539,16 +551,28 @@ export default function ChatScreen() {
       {queued.length > 0 ? (
         <View style={styles.chips} testID="chat-queued">
           {queued.map((message) => (
-            <Pressable
-              key={message.id}
-              onPress={() => cancelQueued(message.id)}
-              accessibilityRole="button"
-              accessibilityLabel={`Cancel queued message: ${message.text || 'attachments'}`}
-            >
-              <Text style={styles.queuedChip}>
-                ⏳ {message.text || `${message.attachments.length} attachment(s)`} ✕
-              </Text>
-            </Pressable>
+            <View key={message.id} style={styles.queuedRow}>
+              <Pressable
+                onPress={() => cancelQueued(message.id)}
+                accessibilityRole="button"
+                accessibilityLabel={`Cancel queued message: ${message.text || 'attachments'}`}
+              >
+                <Text style={styles.queuedChip}>
+                  ⏳ {message.text || `${message.attachments.length} attachment(s)`} ✕
+                </Text>
+              </Pressable>
+              {/* Not behind a parked confirmation: the server refuses a
+                  message there, and "now" must not skip the gate. */}
+              {pending === null && question === null ? (
+                <Pressable
+                  onPress={() => sendQueuedNow(message.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Send queued message now: ${message.text || 'attachments'}`}
+                >
+                  <Text style={styles.sendNow}>Send now</Text>
+                </Pressable>
+              ) : null}
+            </View>
           ))}
         </View>
       ) : null}
@@ -813,6 +837,18 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bgAlt,
     borderRadius: 8,
     paddingHorizontal: space[2],
+    paddingVertical: space[1],
+  },
+  queuedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[1],
+  },
+  sendNow: {
+    fontSize: fontSize.xs,
+    fontWeight: '700',
+    color: colors.bite,
+    paddingHorizontal: space[1],
     paddingVertical: space[1],
   },
   queuedChip: {

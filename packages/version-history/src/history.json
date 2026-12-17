@@ -1,5 +1,61 @@
 [
   {
+    "version": "2026.12.15.2",
+    "date": "2026-12-15",
+    "notes": [
+      "Scan a menu without an account: add the place you are at and scan its menu before signing up (three scans a day as a guest)."
+    ]
+  },
+  {
+    "version": "2026.12.15.1",
+    "date": "2026-12-15",
+    "notes": [
+      "BiteWorthy is now your personal menu. The diet and allergy screens are gone; the home page shows the dishes you rated, and onboarding asks what you usually order."
+    ]
+  },
+  {
+    "version": "2026.12.15",
+    "date": "2026-12-15",
+    "notes": [
+      "Tell us what you like and don't, with no account, and every menu is ranked for you. A dish that has something you'd rather skip says so."
+    ]
+  },
+  {
+    "version": "2026.12.13.3",
+    "date": "2026-12-13",
+    "notes": [
+      "Queued chat messages can be sent now on web and mobile."
+    ]
+  },
+  {
+    "version": "2026.12.13.2",
+    "date": "2026-12-13",
+    "notes": [
+      "Dishes at restaurants in Brazil now show their prices in reais (R$)."
+    ]
+  },
+  {
+    "version": "2026.12.13.1",
+    "date": "2026-12-13",
+    "notes": [
+      "While photos upload in chat, each one shows right away with a spinner, and you can take one back before it finishes."
+    ]
+  },
+  {
+    "version": "2026.12.13",
+    "date": "2026-12-13",
+    "notes": [
+      "Photos you attach in chat now show as thumbnails in a swipeable row, so you can tell menu pages apart before sending."
+    ]
+  },
+  {
+    "version": "2026.12.12",
+    "date": "2026-12-12",
+    "notes": [
+      "Biteworthy can now cover cities in Brazil: admins can add a city in any Brazilian state, and its restaurants get their own pages there."
+    ]
+  },
+  {
     "version": "2026.12.5",
     "date": "2026-12-05",
     "notes": [

@@ -2,51 +2,27 @@
 
 import { useEffect, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { fetchProfile, NotSignedInError, type ProfilePayload } from '../../lib/profile';
+import Link from 'next/link';
+import { rememberedGuestTaste } from '../../lib/taste';
 
 /**
- * Shows a brief success confirmation when landing here from onboarding.
- * Reads the user's actual saved profile to build the message (never
- * trusts URL params for display text). Dismissible, auto-hides after 8s,
- * and removed from URL on dismiss so a refresh doesn't re-show it.
- * Kept minimal per filter-loop.md.
+ * A brief confirmation when landing here from the taste screen. A guest's
+ * picks are in their browser, so they are also offered an account to keep
+ * them. Dismissible, auto-hides after 8s, and removed from the URL on
+ * dismiss so a refresh doesn't re-show it.
  */
 export function OnboardingSuccess() {
   const params = useSearchParams();
   const router = useRouter();
   const [visible, setVisible] = useState(false);
-  const [message, setMessage] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [guest, setGuest] = useState(false);
 
   useEffect(() => {
-    if (params.get('from_onboarding') !== '1') {
-      setLoading(false);
-      return;
-    }
-
-    // Fetch the user's actual profile to build the success message
-    fetchProfile()
-      .then((profile: ProfilePayload) => {
-        const presetName = profile.primary_dietary_profile?.name;
-        setMessage(presetName ? `filtering for ${presetName}` : 'profile saved');
-        setVisible(true);
-        setLoading(false);
-
-        // Auto-hide after 8s
-        const timer = setTimeout(() => {
-          dismiss();
-        }, 8000);
-
-        return () => clearTimeout(timer);
-      })
-      .catch((e) => {
-        // If not signed in or fetch fails, show generic message
-        if (!(e instanceof NotSignedInError)) {
-          setMessage('profile saved');
-          setVisible(true);
-        }
-        setLoading(false);
-      });
+    if (params.get('from_onboarding') !== '1') return;
+    setGuest(rememberedGuestTaste() !== null);
+    setVisible(true);
+    const timer = setTimeout(() => setVisible(false), 8000);
+    return () => clearTimeout(timer);
   }, [params]);
 
   const dismiss = () => {
@@ -55,7 +31,7 @@ export function OnboardingSuccess() {
     router.replace('/restaurants');
   };
 
-  if (loading || !visible) return null;
+  if (!visible) return null;
 
   return (
     <div
@@ -63,7 +39,21 @@ export function OnboardingSuccess() {
       data-testid="onboarding-success"
     >
       <p className="text-bw-sm font-semibold text-ok-dark">
-        ✓ Profile saved, {message}. Browse menus below.
+        ✓ Got it. Pick a restaurant and its menu is ranked for you, or{' '}
+        <Link href="/restaurants/new" data-testid="scan-first-menu" className="underline">
+          scan the menu in front of you
+        </Link>
+        . No account needed.
+        {guest && (
+          <>
+            {' '}
+            Your picks are saved on this device;{' '}
+            <Link href="/signup" data-testid="keep-picks" className="underline">
+              make an account
+            </Link>{' '}
+            to keep them.
+          </>
+        )}
       </p>
       <button
         type="button"

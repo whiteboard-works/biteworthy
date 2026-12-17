@@ -50,8 +50,23 @@ RSpec.describe Ingestion::ItemUpdateDiff do
       )
 
       expect(diff[:prices]).to eq(
-        from: [{ size: "small", price_cents: 450 }],
-        to:   [{ size: "small", price_cents: 550 }]
+        from: [{ size: "small", price_cents: 450, currency: "USD" }],
+        to:   [{ size: "small", price_cents: 550, currency: "USD" }]
+      )
+    end
+
+    # A dish priced before its city had a currency is stored in USD. A
+    # rescan at the same amount must still rewrite it, or it stays in dollars.
+    it "counts a currency change at the same amount as a price change" do
+      restaurant.city.update!(country: "BR")
+
+      diff = described_class.call(
+        staged(prices_payload: [{ "size" => "small", "price_cents" => 450 }]), item.reload
+      )
+
+      expect(diff[:prices]).to eq(
+        from: [{ size: "small", price_cents: 450, currency: "USD" }],
+        to:   [{ size: "small", price_cents: 450, currency: "BRL" }]
       )
     end
 

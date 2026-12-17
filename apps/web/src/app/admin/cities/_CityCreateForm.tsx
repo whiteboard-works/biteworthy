@@ -5,7 +5,12 @@ import { useRouter } from 'next/navigation';
 import { createCity } from '../../../lib/cities';
 import { AdminError, friendlyAdminError } from '../../../lib/admin/shared';
 
-const EMPTY_FORM = { name: '', region: '' };
+const EMPTY_FORM = { name: '', region: '', country: 'US' };
+
+const REGION_PLACEHOLDER: Record<string, string> = {
+  US: 'State (Utah or UT)',
+  BR: 'State (São Paulo or SP)',
+};
 
 export function CityCreateForm() {
   const router = useRouter();
@@ -18,8 +23,13 @@ export function CityCreateForm() {
     setCreating(true);
     setError(null);
     try {
-      await createCity({ name: form.name.trim(), region: form.region.trim() });
-      setForm(EMPTY_FORM);
+      await createCity({
+        name: form.name.trim(),
+        region: form.region.trim(),
+        country: form.country,
+      });
+      // Keep the country: PA, SC and others are states in both countries.
+      setForm({ ...EMPTY_FORM, country: form.country });
       router.refresh();
     } catch (err) {
       setError(createCityErrorCopy(err));
@@ -32,7 +42,7 @@ export function CityCreateForm() {
     <form
       onSubmit={(e) => void onCreate(e)}
       data-testid="city-create-form"
-      className="mt-bw-4 grid gap-bw-2 rounded-bw-lg border border-zinc-200 bg-zinc-50 p-bw-3 text-bw-sm sm:grid-cols-3"
+      className="mt-bw-4 grid gap-bw-2 rounded-bw-lg border border-zinc-200 bg-zinc-50 p-bw-3 text-bw-sm sm:grid-cols-4"
     >
       <input
         value={form.name}
@@ -45,11 +55,21 @@ export function CityCreateForm() {
       <input
         value={form.region}
         onChange={(e) => setForm({ ...form, region: e.target.value })}
-        placeholder="State (Utah or UT)"
+        placeholder={REGION_PLACEHOLDER[form.country]}
         required
         data-testid="city-new-region"
         className="rounded-bw-md border border-zinc-300 px-bw-2 py-bw-1"
       />
+      <select
+        value={form.country}
+        onChange={(e) => setForm({ ...form, country: e.target.value })}
+        aria-label="Country"
+        data-testid="city-new-country"
+        className="rounded-bw-md border border-zinc-300 px-bw-2 py-bw-1"
+      >
+        <option value="US">United States</option>
+        <option value="BR">Brazil</option>
+      </select>
       <button
         type="submit"
         disabled={creating}
@@ -59,7 +79,7 @@ export function CityCreateForm() {
         {creating ? 'Adding…' : 'Add city'}
       </button>
       {error && (
-        <p data-testid="city-create-error" className="text-red-700 sm:col-span-3">
+        <p data-testid="city-create-error" className="text-red-700 sm:col-span-4">
           {error}
         </p>
       )}

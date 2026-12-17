@@ -30,7 +30,7 @@ export default function SignupPage() {
     <main className="mx-auto max-w-sm px-bw-6 py-bw-12">
       <h1 className="text-bw-2xl font-bold">Create account</h1>
       <p className="mt-bw-2 text-bw-sm text-zinc-500">
-        Free. Stores your dietary filter so it&rsquo;s ready next time.
+        Free. Keeps what you like and don&rsquo;t, so every menu is ranked for you.
       </p>
       <Suspense
         fallback={
@@ -207,7 +207,9 @@ function SignupForm() {
       <p className="mt-bw-6 text-bw-sm text-zinc-500">
         Already have an account?{' '}
         <Link
-          href={`/login${next !== '/onboarding' ? `?next=${encodeURIComponent(next)}` : ''}` as Route}
+          href={
+            `/login${next !== '/onboarding' ? `?next=${encodeURIComponent(next)}` : ''}` as Route
+          }
           className="font-semibold text-bite hover:text-bite-dark"
         >
           Sign in

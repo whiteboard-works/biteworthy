@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_29_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_233000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "ltree"
@@ -795,6 +795,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_180000) do
     t.string "display_name"
     t.citext "email", default: "", null: false
     t.string "encrypted_password", default: "", null: false
+    t.boolean "guest", default: false, null: false
     t.string "handle", null: false
     t.boolean "is_admin", default: false, null: false
     t.boolean "is_super_admin", default: false, null: false
@@ -807,6 +808,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_180000) do
     t.datetime "terms_accepted_at"
     t.string "uid"
     t.datetime "updated_at", null: false
+    t.index ["created_at"], name: "index_users_on_created_at_where_guest", where: "guest"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["handle"], name: "index_users_on_handle", unique: true
     t.index ["is_admin"], name: "index_users_on_is_admin", where: "(is_admin = true)"

@@ -32,7 +32,7 @@ export interface ItemDraft {
   sectionId: string;
   ingredientSlugs: string[];
   tagSlugs: string[];
-  /** `currency` is carried, not edited — dropping it would rewrite a non-USD row to USD. */
+  /** ISO 4217; blank lets the server use the restaurant's local currency. */
   variants: Array<{ size: string; price: string; currency: string }>;
   modifiers: Array<{ name: string; kind: AdminModifierKind; price: string }>;
   photoUrl: string | null;
@@ -41,6 +41,7 @@ export interface ItemDraft {
 }
 
 const MODIFIER_KINDS: readonly AdminModifierKind[] = ['addition', 'choice', 'side'];
+const CURRENCIES = ['USD', 'BRL', 'CAD', 'MXN', 'EUR', 'GBP'];
 const PRICE_INPUT = /^\d+(\.\d{1,2})?$/;
 
 function toModifierKind(raw: string | undefined): AdminModifierKind {
@@ -95,7 +96,8 @@ function variantsPayload(draft: ItemDraft) {
     const size = row.size.trim();
     const cents = PRICE_INPUT.test(price) ? Math.round(Number(price) * 100) : null;
     if (cents === null && size === '') return [];
-    return [{ size: size || null, price_cents: cents, currency: row.currency }];
+    const base = { size: size || null, price_cents: cents };
+    return [row.currency ? { ...base, currency: row.currency } : base];
   });
 }
 
@@ -165,10 +167,16 @@ export function formDataFromDraft(draft: ItemDraft, baseline: ItemDraft): FormDa
     if (key === 'variants' && Array.isArray(value)) {
       value.forEach((variant: unknown, index: number) => {
         if (typeof variant === 'object' && variant !== null) {
-          const v = variant as { size?: string | null; price_cents?: number | null; currency?: string };
+          const v = variant as {
+            size?: string | null;
+            price_cents?: number | null;
+            currency?: string;
+          };
           if (v.size !== undefined) formData.append(`variants[${index}][size]`, v.size || '');
-          if (v.price_cents !== undefined) formData.append(`variants[${index}][price_cents]`, String(v.price_cents || ''));
-          if (v.currency !== undefined) formData.append(`variants[${index}][currency]`, v.currency || 'USD');
+          if (v.price_cents !== undefined)
+            formData.append(`variants[${index}][price_cents]`, String(v.price_cents || ''));
+          if (v.currency !== undefined)
+            formData.append(`variants[${index}][currency]`, v.currency || 'USD');
         }
       });
     } else if (key === 'modifiers' && Array.isArray(value)) {
@@ -176,8 +184,10 @@ export function formDataFromDraft(draft: ItemDraft, baseline: ItemDraft): FormDa
         if (typeof modifier === 'object' && modifier !== null) {
           const m = modifier as { name?: string; kind?: string; price_cents?: number | null };
           if (m.name !== undefined) formData.append(`modifiers[${index}][name]`, m.name || '');
-          if (m.kind !== undefined) formData.append(`modifiers[${index}][kind]`, m.kind || 'addition');
-          if (m.price_cents !== undefined) formData.append(`modifiers[${index}][price_cents]`, String(m.price_cents || ''));
+          if (m.kind !== undefined)
+            formData.append(`modifiers[${index}][kind]`, m.kind || 'addition');
+          if (m.price_cents !== undefined)
+            formData.append(`modifiers[${index}][price_cents]`, String(m.price_cents || ''));
         }
       });
     } else if (Array.isArray(value)) {
@@ -256,7 +266,11 @@ export function ItemDeepEditPanel({
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  const currentPhotoUrl = draft.photoFile ? draft.photoUrl : draft.removePhoto ? null : draft.photoUrl;
+  const currentPhotoUrl = draft.photoFile
+    ? draft.photoUrl
+    : draft.removePhoto
+      ? null
+      : draft.photoUrl;
 
   return (
     <div
@@ -405,7 +419,27 @@ export function ItemDeepEditPanel({
                 data-testid={`item-variant-size-${itemId}-${index}`}
                 className="w-1/2 rounded-bw-md border border-zinc-300 px-bw-2 py-bw-1 text-bw-xs"
               />
-              <span className="text-bw-xs text-zinc-400">$</span>
+              <select
+                value={row.currency}
+                onChange={(e) =>
+                  onChange({
+                    ...draft,
+                    variants: draft.variants.map((r, i) =>
+                      i === index ? { ...r, currency: e.target.value } : r,
+                    ),
+                  })
+                }
+                aria-label={`Currency for price row ${index + 1}`}
+                data-testid={`item-variant-currency-${itemId}-${index}`}
+                className="rounded-bw-md border border-zinc-300 px-bw-1 py-bw-1 text-bw-xs"
+              >
+                <option value="">Local</option>
+                {[...new Set([...CURRENCIES, row.currency].filter(Boolean))].map((code) => (
+                  <option key={code} value={code}>
+                    {code}
+                  </option>
+                ))}
+              </select>
               <input
                 value={row.price}
                 onChange={(e) =>
@@ -441,7 +475,10 @@ export function ItemDeepEditPanel({
           onClick={() =>
             onChange({
               ...draft,
-              variants: [...draft.variants, { size: '', price: '', currency: 'USD' }],
+              variants: [
+                ...draft.variants,
+                { size: '', price: '', currency: draft.variants.at(-1)?.currency ?? '' },
+              ],
             })
           }
           data-testid={`item-variant-add-${itemId}`}

@@ -4,7 +4,7 @@ Read before touching `apps/api/app/models/item*.rb`, `Menus::*`, `TasteScoring`,
 
 ## Apps and packages
 
-- `apps/api`: Rails 8.1 (Ruby 3.3.6) JSON API on Postgres 16. Not in the pnpm workspace (`pnpm-workspace.yaml` lists `apps/web`, `apps/mobile`, `packages/*`), and it has no `package.json`. Postgres needs the `ltree`, `pg_trgm`, `pgcrypto`, and `citext` extensions; the first migration enables them, so the role needs `CREATE EXTENSION` the first time.
+- `apps/api`: Rails 8.1 (Ruby 3.3.14) JSON API on Postgres 16. Not in the pnpm workspace (`pnpm-workspace.yaml` lists `apps/web`, `apps/mobile`, `packages/*`), and it has no `package.json`. Postgres needs the `ltree`, `pg_trgm`, `pgcrypto`, and `citext` extensions; the first migration enables them, so the role needs `CREATE EXTENSION` the first time.
 - `apps/web`: Next.js 16 App Router + Tailwind 3. Dev port 3001.
 - `apps/mobile`: Expo SDK 56 + expo-router.
 - `packages/api-types`: TypeScript types generated from `docs/openapi.json`.
@@ -22,7 +22,7 @@ The schema is shaped around one question: given a user's avoid lists, which item
 
 The filter does not run in SQL. `Api::V1::ItemsController#index` hands off to `Menus::Query`, which loads every published item at the restaurant and asks `Menus::Filter#reasons_for` for a per-item `reasons[]` computed in Ruby (array intersection against the avoid lists, plus the strict-mode check). The `get_menu` MCP tool goes through the same two classes, so both answer identically. Items with a non-empty `reasons[]` come back as `status: "hidden"` with the reasons attached. That is the honest-disclosure contract: a hidden item must always be able to say why it's hidden, so it has to survive the query.
 
-Ranking is separate. When the signed-in user has taste signals, `TasteScoring.scores_for` runs one SQL query per restaurant (liked/disliked overlap plus or minus the average visible rating) and the response is re-sorted by `taste_score`. Otherwise the order is section position (nulls last), then item position, then name. Nothing sorts by `user_profiles.prefer_tag_ids`, and `items.popularity` is gone.
+Ranking is separate. When the caller has taste signals (a signed-in user's saved profile, or the `liked_*_ids` / `disliked_*_ids` params an anonymous caller sends), `Menus::Filter#taste_signals_for` expands each id to its subtree and `TasteScoring.scores_for` runs one SQL query per restaurant (liked/disliked overlap plus or minus the average visible rating); the response is re-sorted by `taste_score`, and each dish lists what it has that the caller dislikes in `taste_dislikes`. Otherwise the order is section position (nulls last), then item position, then name. Nothing sorts by `user_profiles.prefer_tag_ids`, and `items.popularity` is gone.
 
 The array-overlap SQL exists in one other place: `Cities::RestaurantRanking` counts, inside a `COUNT(…) FILTER`, how many of a city's dishes pass a preset, in one query instead of one items call per restaurant. Any consumer of an avoid list routes through `Menus::Filter.resolve_subtrees`, because `Menus::Subtree` expands an avoided node to its descendants before any comparison.
 

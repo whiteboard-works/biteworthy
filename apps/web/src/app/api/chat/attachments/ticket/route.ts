@@ -8,5 +8,5 @@
 import { proxyAuthed } from '../../../../../lib/api-proxy';
 
 export function POST() {
-  return proxyAuthed('/api/v1/attachments/ticket', { method: 'POST' });
+  return proxyAuthed('/api/v1/attachments/ticket', { method: 'POST', guest: true });
 }

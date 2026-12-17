@@ -53,7 +53,7 @@ and the clients render what they receive. See
 
 ## Quickstart
 
-Requires Docker, Node 22, and pnpm 10. Ruby 3.3.6 only if you run the API
+Requires Docker, Node 22, and pnpm 10. Ruby 3.3.14 only if you run the API
 natively.
 
 ```bash

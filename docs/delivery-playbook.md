@@ -147,9 +147,15 @@ and there are no unresolved P0/P1 Codex review threads. Codex marks
 severity with a `![P0 Badge]` / `![P1 Badge]` / `![P2 Badge]` in the
 inline comment; P2 does not block. A clean pass is a `pull_request_review`
 on that SHA and/or an issue comment containing "Didn't find any major
-issues" for that SHA. A new push (`synchronize`) posts `codex-gate`
-`pending` on the new head **before checkout**, then **disarms** auto-merge
-so the previous SHA's checks cannot merge the new commit.
+issues" for that SHA. GitHub stopped starting `pull_request_target`
+workflows in public repos on 2026-12-02, so a new PR or a new push
+(`synchronize`) is picked up by `auto-merge-kick.yml`, which runs on
+`pull_request` and dispatches the gate for that PR. The workflow's `sweep`
+job, scheduled every 10 minutes but run hours late by GitHub, covers fork
+PRs and missed kicks. Codex does not review Dependabot PRs on its own, so
+for a Dependabot major (no exemption) the gate posts `@codex review` once
+per head. Until the gate runs, that head's required `codex-gate` is
+missing, so the previous SHA's checks cannot merge the new commit.
 
 **`codex-gate` commit status.** Every gate evaluation (opened / reopened /
 synchronize / ready_for_review, review submitted, review comments, issue

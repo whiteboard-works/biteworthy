@@ -25,6 +25,8 @@ module Api
       # I send" has one answer.
       MAX_RAW_BYTES = 15 * 1024 * 1024
 
+      allow_guest :create, :ticket
+
       skip_before_action :authenticate_user!, only: :create
       before_action :authenticate_uploader!, only: :create
 

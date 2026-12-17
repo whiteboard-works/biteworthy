@@ -287,6 +287,20 @@ RSpec.describe "Admin item deep edit", type: :request do
   end
 
   describe "variants + modifiers" do
+    it "prices a new row in the restaurant's currency when none is sent" do
+      restaurant.city.update!(country: "BR")
+      patch_item(variants: [{ size: nil, price_cents: 2490 }])
+
+      expect(item.reload.item_variants.pluck(:currency)).to eq(["BRL"])
+    end
+
+    it "keeps a currency the admin chose" do
+      restaurant.city.update!(country: "BR")
+      patch_item(variants: [{ size: nil, price_cents: 1200, currency: "USD" }])
+
+      expect(item.reload.item_variants.pluck(:currency)).to eq(["USD"])
+    end
+
     it "replaces variants wholesale in payload order" do
       item.item_variants.create!(size: "old", price_cents: 100, position: 0)
 

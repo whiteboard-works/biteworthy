@@ -1,6 +1,6 @@
 source "https://rubygems.org"
 
-ruby "3.3.6"
+ruby "3.3.14"
 
 # --- Core --------------------------------------------------------------------
 gem "rails", "~> 8.1.4"
@@ -47,7 +47,7 @@ gem "aws-sdk-s3", require: false
 # `anthropic` gem: app/services/anthropic_client.rb already carries our retry
 # policy, prompt-cache helpers, and the `last_usage` accounting that feeds
 # IngestionRun#record_api_usage!, and the job specs replay against it via VCR.
-gem "faraday", "~> 2.15"
+gem "faraday", "~> 2.16"
 gem "faraday-retry"
 
 # Validates Anthropic's structured-output responses against the JSON Schema
@@ -60,7 +60,7 @@ gem "json-schema", "~> 6.2"
 # endpoint, which exposes app/tools/* to Claude Desktop / Claude Code. The
 # same tool classes back the first-party chat, so domain logic and
 # authorization live in one place. See docs/mcp.md.
-gem "mcp", "~> 1.11"
+gem "mcp", "~> 1.13"
 
 # --- Observability (ADR 0009) ------------------------------------------------
 # PostHog takes the API's exceptions (every `Rails.error.report`, plus what
@@ -70,10 +70,10 @@ gem "mcp", "~> 1.11"
 # over OTLP and are loaded by posthog-rails only when log forwarding is on,
 # hence `require: false`.
 gem "posthog-ruby", "~> 3.35"
-gem "posthog-rails", "~> 3.26"
+gem "posthog-rails", "~> 3.28"
 gem "opentelemetry-sdk", "~> 1.13", require: false
 gem "opentelemetry-logs-sdk", "~> 0.8.1", require: false
-gem "opentelemetry-exporter-otlp-logs", "~> 0.7.0", require: false
+gem "opentelemetry-exporter-otlp-logs", "~> 0.7.1", require: false
 
 # --- Misc utilities ----------------------------------------------------------
 gem "bcrypt", "~> 3.1"

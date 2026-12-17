@@ -52,7 +52,8 @@ module Oauth
           payload["bind"].to_s, binding_digest(URI.parse(request.original_url))
         )
 
-        User.find_by(id: payload["uid"])
+        # Never a guest: a guest account is for scanning, not for granting apps access.
+        User.find_by(id: payload["uid"], guest: false)
       end
 
       def consent_url_for(request)

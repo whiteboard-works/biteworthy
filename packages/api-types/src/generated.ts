@@ -97,8 +97,10 @@ export interface paths {
                 content: {
                     "application/json": {
                         name: string;
-                        /** @description US state name or two-letter code; stored as the name */
+                        /** @description State name or two-letter code; stored as the name */
                         region: string;
+                        /** @description US (default) or BR; names like Brazil are accepted */
+                        country?: string;
                     };
                 };
             };
@@ -140,7 +142,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description region is not a US state */
+                /** @description region is not a state of the country */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -3242,6 +3244,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/guest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a guest account, to scan a menu before signing up
+         * @description No email or password. The JWT comes back in the Authorization header. A guest can start and review scans, upload files for them and add a restaurant; every other endpoint answers 403 `guest_not_allowed`. Capped per IP and per day.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Must be true: the person is 13 or older. */
+                        age_confirmation: boolean;
+                        /** @description Must be true: agreement to the Terms and Privacy Policy. */
+                        terms_acceptance: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description guest created — JWT in Authorization header */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            guest: boolean;
+                        };
+                    };
+                };
+                /** @description an affirmation is missing */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScanError"];
+                    };
+                };
+                /** @description the day's guest accounts are used up */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScanError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -6067,6 +6137,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description a guest account has added its three restaurants for the day */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScanError"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -6086,6 +6165,14 @@ export interface paths {
                 profile_token?: string;
                 /** @description Who the menu is for: comma-separated diner ids from `/api/v1/profile/diners`, with `me` for the caller. The avoid lists of everyone named are combined and the strictest setting applies (`strictness` can raise it, not lower it); leaving out `me` leaves out the caller's own avoids and taste ranking. Signed-in only (401 otherwise); 404 when an id is not one of the caller's diners, rather than filtering without them. */
                 diners?: string;
+                /** @description Anonymous callers only: comma-separated ids (at most 50) of ingredients the caller likes. They rank the menu and never hide a dish; an id covers everything under it in the taxonomy. Ignored when signed in, where the saved profile's taste is used. */
+                liked_ingredient_ids?: string;
+                /** @description Anonymous callers only: comma-separated ids (at most 50) of tags (cuisines, flavours) the caller likes. They rank the menu and never hide a dish; an id covers everything under it in the taxonomy. Ignored when signed in, where the saved profile's taste is used. */
+                liked_tag_ids?: string;
+                /** @description Anonymous callers only: comma-separated ids (at most 50) of ingredients the caller dislikes. They rank the menu and never hide a dish; an id covers everything under it in the taxonomy. Ignored when signed in, where the saved profile's taste is used. */
+                disliked_ingredient_ids?: string;
+                /** @description Anonymous callers only: comma-separated ids (at most 50) of tags (cuisines, flavours) the caller dislikes. They rank the menu and never hide a dish; an id covers everything under it in the taxonomy. Ignored when signed in, where the saved profile's taste is used. */
+                disliked_tag_ids?: string;
             };
             header?: never;
             path: {
@@ -6109,6 +6196,14 @@ export interface paths {
                     profile_token?: string;
                     /** @description Who the menu is for: comma-separated diner ids from `/api/v1/profile/diners`, with `me` for the caller. The avoid lists of everyone named are combined and the strictest setting applies (`strictness` can raise it, not lower it); leaving out `me` leaves out the caller's own avoids and taste ranking. Signed-in only (401 otherwise); 404 when an id is not one of the caller's diners, rather than filtering without them. */
                     diners?: string;
+                    /** @description Anonymous callers only: comma-separated ids (at most 50) of ingredients the caller likes. They rank the menu and never hide a dish; an id covers everything under it in the taxonomy. Ignored when signed in, where the saved profile's taste is used. */
+                    liked_ingredient_ids?: string;
+                    /** @description Anonymous callers only: comma-separated ids (at most 50) of tags (cuisines, flavours) the caller likes. They rank the menu and never hide a dish; an id covers everything under it in the taxonomy. Ignored when signed in, where the saved profile's taste is used. */
+                    liked_tag_ids?: string;
+                    /** @description Anonymous callers only: comma-separated ids (at most 50) of ingredients the caller dislikes. They rank the menu and never hide a dish; an id covers everything under it in the taxonomy. Ignored when signed in, where the saved profile's taste is used. */
+                    disliked_ingredient_ids?: string;
+                    /** @description Anonymous callers only: comma-separated ids (at most 50) of tags (cuisines, flavours) the caller dislikes. They rank the menu and never hide a dish; an id covers everything under it in the taxonomy. Ignored when signed in, where the saved profile's taste is used. */
+                    disliked_tag_ids?: string;
                 };
                 header?: never;
                 path: {
@@ -6180,6 +6275,16 @@ export interface paths {
                                     }[];
                                 }[];
                                 taste_score?: number | null;
+                                taste_dislikes?: {
+                                    /** @enum {string} */
+                                    kind: "disliked_tag" | "disliked_ingredient";
+                                    /** Format: uuid */
+                                    tag_id?: string;
+                                    tag_name?: string | null;
+                                    /** Format: uuid */
+                                    ingredient_id?: string;
+                                    ingredient_name?: string | null;
+                                }[];
                                 taste_reasons?: {
                                     /** @enum {string} */
                                     kind: "liked_tag" | "liked_ingredient";
@@ -6310,6 +6415,7 @@ export interface paths {
                             } | null;
                             taste_score?: number | null;
                             taste_reasons?: Record<string, never>[];
+                            taste_dislikes?: Record<string, never>[];
                             favorited: boolean;
                             detected_ingredients: {
                                 slug: string | null;
@@ -7136,6 +7242,7 @@ export interface components {
         ScanPrice: {
             size?: string | null;
             price_cents: number;
+            currency?: string;
         };
         ScanStatus: {
             /** Format: uuid */
@@ -7152,6 +7259,8 @@ export interface components {
             restaurant_slug?: string | null;
             /** @description The restaurant's live status, not this scan's. */
             restaurant_published: boolean;
+            /** @description ISO 4217 code the restaurant's prices are in (from its city's country). */
+            currency: string;
             dish_count: number;
             pending_count: number;
             accepted_count: number;

@@ -73,7 +73,7 @@ export function RestaurantCards({
                   </span>
                 )}
               </p>
-              <p className="mt-bw-4 text-bw-sm font-bold text-bite">See what you can eat →</p>
+              <p className="mt-bw-4 text-bw-sm font-bold text-bite">See the menu →</p>
             </Link>
           </li>
         );

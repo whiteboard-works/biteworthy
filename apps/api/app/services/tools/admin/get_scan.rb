@@ -60,11 +60,11 @@ module Tools
           rejected_count: rejected_count,
           edited_count: edited_count,
           remaining_count: remaining_count,
-          items: items.map { |item| serialize_item(item, taxonomy_names) }
+          items: items.map { |item| serialize_item(item, taxonomy_names, currency: run.restaurant&.currency || "USD") }
         )
       end
 
-      def self.serialize_item(item, taxonomy_names)
+      def self.serialize_item(item, taxonomy_names, currency: "USD")
         ingredients = ::Ingestion::AssociationPayload.load_all(item.ingredients_payload)
         tags = ::Ingestion::AssociationPayload.load_all(item.tags_payload)
         prices = Array(item.prices_payload).filter_map do |row|
@@ -73,7 +73,7 @@ module Tools
           {
             size: row[:size],
             price_cents: row[:price_cents],
-            currency: row[:currency] || "USD"
+            currency: row[:currency] || currency
           }
         end
 

@@ -4,6 +4,16 @@ module Api
       respond_to :json
 
       before_action :authenticate_user!
+      before_action :reject_guest!
+
+      # A guest account (see GuestsController) exists to scan a menu. It is
+      # refused on every action that has not opted in here, including the
+      # ones that skip `authenticate_user!` and only read `current_user`.
+      class_attribute :guest_actions, default: [].freeze
+
+      def self.allow_guest(*actions)
+        self.guest_actions = actions.map(&:to_s).freeze
+      end
 
       rescue_from ActiveRecord::RecordNotFound,    with: :render_not_found
       rescue_from ActiveRecord::RecordInvalid,     with: :render_unprocessable
@@ -27,6 +37,13 @@ module Api
       MAX_OFFSET = 10_000
 
       private
+
+      def reject_guest!
+        return unless current_user&.guest?
+        return if guest_actions.include?(action_name)
+
+        render json: { error: "Sign up to do that.", code: "guest_not_allowed" }, status: :forbidden
+      end
 
       def render_not_found(error)
         render json: { error: error.message }, status: :not_found
