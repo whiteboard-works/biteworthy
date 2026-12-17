@@ -38,7 +38,6 @@ export default function TermsPage(): ReactElement {
       </h1>
       <p className="mt-bw-2 text-bw-sm text-zinc-500">Last updated: {LAST_UPDATED}</p>
 
-
       <SummaryDisclaimer />
 
       <article className="prose prose-zinc mt-bw-8 max-w-none text-zinc-800">
@@ -98,10 +97,10 @@ export default function TermsPage(): ReactElement {
           */}
           <Conspicuous>
             <p>
-              BITEWORTHY IS PROVIDED <strong>“AS IS”</strong> AND{' '}
-              <strong>“AS AVAILABLE,”</strong> WITHOUT WARRANTIES OF ANY KIND, WHETHER EXPRESS OR
-              IMPLIED — INCLUDING THE IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-              PARTICULAR PURPOSE, ACCURACY, AND NON-INFRINGEMENT.
+              BITEWORTHY IS PROVIDED <strong>“AS IS”</strong> AND <strong>“AS AVAILABLE,”</strong>{' '}
+              WITHOUT WARRANTIES OF ANY KIND, WHETHER EXPRESS OR IMPLIED — INCLUDING THE IMPLIED
+              WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, ACCURACY, AND
+              NON-INFRINGEMENT.
             </p>
             <p className="mt-bw-2">
               We do not warrant that the dietary information is accurate, complete, or current, or
@@ -122,7 +121,9 @@ export default function TermsPage(): ReactElement {
             </p>
             <p className="mt-bw-2">
               Some jurisdictions don’t allow these limitations, and{' '}
-              <strong>nothing in these Terms limits any liability that can’t be limited by law</strong>
+              <strong>
+                nothing in these Terms limits any liability that can’t be limited by law
+              </strong>
               .
             </p>
           </Conspicuous>
@@ -203,13 +204,15 @@ export default function TermsPage(): ReactElement {
         <Section title="Analytics" id="analytics">
           <p>
             On web, BiteWorthy uses PostHog for funnel analytics (events like <em>app_open</em>,{' '}
-            <em>menu_filtered</em>). What they carry is deliberately narrow: the restaurant, how
-            many items were visible or hidden, and which <em>kind</em> of filter was applied — not
-            the filter itself. Toggling strictness on a menu sends the before and after value.
-            Saving your dietary profile sends only that it happened, never the preset or the
-            strictness. Never review text, your email, or your specific avoid-lists. We honor
-            browser <em>Do-Not-Track</em> automatically and a per-user opt-out at{' '}
-            <em>/profile/settings</em>. The Privacy Policy carries the full list.
+            <em>menu_filtered</em>) and Meta Pixel (Meta Platforms, Inc.) for conversion tracking.
+            What they carry is deliberately narrow: the restaurant, how many items were visible or
+            hidden, and which <em>kind</em> of filter was applied — not the filter itself. Toggling
+            strictness on a menu sends the before and after value. Saving your dietary profile sends
+            only that it happened, never the preset or the strictness. Never review text, your
+            email, or your specific avoid-lists. Share-link tokens and other sensitive URL
+            parameters are stripped before Meta receives a page address. We honor browser{' '}
+            <em>Do-Not-Track</em> automatically and a per-user opt-out at <em>/profile/settings</em>{' '}
+            that covers both PostHog and Meta Pixel. The Privacy Policy carries the full list.
           </p>
           <p>
             On mobile, analytics are <strong>off by default</strong>. They only fire if you
