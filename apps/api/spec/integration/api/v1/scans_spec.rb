@@ -39,7 +39,7 @@ RSpec.describe "scans", type: :request do
         run_test!
       end
 
-      response(403, "a draft restaurant the caller did not create") do
+      response(403, "a draft restaurant the caller did not create, or the account's contributions are locked (code: contributions_locked)") do
         schema "$ref" => "#/components/schemas/ScanError"
         let(:body) { { restaurant: create(:restaurant, status: "draft").slug, source_text: "Taco" } }
         run_test!

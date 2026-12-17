@@ -99,6 +99,17 @@ RSpec.describe "photo_submissions", type: :request do
         run_test!
       end
 
+      response(403, "the account's contributions are locked (code: contributions_locked)") do
+        schema "$ref" => "#/components/schemas/ScanError"
+        let(:Authorization) { bearer_for(create(:user, contributions_locked_at: Time.current, contributions_locked_reason: "flagged")) }
+        let(:item_id) { create(:item, :published, restaurant: create(:restaurant, :published)).id }
+        let(:photo) do
+          Rack::Test::UploadedFile.new(Rails.root.join("spec/fixtures/files/clean-photo.jpg"), "image/jpeg")
+        end
+        let(:owns_rights) { true }
+        run_test! { |response| expect(response.parsed_body["code"]).to eq("contributions_locked") }
+      end
+
       response(401, "missing or invalid bearer token") do
         let(:Authorization) { "" }
         let(:item_id) { create(:item, :published, restaurant: create(:restaurant, :published)).id }

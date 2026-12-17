@@ -6008,6 +6008,16 @@
               }
             }
           },
+          "403": {
+            "description": "the account's contributions are locked (code: contributions_locked)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanError"
+                }
+              }
+            }
+          },
           "401": {
             "description": "neither a valid bearer token nor a valid ticket"
           }
@@ -6063,6 +6073,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UploadTicket"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "the account's contributions are locked (code: contributions_locked)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanError"
                 }
               }
             }
@@ -7464,6 +7484,16 @@
               }
             }
           },
+          "403": {
+            "description": "a photo was sent and the account's contributions are locked (code: contributions_locked); a review without a photo is still accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanError"
+                }
+              }
+            }
+          },
           "401": {
             "description": "missing or invalid bearer token"
           }
@@ -7626,6 +7656,16 @@
                       }
                     }
                   }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "a photo was sent and the account's contributions are locked (code: contributions_locked); a review without a photo is still accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanError"
                 }
               }
             }
@@ -8070,6 +8110,16 @@
                       "nullable": true
                     }
                   }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "the account's contributions are locked (code: contributions_locked)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanError"
                 }
               }
             }
@@ -10278,7 +10328,7 @@
             }
           },
           "403": {
-            "description": "signed in, but not the owner, an admin, or the creator of this draft",
+            "description": "signed in, but not the owner, an admin, or the creator of this draft; or the account's contributions are locked (code: contributions_locked)",
             "content": {
               "application/json": {
                 "schema": {
@@ -10621,6 +10671,16 @@
           },
           "429": {
             "description": "a guest account has added its three restaurants for the day",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "the account's contributions are locked (code: contributions_locked)",
             "content": {
               "application/json": {
                 "schema": {
@@ -11491,7 +11551,7 @@
             }
           },
           "403": {
-            "description": "a draft restaurant the caller did not create",
+            "description": "a draft restaurant the caller did not create, or the account's contributions are locked (code: contributions_locked)",
             "content": {
               "application/json": {
                 "schema": {

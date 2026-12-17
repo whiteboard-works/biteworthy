@@ -60,7 +60,7 @@ RSpec.describe "restaurants/branding", type: :request do
         end
       end
 
-      response(403, "signed in, but not the owner, an admin, or the creator of this draft") do
+      response(403, "signed in, but not the owner, an admin, or the creator of this draft; or the account's contributions are locked (code: contributions_locked)") do
         schema "$ref" => "#/components/schemas/Error"
         let(:Authorization) { bearer_for(create(:user)) }
         run_test!
