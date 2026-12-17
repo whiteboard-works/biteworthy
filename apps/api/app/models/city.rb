@@ -8,6 +8,9 @@ class City < ApplicationRecord
   }.merge(EUROZONE.index_with("EUR")).freeze
 
   has_many :restaurants, dependent: :destroy
+  # Who added it, when that was not an admin's seed: signed-in users may
+  # add a city, and a daily cap counts their rows.
+  belongs_to :created_by_user, class_name: "User", optional: true, inverse_of: :created_cities
   validates :slug, :name, presence: true
   validates :slug, uniqueness: true
   validates :name, length: { minimum: 2, message: "must be at least 2 characters" }

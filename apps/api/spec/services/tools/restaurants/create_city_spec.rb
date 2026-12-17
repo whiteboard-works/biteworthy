@@ -3,7 +3,7 @@ require "rails_helper"
 # A city's slug and state go into every restaurant URL in it, and a
 # second spelling of a city we already cover splits its restaurants
 # across two pages. The duplicate check, the state normalization, and the
-# admin gate are what this protects.
+# limits on who may add one are what this protects.
 RSpec.describe Tools::Restaurants::CreateCity do
   let(:admin) { create(:user, :admin) }
 
@@ -238,8 +238,53 @@ RSpec.describe Tools::Restaurants::CreateCity do
     expect(City.count).to eq(0)
   end
 
-  it "refuses a non-admin" do
-    response = call(create(:user), name: "Salt Lake City", region: "UT")
+  # A restaurant created from photos is often somewhere we do not cover
+  # yet, so adding the city is no longer an admin's job.
+  describe "as a signed-in user who is not an admin" do
+    let(:user) { create(:user) }
+
+    it "creates the city and records who added it" do
+      response = call(user, name: "Moab", region: "UT")
+
+      expect(payload(response)[:created]).to be(true)
+      expect(City.find_by!(slug: "moab").created_by_user_id).to eq(user.id)
+    end
+
+    # The slug is permanent, so one account does not get to add an atlas.
+    it "stops at the daily limit" do
+      create_list(:city, Cities::Create::PER_USER_DAILY_DEFAULT, created_by_user: user)
+
+      response = call(user, name: "Moab", region: "UT")
+
+      expect(payload(response)[:error]).to eq("quota_exceeded")
+      expect(City.find_by(slug: "moab")).to be_nil
+    end
+
+    it "refuses a guest" do
+      response = call(create(:user, guest: true), name: "Moab", region: "UT")
+
+      expect(payload(response)[:error]).to eq("forbidden")
+      expect(City.count).to eq(0)
+    end
+
+    it "refuses an account whose contributions are locked" do
+      user.lock_contributions!("test")
+
+      response = call(user, name: "Moab", region: "UT")
+
+      expect(payload(response)[:error]).to eq("contributions_locked")
+      expect(City.count).to eq(0)
+    end
+  end
+
+  it "does not cap an admin" do
+    create_list(:city, Cities::Create::PER_USER_DAILY_DEFAULT, created_by_user: admin)
+
+    expect(payload(call(admin, name: "Moab", region: "UT"))[:created]).to be(true)
+  end
+
+  it "refuses a caller who is not signed in" do
+    response = described_class.call(server_context: {}, name: "Moab", region: "UT", country: "US")
 
     expect(response.to_h[:isError]).to be(true)
     expect(City.count).to eq(0)

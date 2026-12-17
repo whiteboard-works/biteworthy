@@ -45,6 +45,12 @@ class User < ApplicationRecord
   # menu data a conversation may have contributed.
   has_many :conversations, dependent: :destroy
 
+  # The counter and spend ledger for restaurant photo reads; the row
+  # outlives the account (the daily cost ceiling sums it).
+  has_many :restaurant_photo_reads, dependent: :nullify
+  has_many :created_cities, class_name: "City", foreign_key: :created_by_user_id,
+           inverse_of: :created_by_user, dependent: :nullify
+
   # Legal remediation E2 — back-references with no ON DELETE rule at the
   # DB level. Account deletion would hit a foreign-key violation unless
   # these are nullified in Ruby first. The rows are part of the shared,
@@ -129,6 +135,30 @@ class User < ApplicationRecord
   # OAuth-created users have a `provider` set; only ask Devise to
   # validate their password when they're plain email/password users
   # OR when they've explicitly set one.
+  # Contributing (uploading, scanning, reading photos, adding a restaurant
+  # or a city) can be taken away from one account without touching what it
+  # reads: someone filtering for an allergy keeps their menus through a
+  # false flag. Set by `Restaurants::ReadPhotos` when reads are flagged,
+  # cleared by an admin (`set_contribution_lock`).
+  CONTRIBUTIONS_LOCKED_MESSAGE =
+    "This account can no longer upload, scan, or add places, because something it sent was flagged. " \
+    "Menus and filters still work. Contact support to have it reviewed."
+
+  def contributions_locked? = contributions_locked_at.present?
+
+  def lock_contributions!(reason)
+    return self if contributions_locked?
+
+    update!(contributions_locked_at: Time.current, contributions_locked_reason: reason.to_s.truncate(200))
+    Rails.logger.warn("[contributions] locked user #{id}: #{reason}")
+    self
+  end
+
+  def unlock_contributions!
+    update!(contributions_locked_at: nil, contributions_locked_reason: nil)
+    self
+  end
+
   def password_required?
     return false if provider.present? && !encrypted_password_changed?
     super

@@ -491,6 +491,16 @@ module Tools
       # and the shorter name is the one that actually gets reached for.
       def untrusted(text) = Untrusted.fence(text)
 
+      # The signed-in caller, if their account may still contribute. Every
+      # tool that adds a place or spends a vision call asks here, so a
+      # locked account meets the same refusal at each of them.
+      def contributor!(context)
+        user = context.user!
+        raise Errors::ContributionsLocked if user.contributions_locked?
+
+        user
+      end
+
       # An upload from POST /attachments, by its signed id, and only if
       # this caller made it: the blob records who uploaded it, so one
       # account cannot use another's upload by guessing an id. Shared by

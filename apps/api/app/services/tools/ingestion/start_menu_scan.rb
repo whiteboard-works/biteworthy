@@ -67,6 +67,7 @@ module Tools
         no_inputs:            "Provide one of source_url, source_text, or attachment_ids.",
         url_fetch_failed:     "That URL could not be fetched.",
         forbidden_host:       ::Ingestion::HostPolicy::MESSAGE,
+        contributions_locked: User::CONTRIBUTIONS_LOCKED_MESSAGE,
         quota_exceeded:       "Daily scan limit reached for this account. Try again tomorrow.",
         guest_quota_exceeded: "Scanning without an account is used up for today. Sign up to keep scanning.",
         cost_ceiling_reached: "Scanning is paused — the service hit its daily processing budget. Try again tomorrow.",

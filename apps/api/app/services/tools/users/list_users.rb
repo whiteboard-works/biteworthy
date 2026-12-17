@@ -68,6 +68,10 @@ module Tools
             # So `set_user_role` is told, before it tries, which accounts
             # it cannot demote.
             is_super_admin: user.is_super_admin,
+            # Set when flagged photo reads (or an admin) locked the account
+            # out of contributing; `set_contribution_lock` clears it.
+            contributions_locked:        user.contributions_locked?,
+            contributions_locked_reason: user.contributions_locked_reason,
             reviews_count:  reviews[user.id] || 0,
             scans_count:    scans[user.id] || 0,
             created_at:     user.created_at

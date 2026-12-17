@@ -43,14 +43,14 @@ MCP tool classes and thin REST controllers.
 | `app/services/tools/suggestions/` | The correction queue; owner- or admin-gated to resolve |
 | `app/services/tools/claims/` | Restaurant ownership, by emailed token |
 | `app/services/tools/history/` | The caller's own visits and saves |
-| `app/services/tools/restaurants/` | Adding, editing, and verifying a restaurant |
+| `app/services/tools/restaurants/` | Adding a restaurant (by name or from photos of it) and its city; editing and verifying one (admin) |
 | `app/services/tools/admin_base.rb` | `Tools::AdminBase` — the one place `audience :admin` is declared |
 | `app/services/tools/structure/` | Menus, sections, address, hours (admin) |
 | `app/services/tools/items/` | Deep-editing a live dish (admin) |
 | `app/services/tools/photos/` | Putting the user's photo on a dish: queued for a moderator, or set directly by the owner/admin |
 | `app/services/tools/taxonomy/` | The ingredient and tag trees (admin) |
 | `app/services/tools/moderation/` | The review queue and diner dish-photo queue (admin) |
-| `app/services/tools/users/` | The roster and the admin bit (admin) |
+| `app/services/tools/users/` | The roster, the admin bit, and contribution locks (admin) |
 | `app/controllers/mcp_controller.rb` | Transport adapter. No domain logic |
 
 `Registry::DOMAINS` is the catalog. A tool that isn't in it doesn't exist —
@@ -320,6 +320,47 @@ start_menu_scan   →  get_scan_status (poll until ready)
                   →  accept_staged_items  ← the only step that publishes
                   →  undo_staged_item   (if that was wrong)
 ```
+
+**Photo import** is how a restaurant is created from photos alone. The
+agent never sees an upload's pixels, `create_restaurant` needs a name and
+a city, and the menu scan reads dishes into a restaurant that must already
+exist, so nothing could read the name off the sign:
+
+```
+read_restaurant_photos  →  search_restaurants / list_cities (create_city if not covered)
+                        →  create_restaurant with what was read and the user confirmed
+                        →  start_menu_scan on the attachments marked `menu`
+```
+
+`read_restaurant_photos` (`restaurants` domain, `audience :user`, not
+guests) takes up to six attachment ids and returns the name, street,
+postal code, phone, website and hours as printed, the city we cover that
+matches the printed one (`Cities::Create.find_existing`, the comparison
+the duplicate check uses) or `covered: false`, and a `kind` per attachment
+(`storefront`, `menu`, `logo`, `receipt`, `other`). The reading is
+`Restaurants::ReadPhotos`: one vision call with no tools, the same
+containment as extraction, with every image redrawn as a JPEG of at most
+1568px first. Strings come back fenced; hours and the website are bounded
+to what `create_restaurant` accepts. Nothing is created by the read, and
+the model is told to have the user confirm the name before creating.
+
+A read has its own daily counter (`RESTAURANT_PHOTO_READS_PER_USER_PER_DAY`,
+default 10; failed reads do not count) and draws on the scans' spend
+ceiling (`Ingestion::DailySpend`). It is also where misuse is flagged. The
+reading model reports `subject`: a photo with text written to the reader
+(`instructs_reader`) locks the account's contributions at once, and a
+photo of something else (`something_else`) locks on the third in 24
+hours. **A contribution lock** (`users.contributions_locked_at`) refuses
+uploads, upload tickets, scans, photo reads, and adding a restaurant or a
+city, with the code `contributions_locked` (403 over REST); reading menus
+is untouched. Admins are never locked. `set_contribution_lock` (`users`
+domain, admin) unlocks an account or locks one by hand, and `list_users`
+shows the lock and its reason.
+
+`create_city` is open to signed-in users (not guests) so a photo import in
+a city we do not cover is not stuck behind an admin: `Cities::Create`
+caps a non-admin at `CITIES_PER_USER_PER_DAY` (default 2) and records
+`cities.created_by_user_id`.
 
 **Website-seed import** (own-site URL, including multi-location brands) is a
 separate topology workflow, generated from `Tools::Topology` like the rest:

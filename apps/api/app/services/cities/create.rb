@@ -15,6 +15,14 @@ module Cities
       end
     end
 
+    # A signed-in user adds the city they are standing in, not an atlas:
+    # a slug is permanent, so a mistake here is too. Admins are not capped.
+    class LimitReached < StandardError
+      def initialize = super("You have added as many cities as one account can in a day. Try again tomorrow.")
+    end
+
+    PER_USER_DAILY_DEFAULT = 2
+
     # Full names are what `cities.region` holds (Durango's is "Colorado")
     # and what the location URLs are built from, so a typo here would be
     # permanent in every restaurant URL in the city. Codes are accepted as
@@ -56,7 +64,7 @@ module Cities
     }.freeze
 
     class << self
-      def call(name:, region:, country: nil)
+      def call(name:, region:, country: nil, creator: nil)
         clean_name = name.to_s.strip
         raise ArgumentError, "name required" if clean_name.parameterize.blank?
 
@@ -73,6 +81,7 @@ module Cities
         # check; a transaction-scoped advisory lock makes them take turns.
         City.transaction do
           City.connection.execute("SELECT pg_advisory_xact_lock(hashtext('cities_create'))")
+          raise LimitReached if over_daily_limit?(creator)
           # Cities are few enough to compare in Ruby; see same_name?.
           base = clean_name.parameterize
           # A namesake in another country is a different city.
@@ -95,8 +104,34 @@ module Cities
             raise ArgumentError, "'#{unknown.name}' (#{unknown.slug}) is on file with no state; set its state first"
           end
 
-          City.create!(name: clean_name, slug: unique_slug(base, state), region: state, country: code)
+          City.create!(name: clean_name, slug: unique_slug(base, state), region: state, country: code,
+                       created_by_user: creator)
         end
+      end
+
+      # The city a name on a sign or receipt refers to, if we cover it. The
+      # same comparison `call` uses to refuse a duplicate, so "SLC, UT"
+      # finds Salt Lake City. nil when nothing matches or more than one
+      # does: guessing would file a restaurant under the wrong city.
+      def find_existing(name:, region: nil, country: nil)
+        return nil if name.to_s.parameterize.blank?
+
+        code = country_code(country)
+        return nil if code.nil?
+
+        matches = City.order(:created_at).select do |c|
+          c.country.to_s.strip.upcase == code && same_name?(c.name, name.to_s.strip)
+        end
+        state = state_name(region, code)
+        matches = matches.select { |c| state_name(c.region, code) == state } if state
+        matches.one? ? matches.first : nil
+      end
+
+      def over_daily_limit?(creator)
+        return false if creator.nil? || creator.is_admin?
+
+        limit = Integer(ENV.fetch("CITIES_PER_USER_PER_DAY", PER_USER_DAILY_DEFAULT))
+        City.where(created_by_user_id: creator.id, created_at: 24.hours.ago..).count >= limit
       end
 
       # Springfield, IL and Springfield, MO are different cities; the second

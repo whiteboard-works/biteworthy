@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_233000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "ltree"
@@ -64,6 +64,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_233000) do
   create_table "cities", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "country", default: "US", null: false
     t.datetime "created_at", null: false
+    t.uuid "created_by_user_id"
     t.decimal "latitude", precision: 10, scale: 6
     t.decimal "longitude", precision: 10, scale: 6
     t.string "name", null: false
@@ -71,6 +72,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_233000) do
     t.string "slug", null: false
     t.string "time_zone"
     t.datetime "updated_at", null: false
+    t.index ["created_by_user_id"], name: "index_cities_on_created_by_user_id"
     t.index ["slug"], name: "index_cities_on_slug", unique: true
   end
 
@@ -533,6 +535,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_233000) do
     t.index ["uid"], name: "index_oauth_applications_on_uid", unique: true
   end
 
+  create_table "restaurant_photo_reads", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "api_cost_cents", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.string "model"
+    t.string "outcome", default: "pending", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id"
+    t.index ["created_at"], name: "index_restaurant_photo_reads_on_created_at"
+    t.index ["user_id", "created_at"], name: "index_restaurant_photo_reads_on_user_id_and_created_at"
+    t.check_constraint "outcome::text = ANY (ARRAY['pending'::character varying, 'read'::character varying, 'off_topic'::character varying, 'hostile'::character varying, 'failed'::character varying]::text[])", name: "restaurant_photo_reads_outcome_valid"
+  end
+
   create_table "restaurant_visits", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "items_hidden_count", default: 0, null: false
@@ -808,6 +822,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_233000) do
     t.datetime "terms_accepted_at"
     t.string "uid"
     t.datetime "updated_at", null: false
+    t.datetime "contributions_locked_at"
+    t.string "contributions_locked_reason"
     t.index ["created_at"], name: "index_users_on_created_at_where_guest", where: "guest"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["handle"], name: "index_users_on_handle", unique: true
@@ -832,6 +848,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_233000) do
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "addresses", "restaurants"
+  add_foreign_key "cities", "users", column: "created_by_user_id", on_delete: :nullify
   add_foreign_key "conversation_events", "conversation_runs", on_delete: :cascade
   add_foreign_key "conversation_events", "conversations", on_delete: :cascade
   add_foreign_key "conversation_runs", "conversations", on_delete: :cascade
@@ -875,6 +892,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_233000) do
   add_foreign_key "oauth_access_grants", "users", column: "resource_owner_id"
   add_foreign_key "oauth_access_tokens", "oauth_applications", column: "application_id"
   add_foreign_key "oauth_access_tokens", "users", column: "resource_owner_id"
+  add_foreign_key "restaurant_photo_reads", "users", on_delete: :nullify
   add_foreign_key "restaurant_visits", "restaurants"
   add_foreign_key "restaurant_visits", "users"
   add_foreign_key "restaurants", "cities"

@@ -230,6 +230,7 @@ module Ingestion
 
     def enforce_limits
       return nil if @user&.is_admin?
+      return failure(:contributions_locked) if @user.contributions_locked?
 
       return failure(:quota_exceeded, limit: per_user_daily_limit) if runs_in_last_24h >= per_user_daily_limit
       return failure(:guest_quota_exceeded) if @user.guest? && guest_runs_in_last_24h >= guest_daily_total
@@ -313,7 +314,7 @@ module Ingestion
     end
 
     def todays_spend_cents
-      IngestionRun.where(created_at: Time.current.utc.beginning_of_day..).sum(:api_cost_cents)
+      DailySpend.cents
     end
 
     def failure(error, **detail)
@@ -340,7 +341,7 @@ module Ingestion
     end
 
     def daily_cost_ceiling_cents
-      Integer(ENV.fetch("INGESTION_DAILY_COST_CEILING_CENTS", DAILY_COST_CEILING_CENTS_DEFAULT))
+      DailySpend.ceiling_cents
     end
 
     def max_input_files

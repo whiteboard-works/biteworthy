@@ -21,7 +21,8 @@ module Tools
 
         Use it before set_restaurant_branding when cropping matters. It
         cannot tell you what is in the picture — ask the owner which part
-        to keep if a crop trims a lot. Sizes are of the upload as sent; a
+        to keep if a crop trims a lot. To learn which restaurant a photo
+        shows, use read_restaurant_photos instead. Sizes are of the upload as sent; a
         very heavy file may be shrunk before cropping, so give crop boxes
         as fractions (they hold either way) and read the exact result from
         set_restaurant_branding's `adjustments`.

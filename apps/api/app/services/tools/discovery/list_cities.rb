@@ -13,8 +13,9 @@ module Tools
         and open for new ones — `search_restaurants` cannot see it, so use
         this to find the `city_slug` that `create_restaurant` needs.
 
-        If the user's city is not listed, say so plainly. Admins can add it
-        with `create_city`; anyone else can ask an admin to.
+        If the user's city is not listed, say so plainly. A signed-in user
+        can add it with `create_city` once they have confirmed its name and
+        state.
       TEXT
 
       input_schema(properties: {})
