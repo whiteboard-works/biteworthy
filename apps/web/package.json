@@ -21,7 +21,7 @@
     "@opentelemetry/exporter-logs-otlp-http": "^0.303.0",
     "@opentelemetry/resources": "^3.2.0",
     "@opentelemetry/sdk-logs": "^3.2.0",
-    "@tanstack/react-query": "^5.108.7",
+    "@tanstack/react-query": "^5.108.8",
     "next": "^16.5.1",
     "posthog-js": "^1.458.9",
     "posthog-node": "^6.6.0",
