@@ -92,8 +92,8 @@ importers:
         specifier: ~56.0.4
         version: 56.0.4(expo@56.0.24)(react-native@0.85.3(@babel/core@7.29.20)(@react-native/jest-preset@0.85.3(@babel/core@7.29.20)(react@19.2.3))(@react-native/metro-config@0.85.3(@babel/core@7.29.20))(@types/react@19.2.15)(react@19.2.3))(react@19.2.3)
       posthog-react-native:
-        specifier: ^5.2.1
-        version: 5.2.1(@react-navigation/native@7.2.2(react-native@0.85.3(@babel/core@7.29.20)(@react-native/jest-preset@0.85.3(@babel/core@7.29.20)(react@19.2.3))(@react-native/metro-config@0.85.3(@babel/core@7.29.20))(@types/react@19.2.15)(react@19.2.3))(react@19.2.3))(expo-file-system@56.0.11(expo@56.0.24)(react-native@0.85.3(@babel/core@7.29.20)(@react-native/jest-preset@0.85.3(@babel/core@7.29.20)(react@19.2.3))(@react-native/metro-config@0.85.3(@babel/core@7.29.20))(@types/react@19.2.15)(react@19.2.3)))(metro@0.84.6)(react-native-safe-area-context@5.7.0(react-native@0.85.3(@babel/core@7.29.20)(@react-native/jest-preset@0.85.3(@babel/core@7.29.20)(react@19.2.3))(@react-native/metro-config@0.85.3(@babel/core@7.29.20))(@types/react@19.2.15)(react@19.2.3))(react@19.2.3))(react-native@0.85.3(@babel/core@7.29.20)(@react-native/jest-preset@0.85.3(@babel/core@7.29.20)(react@19.2.3))(@react-native/metro-config@0.85.3(@babel/core@7.29.20))(@types/react@19.2.15)(react@19.2.3))(react@19.2.3)
+        specifier: ^5.4.5
+        version: 5.4.5(@react-navigation/native@7.2.2(react-native@0.85.3(@babel/core@7.29.20)(@react-native/jest-preset@0.85.3(@babel/core@7.29.20)(react@19.2.3))(@react-native/metro-config@0.85.3(@babel/core@7.29.20))(@types/react@19.2.15)(react@19.2.3))(react@19.2.3))(expo-file-system@56.0.11(expo@56.0.24)(react-native@0.85.3(@babel/core@7.29.20)(@react-native/jest-preset@0.85.3(@babel/core@7.29.20)(react@19.2.3))(@react-native/metro-config@0.85.3(@babel/core@7.29.20))(@types/react@19.2.15)(react@19.2.3)))(metro@0.84.6)(react-native-safe-area-context@5.7.0(react-native@0.85.3(@babel/core@7.29.20)(@react-native/jest-preset@0.85.3(@babel/core@7.29.20)(react@19.2.3))(@react-native/metro-config@0.85.3(@babel/core@7.29.20))(@types/react@19.2.15)(react@19.2.3))(react@19.2.3))(react-native@0.85.3(@babel/core@7.29.20)(@react-native/jest-preset@0.85.3(@babel/core@7.29.20)(react@19.2.3))(@react-native/metro-config@0.85.3(@babel/core@7.29.20))(@types/react@19.2.15)(react@19.2.3))(react@19.2.3)
       react:
         specifier: 19.2.3
         version: 19.2.3
@@ -1070,10 +1070,6 @@ packages:
 
   '@babel/runtime@7.29.14':
     resolution: {integrity: sha512-Y5tqevQaUAZhhj82BpYMNC1ssvLQTVAfwKdm8iy8qwmhvC2/CpcAu8OC+QEtjM7pMk7knx83u1Qj8gzkicyelw==}
-    engines: {node: '>=6.9.0'}
-
-  '@babel/runtime@7.29.19':
-    resolution: {integrity: sha512-+JezpAGYSxs8/Yd+4fNxF/LkLzqd/YXn6RGpTsU4peX1EhXkUUYJ/A4fgEDh74BRCaznV/1jaN7ovUS+xN/Hbg==}
     engines: {node: '>=6.9.0'}
 
   '@babel/runtime@7.29.20':
@@ -2100,8 +2096,14 @@ packages:
   '@posthog/core@1.73.1':
     resolution: {integrity: sha512-H2R8nVswSH2SJtWgKKcrbM8uCxTSd5TazfFeydvP2FhEqCUquB0eJ/YJRFvPFi9K3YRiRPvxuUBA+i3A+2xICg==}
 
+  '@posthog/core@1.74.0':
+    resolution: {integrity: sha512-QQpSwEfm7rV/ZLx+/u73T42FBfzGsbqH6A5KixApnWm6qFvfssSSTHq9kCM87s5FsYUw0R02NllrWsCrSqPLcQ==}
+
   '@posthog/types@1.428.2':
     resolution: {integrity: sha512-Kq5nLcQ6BZIaDms7hvKYBePVopuCaivYCVu0OWxjRetjav0jjoiYGLMJkRYd5rNDnmYhEoeQ3GWdVdK9z3u0pw==}
+
+  '@posthog/types@1.430.2':
+    resolution: {integrity: sha512-lArG9BNKELOS0nf2POs5muxeouUjc8ZkLx/Dy5dVk0dLoL5v8UygaySyGfMdTlw9GsbLRspNVw+0Ctz86rYwCA==}
 
   '@radix-ui/primitive@1.1.4':
     resolution: {integrity: sha512-7AdCK9PQyiljKoBDbN8OuctCbd/esdwZPQ8RtOE3SsyQtUpiPb+ND75q0jEhC1m1ecBI0MFNeLJvwIh9iKHRcQ==}
@@ -5928,8 +5930,8 @@ packages:
       rxjs:
         optional: true
 
-  posthog-react-native@5.2.1:
-    resolution: {integrity: sha512-CW1Q8yslGyHWjs0xZCSbVrt7ViqRBe2LHh+UCNaHco1wmMAVv5Nfu0dCt0KdLhSdtLTmzSom+OqThFda7axgTw==}
+  posthog-react-native@5.4.5:
+    resolution: {integrity: sha512-kvcYQVcQXcXWgXn/e2wg6p34Y2Z04sZ4WGW2xocRBMda3wRl8KD8Zmo+Ay3o6/IKIwEELBp7A6CJrwz91YkNKQ==}
     hasBin: true
     peerDependencies:
       '@posthog/react-native-plugin': ^3.0.0
@@ -8395,8 +8397,6 @@ snapshots:
 
   '@babel/runtime@7.29.14': {}
 
-  '@babel/runtime@7.29.19': {}
-
   '@babel/runtime@7.29.20': {}
 
   '@babel/runtime@7.29.7': {}
@@ -9591,8 +9591,8 @@ snapshots:
 
   '@posthog/browser-common@0.16.4':
     dependencies:
-      '@posthog/core': 1.73.1
-      '@posthog/types': 1.428.2
+      '@posthog/core': 1.74.0
+      '@posthog/types': 1.430.2
       dompurify: 3.5.1
       fflate: 0.4.9
       preact: 10.29.8
@@ -9601,13 +9601,19 @@ snapshots:
 
   '@posthog/core@1.71.5':
     dependencies:
-      '@posthog/types': 1.428.2
+      '@posthog/types': 1.430.2
 
   '@posthog/core@1.73.1':
     dependencies:
-      '@posthog/types': 1.428.2
+      '@posthog/types': 1.430.2
+
+  '@posthog/core@1.74.0':
+    dependencies:
+      '@posthog/types': 1.430.2
 
   '@posthog/types@1.428.2': {}
+
+  '@posthog/types@1.430.2': {}
 
   '@radix-ui/primitive@1.1.4': {}
 
@@ -13578,12 +13584,12 @@ snapshots:
 
   metro-runtime@0.84.4:
     dependencies:
-      '@babel/runtime': 7.29.19
+      '@babel/runtime': 7.29.20
       flow-enums-runtime: 0.0.6
 
   metro-runtime@0.84.5:
     dependencies:
-      '@babel/runtime': 7.29.19
+      '@babel/runtime': 7.29.20
       flow-enums-runtime: 0.0.6
 
   metro-runtime@0.84.6:
@@ -14521,11 +14527,11 @@ snapshots:
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
 
-  posthog-react-native@5.2.1(@react-navigation/native@7.2.2(react-native@0.85.3(@babel/core@7.29.20)(@react-native/jest-preset@0.85.3(@babel/core@7.29.20)(react@19.2.3))(@react-native/metro-config@0.85.3(@babel/core@7.29.20))(@types/react@19.2.15)(react@19.2.3))(react@19.2.3))(expo-file-system@56.0.11(expo@56.0.24)(react-native@0.85.3(@babel/core@7.29.20)(@react-native/jest-preset@0.85.3(@babel/core@7.29.20)(react@19.2.3))(@react-native/metro-config@0.85.3(@babel/core@7.29.20))(@types/react@19.2.15)(react@19.2.3)))(metro@0.84.6)(react-native-safe-area-context@5.7.0(react-native@0.85.3(@babel/core@7.29.20)(@react-native/jest-preset@0.85.3(@babel/core@7.29.20)(react@19.2.3))(@react-native/metro-config@0.85.3(@babel/core@7.29.20))(@types/react@19.2.15)(react@19.2.3))(react@19.2.3))(react-native@0.85.3(@babel/core@7.29.20)(@react-native/jest-preset@0.85.3(@babel/core@7.29.20)(react@19.2.3))(@react-native/metro-config@0.85.3(@babel/core@7.29.20))(@types/react@19.2.15)(react@19.2.3))(react@19.2.3):
+  posthog-react-native@5.4.5(@react-navigation/native@7.2.2(react-native@0.85.3(@babel/core@7.29.20)(@react-native/jest-preset@0.85.3(@babel/core@7.29.20)(react@19.2.3))(@react-native/metro-config@0.85.3(@babel/core@7.29.20))(@types/react@19.2.15)(react@19.2.3))(react@19.2.3))(expo-file-system@56.0.11(expo@56.0.24)(react-native@0.85.3(@babel/core@7.29.20)(@react-native/jest-preset@0.85.3(@babel/core@7.29.20)(react@19.2.3))(@react-native/metro-config@0.85.3(@babel/core@7.29.20))(@types/react@19.2.15)(react@19.2.3)))(metro@0.84.6)(react-native-safe-area-context@5.7.0(react-native@0.85.3(@babel/core@7.29.20)(@react-native/jest-preset@0.85.3(@babel/core@7.29.20)(react@19.2.3))(@react-native/metro-config@0.85.3(@babel/core@7.29.20))(@types/react@19.2.15)(react@19.2.3))(react@19.2.3))(react-native@0.85.3(@babel/core@7.29.20)(@react-native/jest-preset@0.85.3(@babel/core@7.29.20)(react@19.2.3))(@react-native/metro-config@0.85.3(@babel/core@7.29.20))(@types/react@19.2.15)(react@19.2.3))(react@19.2.3):
     dependencies:
-      '@babel/runtime': 7.29.19
-      '@posthog/core': 1.73.1
-      '@posthog/types': 1.428.2
+      '@babel/runtime': 7.29.20
+      '@posthog/core': 1.74.0
+      '@posthog/types': 1.430.2
       react: 19.2.3
       react-native: 0.85.3(@babel/core@7.29.20)(@react-native/jest-preset@0.85.3(@babel/core@7.29.20)(react@19.2.3))(@react-native/metro-config@0.85.3(@babel/core@7.29.20))(@types/react@19.2.15)(react@19.2.3)
     optionalDependencies:
